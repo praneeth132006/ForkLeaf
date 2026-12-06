@@ -16,11 +16,11 @@
     "@forkleaf/diagrams": "workspace:*",
     "@forkleaf/markdown-engine": "workspace:*",
     "@forkleaf/types": "workspace:*",
-    "docx": "^9.8.1",
+    "docx": "^9.16.2",
     "jszip": "^3.10.2"
   },
   "devDependencies": {
-    "@types/mdast": "^4",
+    "@types/mdast": "^4.0.4",
     "typescript": "^5.9.3"
   }
 }
