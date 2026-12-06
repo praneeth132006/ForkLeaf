@@ -555,10 +555,19 @@ export function EditorSidebar(props: EditorSidebarProps) {
       </div>
 
       {/* ── Filter ────────────────────────────────────────────────────── */}
-      {/* This narrows the tree by filename. Searching by title, across every
-          note whether or not it is open, is what ⌘K is for — the button below
-          says so rather than leaving people to discover it. */}
-      <div className="relative px-2 pt-2">
+      {/* One row, not two.
+
+          This narrows the tree by filename; searching every note by title is
+          what ⌘K is for. Both were here, stacked — a field and, directly
+          under it, a full-width button reading "Search everything by title".
+          Two search boxes on top of each other, with a third in the editor
+          header, and nothing on any of them saying which one looks where.
+
+          So the second becomes a key cap on the end of the first. It still
+          says ⌘K, it still opens the palette when clicked, and it now reads
+          as what it is: the other, wider search, one step away from this
+          one — rather than as a competing box. */}
+      <div className="relative px-2 pb-1 pt-2">
         <SearchGlyph />
         <input
           ref={searchRef}
@@ -567,20 +576,16 @@ export function EditorSidebar(props: EditorSidebarProps) {
           onChange={(event) => setFilter(event.target.value)}
           placeholder="Filter by filename…"
           aria-label="Filter notes by filename"
-          className="fl-input w-full !pl-8"
+          className="fl-input w-full !pl-8 !pr-11"
         />
-      </div>
-
-      <div className="px-2 pb-1 pt-1.5">
         <button
           type="button"
           onClick={props.onOpenPalette}
-          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
+          title="Search every note by title, open or not (⌘K)"
+          aria-label="Search every note by title (⌘K)"
+          className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded border border-[var(--fl-border)] px-1 py-px font-sans text-[10px] text-[var(--fl-muted)] transition-colors hover:border-[var(--fl-border-strong)] hover:text-[var(--fl-text)]"
         >
-          <span className="min-w-0 flex-1 truncate">Search everything by title</span>
-          <kbd className="shrink-0 rounded border border-[var(--fl-border)] px-1 py-px font-sans text-[10px]">
-            ⌘K
-          </kbd>
+          ⌘K
         </button>
       </div>
 

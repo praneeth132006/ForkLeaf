@@ -342,6 +342,31 @@ function readWide(): boolean {
   return window.matchMedia(WIDE_QUERY).matches;
 }
 
+/**
+ * Whether there is room to put two editor panes side by side.
+ *
+ * Split view used to stay on at any width, because the mode is a property of
+ * the note and nothing reconsidered it. On a phone that produced two columns
+ * of about 160px each: the source pane broke `# Untitled note` after ten
+ * characters, and the preview rendered that same heading at its full display
+ * size in a column narrower than the heading. Neither pane was usable, and
+ * the pane you actually wanted was one of them at full width.
+ *
+ * `md`, not `lg`: a tablet in landscape has room for two panes, and taking
+ * them away there would be the opposite mistake.
+ */
+const SPLIT_QUERY = "(min-width: 768px)";
+
+function subscribeToSplitRoom(onChange: () => void): () => void {
+  const query = window.matchMedia(SPLIT_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function readSplitRoom(): boolean {
+  return window.matchMedia(SPLIT_QUERY).matches;
+}
+
 const PDF_PLACEMENT_KEY = "forkleaf:pdf-placement";
 /** The old two-way setting, still read so nobody's choice is thrown away. */
 const PDF_BESIDE_KEY = "forkleaf:pdf-beside-note";
@@ -783,7 +808,18 @@ export function EditorWorkspace() {
   const sealed = note ? isEncrypted(note.content) : false;
   const opened = encrypted.openedFor(note);
 
-  const mode: EditorViewMode = note?.viewMode ?? "wysiwyg";
+  /**
+   * The note's stored mode, and the mode actually rendered.
+   *
+   * They differ only on a screen with no room for two panes, where `split`
+   * falls back to `source` — the half of a split that a narrow screen can
+   * still do something with. The stored preference is left alone, so the
+   * split comes back by itself on a wide window rather than having to be
+   * chosen again.
+   */
+  const roomForSplit = useSyncExternalStore(subscribeToSplitRoom, readSplitRoom, () => true);
+  const storedMode: EditorViewMode = note?.viewMode ?? "wysiwyg";
+  const mode: EditorViewMode = storedMode === "split" && !roomForSplit ? "source" : storedMode;
   const title = note ? deriveTitle(note.content, note.frontmatter.title, note.path) : "";
   const workspace = notebook.activeWorkspace;
   const user = notebook.session?.user ?? null;
@@ -945,6 +981,22 @@ export function EditorWorkspace() {
     !focusMode &&
     (sideView === "assistant" || reader.status === "idle");
   const wide = useSyncExternalStore(subscribeToWidth, readWide, () => true);
+
+  /**
+   * Whether the column beside the note is on screen as a column.
+   *
+   * The header used to carry its own chat and assistant buttons at all times,
+   * and `SidePanelTabs` carries labelled tabs for the same three views —
+   * literally the same two glyph paths, drawn twice, a few hundred pixels
+   * apart on the same line. Two controls for one thing is not twice the
+   * affordance; it is a reader working out whether they do different things.
+   *
+   * So the icons stand down when the labelled tabs are visible. Below `lg`
+   * the panel is a drawer rather than a column, the tabs are not on screen,
+   * and the icons are the only way in — which is why this is a `lg:hidden`
+   * on the buttons rather than dropping them outright.
+   */
+  const sidePanelShowing = !panelCollapsed && !focusMode;
 
   /**
    * The conversation about the open note, in the repository's Discussions.
@@ -5198,7 +5250,13 @@ export function EditorWorkspace() {
                 type="button"
                 onClick={() => setFocusMode(false)}
                 title="Leave focus mode (⌘⇧F)"
-                className="absolute right-3 top-3 z-10 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--fl-muted)] opacity-40 transition-opacity hover:text-[var(--fl-text)] hover:opacity-100 focus-visible:opacity-100"
+                /* Bottom right, not top right. In focus mode the toolbar is
+                   the only bar left, and it pins "Press / for blocks" to its
+                   own right edge — so an overlay at `top-3` landed on top of
+                   that hint and the two sets of letters printed over each
+                   other. Down here nothing else is competing for the corner,
+                   and the way out of focus mode is still one glance away. */
+                className="absolute bottom-4 right-4 z-10 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--fl-muted)] opacity-40 shadow-[var(--fl-shadow)] transition-opacity hover:text-[var(--fl-text)] hover:opacity-100 focus-visible:opacity-100"
               >
                 Leave focus
               </button>
@@ -5254,23 +5312,29 @@ export function EditorWorkspace() {
                   aria-label="Editor mode"
                   className="flex shrink-0 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] p-0.5"
                 >
-                  {MODES.map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      role="tab"
-                      aria-selected={mode === option.value}
-                      title={option.hint}
-                      onClick={() => notebook.setViewMode(option.value)}
-                      className={`rounded-[6px] px-2 py-1 text-[12.5px] font-medium transition-colors sm:px-3 ${
-                        mode === option.value
-                          ? "bg-[var(--fl-accent)] text-[var(--fl-accent-contrast)]"
-                          : "text-[var(--fl-muted)] hover:text-[var(--fl-text)]"
-                      }`}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
+                  {/* Split is dropped where it cannot be honoured, rather
+                    than offered and then silently turned into Source — a
+                    control that does not do what it says is worse than one
+                    that is not there. */}
+                  {MODES.filter((option) => option.value !== "split" || roomForSplit).map(
+                    (option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="tab"
+                        aria-selected={mode === option.value}
+                        title={option.hint}
+                        onClick={() => notebook.setViewMode(option.value)}
+                        className={`rounded-[6px] px-2 py-1 text-[12.5px] font-medium transition-colors sm:px-3 ${
+                          mode === option.value
+                            ? "bg-[var(--fl-accent)] text-[var(--fl-accent-contrast)]"
+                            : "text-[var(--fl-muted)] hover:text-[var(--fl-text)]"
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    ),
+                  )}
                 </div>
               ) : null}
 
@@ -5376,6 +5440,31 @@ export function EditorWorkspace() {
                   <span className="sr-only @3xl:hidden">All tools</span>
                 </button>
 
+                {/* Focus mode had no button — only a command-palette entry,
+                  which means only the people who already knew it existed ever
+                  used it. It is the one control that answers "the chrome is
+                  taking most of my screen", so it belongs where the chrome
+                  is, next to the panel toggles. */}
+                {note && (
+                  <IconButton
+                    onClick={() => setFocusMode((value) => !value)}
+                    label={focusMode ? "Leave focus mode (⌘⇧F)" : "Focus mode (⌘⇧F)"}
+                    className="hidden md:inline-flex"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      className="h-4 w-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M2 5.5v-2a1.5 1.5 0 0 1 1.5-1.5h2M14 5.5v-2A1.5 1.5 0 0 0 12.5 2h-2M2 10.5v2A1.5 1.5 0 0 0 3.5 14h2M14 10.5v2a1.5 1.5 0 0 1-1.5 1.5h-2" />
+                    </svg>
+                  </IconButton>
+                )}
+
                 <IconButton onClick={() => setDialog("help")} label="Help (⌘⇧?)">
                   <svg
                     viewBox="0 0 16 16"
@@ -5414,7 +5503,7 @@ export function EditorWorkspace() {
                       ? `Conversation — ${conversation.unread} unread`
                       : "Conversation about this note"
                   }
-                  className="relative"
+                  className={`relative ${sidePanelShowing ? "lg:hidden" : ""}`}
                 >
                   <svg
                     viewBox="0 0 16 16"
@@ -5434,7 +5523,11 @@ export function EditorWorkspace() {
                   )}
                 </IconButton>
 
-                <IconButton onClick={() => toggleSide("assistant")} label="Assistant (⌥⌘A)">
+                <IconButton
+                  onClick={() => toggleSide("assistant")}
+                  label="Assistant (⌥⌘A)"
+                  className={sidePanelShowing ? "lg:hidden" : ""}
+                >
                   <svg
                     viewBox="0 0 16 16"
                     className="h-4 w-4"

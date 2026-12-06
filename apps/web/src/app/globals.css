@@ -47,34 +47,51 @@
    Light mode is the same relationships inverted, with the slate darkened to
    stay legible on white. */
 :root {
-  --fl-bg: #fcfcfa;
+  /* The surface ramp.
+
+     bg → surface → elevated used to sit inside about 4% of each other, which
+     meant a card, a field and the page behind them were the same value and
+     the hairline was doing all of the separating on its own. Widened so the
+     steps read as steps: a panel is now distinguishable from the page with
+     the border covered up. */
+  --fl-bg: #fbfbf8;
   --fl-surface: #ffffff;
-  --fl-elevated: #f2f3ef;
+  --fl-elevated: #eff1ea;
   /* Hairlines have to be *seen*. These were #e4e6e0 / #cfd3ca, which on a
      white card is a border you find by squinting — and the dark pair was
      worse. Raised until every panel, field and dialog edge reads at a glance
      without turning the page into a grid. */
-  --fl-border: #d9dcd3;
-  --fl-border-strong: #b6bbaf;
+  --fl-border: #d2d6cb;
+  --fl-border-strong: #b0b5a8;
   /* Lines that carry meaning rather than separate surfaces: a diagram's
      outlines and arrows. Close to body text, because an arrow you cannot
      follow is not an arrow. */
   --fl-ink-line: #5a6156;
   --fl-text: #12150f;
-  --fl-muted: #6c7268;
+  --fl-muted: #63695f;
 
-  --fl-accent: #3d5a78;
-  --fl-accent-hover: #324a63;
+  /* The accent carries one job: marking the single thing on a screen worth
+     pressing. The old pair was desaturated far enough that the primary
+     button read as grey, and a primary action that does not look primary is
+     not one. One notch of chroma, no more — this is still a surface people
+     sit in front of for an hour. Contrast is 6.76:1 either way against
+     white, so the button and its label both clear AA. */
+  --fl-accent: #2f5f87;
+  --fl-accent-hover: #26506f;
   --fl-accent-contrast: #ffffff;
-  --fl-accent-soft: rgba(61, 90, 120, 0.1);
+  --fl-accent-soft: rgba(47, 95, 135, 0.12);
   /* Selected text, which has to be *seen* — `--fl-accent-soft` is a tint for
      hover states, and at a tenth of an opacity it left a selection you had to
      hunt for. Strong enough to read at a glance, light enough to keep the text
      on top of it legible. */
-  --fl-selection: rgba(61, 90, 120, 0.32);
+  --fl-selection: rgba(47, 95, 135, 0.32);
 
   --fl-warn: #a76a0a;
   --fl-danger: #c2372d;
+  /* Work that has safely landed — saved, synced, committed. The one green in
+     the palette, and the only place the leaf in the name is answered by
+     anything on screen. Kept for state, never for decoration. */
+  --fl-ok: #3f7d53;
 
   --fl-inverse-bg: #0a0c0a;
   --fl-inverse-text: #e9ece7;
@@ -86,23 +103,31 @@
 }
 
 [data-theme="dark"] {
+  /* True black stays — it is the reference design, and it is right for a
+     page of text at night. What changes is everything stacked on it: the
+     ramp was #000 → #0a0a0a → #131313, three values inside 7% luminance, so
+     a dialog over a panel over the page was one flat field held apart by
+     hairlines. The steps below are roughly double each time. */
   --fl-bg: #000000;
-  --fl-surface: #0a0a0a;
-  --fl-elevated: #131313;
-  --fl-border: #2e2e2e;
-  --fl-border-strong: #4a4a4a;
+  --fl-surface: #101010;
+  --fl-elevated: #1a1a1a;
+  --fl-border: #333333;
+  --fl-border-strong: #525252;
   --fl-ink-line: #a4adbb;
   --fl-text: #f0f0f0;
-  --fl-muted: #8a8a8a;
+  --fl-muted: #949494;
 
-  --fl-accent: #8a9bb8;
-  --fl-accent-hover: #9db0cc;
-  --fl-accent-contrast: #0c1018;
-  --fl-accent-soft: rgba(138, 155, 184, 0.14);
-  --fl-selection: rgba(138, 155, 184, 0.42);
+  /* Same reasoning as the light pair: enough blue left in it to be a colour
+     rather than another grey. 7.66:1 on the panel surface. */
+  --fl-accent: #7fa8d4;
+  --fl-accent-hover: #9bbde2;
+  --fl-accent-contrast: #08111c;
+  --fl-accent-soft: rgba(127, 168, 212, 0.15);
+  --fl-selection: rgba(127, 168, 212, 0.4);
 
   --fl-warn: #d4b94f;
   --fl-danger: #d4544f;
+  --fl-ok: #7fc08f;
 
   --fl-inverse-bg: #050505;
   --fl-inverse-text: #f0f0f0;

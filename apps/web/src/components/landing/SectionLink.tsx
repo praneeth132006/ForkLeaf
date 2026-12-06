@@ -27,11 +27,18 @@ export function SectionLink({
   hash,
   className,
   children,
+  onClick,
 }: {
   /** The section id, with or without the leading `#`. */
   hash: string;
   className?: string;
   children: React.ReactNode;
+  /**
+   * Runs alongside the navigation. The mobile sheet uses it to close itself:
+   * on the home page these are client-side in-page jumps, so without it the
+   * sheet stays open over the section it just scrolled to.
+   */
+  onClick?: () => void;
 }) {
   const pathname = usePathname();
   const onHome = (pathname ?? "/") === "/";
@@ -40,7 +47,7 @@ export function SectionLink({
   // On the home page this is an in-page jump, and `Link` keeps it one.
   if (onHome) {
     return (
-      <Link href={href} className={className}>
+      <Link href={href} className={className} onClick={onClick}>
         {children}
       </Link>
     );
@@ -55,7 +62,7 @@ export function SectionLink({
   // right every time. This is a marketing header; a document load is a fair
   // price for a link that works.
   return (
-    <a href={href} className={className}>
+    <a href={href} className={className} onClick={onClick}>
       {children}
     </a>
   );
