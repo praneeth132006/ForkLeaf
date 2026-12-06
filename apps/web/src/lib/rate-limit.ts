@@ -23,28 +23,64 @@ export interface RateLimitOptions {
 }
 
 /**
- * Best-effort client identity.
+ * How many proxies stand between a caller and this server.
  *
- * The client IP is read from the values the hosting proxy sets, not from the
- * ones the client can prepend. `x-real-ip` is written by the platform (Vercel)
- * to the true source address, so it is preferred. `x-forwarded-for` is a chain
- * the *left* of which the caller controls — `X-Forwarded-For: 1.2.3.4` on an
- * incoming request would hand every request a fresh bucket and defeat the
- * limiter entirely — so when it is the only signal, the *rightmost* entry is
- * used: the hop appended by the trusted proxy nearest this server, which the
- * caller cannot forge. A single-value header is unchanged by this.
+ * Every header naming a client IP is written by something. On Vercel the edge
+ * writes `x-real-ip` and throws away whatever the caller sent, which is what
+ * makes it worth reading there. In front of a plain `next start`, or behind a
+ * proxy that passes client headers through, it is a string the caller chose —
+ * and a rate limiter keyed on a string the caller chooses is not a rate
+ * limiter. `X-Real-IP: <anything>` bought a fresh budget on every request.
+ *
+ * `x-forwarded-for` is a chain, and only its right-hand end is trustworthy:
+ * each proxy appends the address it saw, so the last `n` entries were written
+ * by the `n` proxies in front of this server and the rest is whatever the
+ * caller prepended. With one proxy — nginx, Caddy, a load balancer, the usual
+ * deployment — the rightmost entry is the caller's real address. With two,
+ * it is the second from the right, and so on; reading the wrong one either
+ * buckets everybody together or hands the caller the pen again.
+ *
+ * So the count is configuration rather than a guess:
+ *
+ *   TRUSTED_PROXY_HOPS=1   one proxy in front (the default, and the common case)
+ *   TRUSTED_PROXY_HOPS=2   a CDN in front of a load balancer, say
+ *   TRUSTED_PROXY_HOPS=0   nothing in front — no header is believed at all
+ *
+ * Zero is the honest answer for a server reachable directly: there is no
+ * trustworthy source, so every caller shares one budget. That is a blunt
+ * limiter rather than a defeated one, which is the right way for this to fail.
+ */
+function trustedHops(): number {
+  const configured = Number(process.env.TRUSTED_PROXY_HOPS);
+  return Number.isInteger(configured) && configured >= 0 ? configured : 1;
+}
+
+/**
+ * Best-effort client identity, from headers this deployment can believe.
  */
 export function clientKey(request: NextRequest): string {
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
+  // Set by the platform, which discards any the caller sent. `VERCEL` comes
+  // from the environment and is not reachable from a request.
+  if (process.env.VERCEL) {
+    const realIp = request.headers.get("x-real-ip")?.trim();
+    if (realIp) return realIp;
+  }
+
+  const hops = trustedHops();
+  if (hops === 0) return "shared";
 
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) {
-    const hops = forwarded
+    const chain = forwarded
       .split(",")
       .map((hop) => hop.trim())
       .filter(Boolean);
-    const trusted = hops[hops.length - 1];
+    // The entry written by the proxy nearest this server: with `n` of them in
+    // front, that is the nth from the right. Anything further left the caller
+    // may have written. A chain shorter than the configured depth means the
+    // request did not come through the proxies it was meant to, so none of it
+    // is believed.
+    const trusted = chain.length >= hops ? chain[chain.length - hops] : undefined;
     if (trusted) return trusted;
   }
 

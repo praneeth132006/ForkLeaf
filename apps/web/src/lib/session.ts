@@ -36,19 +36,69 @@ import { refreshUserToken, TokenRefused } from "@/lib/github-oauth";
  * which a person can change, and which would make the cookie a place a
  * username is quietly stored.
  */
-const ACCOUNT_PREFIX = "forkleaf_acct_";
-const ACTIVE_COOKIE = "forkleaf_active";
+/**
+ * Secure, and therefore `__Host-`.
+ *
+ * Every cookie here qualifies for the prefix already — `Path=/`, no `Domain`,
+ * `Secure` in production — and without it that was worth nothing, because the
+ * qualifying is not what a browser enforces. The prefix is.
+ *
+ * What it buys is protection from the site's own neighbours. A cookie with no
+ * `Domain` is host-only *when this server writes it*; anything able to answer
+ * for a sibling name — a forgotten subdomain, a dangling CNAME, a scripting
+ * bug on a docs or status host, a plain-http subdomain on a shared network —
+ * can set `forkleaf_active` and `forkleaf_acct_<id>` for `.the-domain`, and
+ * the browser will send those to this origin alongside the real ones. The
+ * attacker seals nothing and forges nothing: they sign in as themselves,
+ * copy their own perfectly valid cookies, and plant them. The victim then
+ * reads and writes notes inside the attacker's repository, believing it is
+ * theirs. That is session fixation, and the whole of it is reachable from any
+ * subdomain.
+ *
+ * `__Host-` ends it at the browser: a `Set-Cookie` for such a name is refused
+ * outright if it carries a `Domain`, or a `Path` other than `/`, or no
+ * `Secure`. A sibling host cannot write one at all.
+ *
+ * The prefix is tied to `Secure` because the browser ties them: without that
+ * attribute the cookie is rejected, so a development server on plain http —
+ * `http://192.168.1.5:3000` from a phone, which is how the installed app gets
+ * tested — would not be able to sign in at all. Development keeps the bare
+ * names; production, which is the only place this attack exists, gets the
+ * prefix.
+ */
+const SECURE_COOKIES = process.env.NODE_ENV === "production";
+const HOST_PREFIX = SECURE_COOKIES ? "__Host-" : "";
+
+const ACCOUNT_PREFIX = `${HOST_PREFIX}forkleaf_acct_`;
+const ACTIVE_COOKIE = `${HOST_PREFIX}forkleaf_active`;
 
 /**
- * The single-session cookie this replaces, still read.
+ * How many account cookies are opened before this stops counting.
  *
- * Everybody signed in on the day this ships has one of these and no pointer.
- * Reading it as the active account costs one `if` and saves every one of them
- * a sign-in; it is rewritten into the new shape by the first thing that writes
- * a cookie at all — a renewal, or the next sign-in — and deleted there.
+ * Opening one is an AES-GCM decrypt, and the loop below used to run once for
+ * every cookie whose name began with the prefix — a number decided by whoever
+ * sent the request. A browser will hold dozens per origin and a crafted
+ * request can carry far more, so a signed-out stranger could spend this
+ * server's CPU by the kilobyte. Nobody is signed in to six GitHub accounts in
+ * one browser.
  */
-const LEGACY_COOKIE = "forkleaf_session";
-const LEGACY_ENDED_COOKIE = "forkleaf_session_ended";
+const MAX_ACCOUNTS = 6;
+
+/**
+ * The single-session cookie that came before this, no longer read.
+ *
+ * It was read for one reason — so nobody signed in on upgrade day had to sign
+ * in again — and that convenience cannot survive the prefix above. An
+ * unprefixed name is exactly what a sibling host is able to write, so a
+ * server that still honoured `forkleaf_session` would have closed the front
+ * door and left this one open: plant that name instead, and the fixation
+ * works unchanged.
+ *
+ * So it is gone, along with its ended-marker. Deploying this signs everybody
+ * out once. That is the whole cost, it is paid a single time, and the thing
+ * bought with it is that no cookie this server trusts can be written by
+ * anything but this server.
+ */
 
 /**
  * Names a sign-in that has ended, by a fingerprint of its token, per account.
@@ -70,10 +120,10 @@ const LEGACY_ENDED_COOKIE = "forkleaf_session_ended";
  * another's — and a shared marker would have let a burst from one account end
  * the other's session.
  */
-const ENDED_PREFIX = "forkleaf_ended_";
+const ENDED_PREFIX = `${HOST_PREFIX}forkleaf_ended_`;
 
-const STATE_COOKIE = "forkleaf_oauth_state";
-const RETURN_COOKIE = "forkleaf_return_to";
+const STATE_COOKIE = `${HOST_PREFIX}forkleaf_oauth_state`;
+const RETURN_COOKIE = `${HOST_PREFIX}forkleaf_return_to`;
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
 export interface SessionPayload {
@@ -149,8 +199,13 @@ export function githubOAuthConfigured(): boolean {
  * codes. Each of those carries its purpose and is refused for any other; the
  * session carries one too, so nothing sealed for an assistant — scoped to one
  * notebook — can ever be presented as a session, which reaches every
- * repository the token can. Cookies written before this have no purpose and
- * are still read.
+ * repository the token can.
+ *
+ * A cookie without a purpose used to be accepted here, for the sessions
+ * written before purposes existed. Those are the same cookies the rename
+ * above has just stopped reading, so the allowance has no producer left — and
+ * an allowance with no producer is only a gap waiting for one. A session now
+ * says it is a session.
  */
 const SESSION_PURPOSE = "session";
 
@@ -172,7 +227,7 @@ export async function decryptSession(value: string): Promise<SessionPayload | nu
     // precisely so a "not found" could be told apart from "you did not grant
     // access to private repositories" — arrived as undefined at both of its
     // readers, and the renewal fields below would have gone the same way.
-    if (payload.purpose !== undefined && payload.purpose !== SESSION_PURPOSE) return null;
+    if (payload.purpose !== SESSION_PURPOSE) return null;
     const session = payload as unknown as SessionPayload;
     const { token, user } = session;
     if (typeof token !== "string" || !user) return null;
@@ -198,7 +253,7 @@ const cookieOptions = {
   // Lax rather than Strict so the OAuth redirect back from GitHub still
   // carries the cookie; Strict would drop it on that cross-site navigation.
   sameSite: "lax" as const,
-  secure: process.env.NODE_ENV === "production",
+  secure: SECURE_COOKIES,
   path: "/",
 };
 
@@ -219,10 +274,6 @@ export async function setSessionCookie(payload: SessionPayload): Promise<void> {
     maxAge: MAX_AGE_SECONDS,
   });
   store.set(ACTIVE_COOKIE, String(id), { ...cookieOptions, maxAge: MAX_AGE_SECONDS });
-
-  // Whatever this browser was carrying from the single-session days has now
-  // been written in the new shape, under the account it actually belongs to.
-  store.delete(LEGACY_COOKIE);
 }
 
 /** The cookie a given account's sealed session lives in. */
@@ -241,18 +292,17 @@ export async function listSessions(): Promise<SessionPayload[]> {
   const store = await cookies();
   const found: SessionPayload[] = [];
 
+  let opened = 0;
   for (const cookie of store.getAll()) {
     if (!cookie.name.startsWith(ACCOUNT_PREFIX)) continue;
+    // Counted before the decrypt, so a request carrying a hundred of these
+    // pays for six of them and no more.
+    if (++opened > MAX_ACCOUNTS) break;
     // The id is in the name, but the session inside is what decides who this
     // is: the name is a label on a sealed envelope, and only the seal is
     // evidence. A renamed cookie therefore proves nothing and changes nothing.
     const session = await openSession(store, cookie.value);
     if (session) found.push(session);
-  }
-
-  if (found.length === 0) {
-    const legacy = await openLegacySession(store);
-    if (legacy) found.push(legacy);
   }
 
   return found;
@@ -271,34 +321,18 @@ async function openSession(
 /**
  * Whether this exact sign-in has been ended.
  *
- * Both markers are consulted — this account's, and the single one from before
- * accounts had their own. A session that began under the old cookie and died
- * during the upgrade is named by whichever marker was current when GitHub
- * refused it, and it is just as over either way. Checking both is safe
- * precisely because a marker holds a fingerprint of one token: it can only
- * ever match the session it was written about, so the old marker cannot end a
- * newer sign-in by being left behind.
+ * Safe to consult at all because a marker holds a fingerprint of one token: it
+ * can only ever match the session it was written about, so one left behind
+ * cannot end a newer sign-in.
  */
 async function hasEnded(
   store: Awaited<ReturnType<typeof cookies>>,
   session: SessionPayload,
 ): Promise<boolean> {
-  const markers = [
-    store.get(`${ENDED_PREFIX}${session.user.id}`)?.value,
-    store.get(LEGACY_ENDED_COOKIE)?.value,
-  ].filter(Boolean);
-  if (markers.length === 0) return false;
+  const marker = store.get(`${ENDED_PREFIX}${session.user.id}`)?.value;
+  if (!marker) return false;
 
-  const name = await fingerprint(session.token);
-  return markers.includes(name);
-}
-
-/** The pre-multi-account cookie, read until something rewrites it. */
-async function openLegacySession(
-  store: Awaited<ReturnType<typeof cookies>>,
-): Promise<SessionPayload | null> {
-  const value = store.get(LEGACY_COOKIE)?.value;
-  return value ? openSession(store, value) : null;
+  return marker === (await fingerprint(session.token));
 }
 
 /**
@@ -344,14 +378,6 @@ export async function setActiveAccount(id: number): Promise<boolean> {
   if (!match) return false;
 
   const store = await cookies();
-  // Written through `setSessionCookie` rather than by setting the pointer
-  // alone, so an account arriving from the legacy cookie lands in its own
-  // cookie on the way past instead of being pointed at and not found.
-  if (!store.get(accountCookie(id))) {
-    await setSessionCookie(match);
-    return true;
-  }
-
   store.set(ACTIVE_COOKIE, String(id), { ...cookieOptions, maxAge: MAX_AGE_SECONDS });
   return true;
 }
@@ -551,7 +577,6 @@ export async function clearSessionCookie(): Promise<void> {
     if (cookie.name.startsWith(ACCOUNT_PREFIX)) store.delete(cookie.name);
   }
   store.delete(ACTIVE_COOKIE);
-  store.delete(LEGACY_COOKIE);
 }
 
 // ─── OAuth CSRF state ───────────────────────────────────────────────────────
@@ -698,7 +723,7 @@ export async function openValue<T>(
   }
 }
 
-const MCP_PENDING_COOKIE = "forkleaf_mcp_pending";
+const MCP_PENDING_COOKIE = `${HOST_PREFIX}forkleaf_mcp_pending`;
 
 /** Keeps an assistant's authorisation request across the round trip to GitHub. */
 export async function setMcpPending(value: string): Promise<void> {
