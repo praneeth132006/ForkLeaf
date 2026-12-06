@@ -14,7 +14,7 @@ export default function DocsIndex() {
       <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-[var(--fl-accent)]">
         Documentation
       </p>
-      <h1 className="mt-3 text-[2.5rem] font-semibold leading-[1.1] tracking-[-0.03em] text-[var(--fl-text)]">
+      <h1 className="mt-3 font-serif text-[2.5rem] font-normal leading-[1.04] tracking-[-0.02em] text-[var(--fl-text)]">
         Everything ForkLeaf does, and how
       </h1>
       <p className="mt-5 max-w-2xl text-[17px] leading-[1.7] text-[var(--fl-muted)]">

@@ -390,7 +390,12 @@ function describe(
           ? `All changes saved ${relative(sync.lastSyncedAt)}`
           : "All changes saved",
         className: "",
-        dot: "bg-[var(--fl-accent)]",
+        // Green, where every other state in this bar is accent, warn or
+        // danger. "Safely landed" is the one thing the status bar says that
+        // is genuinely good news, and it was wearing the same colour as
+        // "syncing" — so the state you most want to glance at and trust was
+        // the one you had to read the words to identify.
+        dot: "bg-[var(--fl-ok)]",
       };
   }
 }

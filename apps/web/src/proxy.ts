@@ -265,11 +265,32 @@ function isForbiddenCrossOriginWrite(request: NextRequest): boolean {
     }
   }
 
-  // Vercel preview deployments are served from a generated hostname that no
-  // configuration knows in advance.
-  const forwardedHost = request.headers.get("x-forwarded-host");
-  if (forwardedHost) {
-    allowed.add(`https://${forwardedHost}`);
+  /**
+   * Vercel preview deployments are served from a generated hostname that no
+   * configuration knows in advance, so the platform's own forwarded host is
+   * allowed — but only where there is a platform setting it.
+   *
+   * `x-forwarded-host` is a request header. On Vercel it is written by the
+   * edge and whatever the client sent is discarded, which is what makes it
+   * trustworthy there; in front of a plain `next start`, or behind a proxy
+   * that passes client headers through, it is just a string the caller chose,
+   * and reading it means a cross-site write can name its own origin as the
+   * allowed one and be waved past. A browser cannot set it on the simple
+   * form POST that this check exists to stop — a `fetch` carrying a custom
+   * header is preflighted, and the preflight fails — so this was never the
+   * whole defence coming down. It is still an allowlist taking an entry from
+   * the request it is judging, which is not a thing an allowlist should do.
+   *
+   * `VERCEL` is set in the environment by the platform and by nothing a
+   * request can reach, so it is the right thing to gate this on. Elsewhere
+   * the deployment names itself with NEXT_PUBLIC_APP_URL, as it must for the
+   * OAuth redirect to work at all.
+   */
+  if (process.env.VERCEL) {
+    const forwardedHost = request.headers.get("x-forwarded-host");
+    if (forwardedHost) {
+      allowed.add(`https://${forwardedHost}`);
+    }
   }
 
   return !allowed.has(origin);

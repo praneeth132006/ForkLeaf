@@ -9,11 +9,19 @@ vi.mock("@/lib/mcp-grants", () => ({
 const { POST } = await import("./route");
 const { resetRateLimits } = await import("@/lib/rate-limit");
 
+/**
+ * `x-forwarded-for`, because that is what a deployment off Vercel can believe.
+ *
+ * `x-real-ip` was used here, and is now read only where the platform writes
+ * it — anywhere else it is a string the caller chose, which is no way to tell
+ * two callers apart. The rightmost hop of the forwarded chain is the one the
+ * proxy in front appended, which is the address this server counts by.
+ */
 const register = (body: unknown, ip = "203.0.113.7") =>
   POST(
     new NextRequest("https://www.forkleaf.in/api/mcp/oauth/register", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-real-ip": ip },
+      headers: { "content-type": "application/json", "x-forwarded-for": ip },
       body: JSON.stringify(body),
     }),
   );

@@ -63,9 +63,13 @@ import { EncryptJWT } from "jose";
 const user = { id: 1, login: "someone", name: null, avatarUrl: "" };
 const inSeconds = (seconds: number) => Math.floor(Date.now() / 1000) + seconds;
 
+/** The cookie this user's sealed session lives in. */
+const SEAT = `forkleaf_acct_${user.id}`;
+
 /** Puts a session in the cookie jar, the way a completed sign-in would. */
 async function signedInWith(overrides: Record<string, unknown> = {}) {
-  store.set("forkleaf_session", await encryptSession({ token: "old-token", user, ...overrides }));
+  store.set(SEAT, await encryptSession({ token: "old-token", user, ...overrides }));
+  store.set("forkleaf_active", String(user.id));
 }
 
 beforeEach(() => {
@@ -108,16 +112,21 @@ describe("a session is only ever a session", () => {
     expect(await decryptSession(assistantToken)).toBeNull();
   });
 
-  it("still reads a cookie written before sessions carried a purpose", async () => {
+  it("refuses a value that claims no purpose at all", async () => {
+    // Sessions written before purposes existed were read for exactly as long
+    // as they could still arrive — which ended with the cookie rename, since
+    // the names they were kept under are no longer read. Nothing produces a
+    // purposeless value now, and an allowance with no producer is only a gap
+    // waiting for one.
     const key = new Uint8Array(
       await crypto.subtle.digest("SHA-256", new TextEncoder().encode(process.env.SESSION_SECRET!)),
     );
-    const legacy = await new EncryptJWT({ token: "t", user })
+    const unlabelled = await new EncryptJWT({ token: "t", user })
       .setProtectedHeader({ alg: "dir", enc: "A256GCM" })
       .setIssuedAt()
       .setExpirationTime("1h")
       .encrypt(key);
-    expect(await decryptSession(legacy)).toMatchObject({ token: "t", user });
+    expect(await decryptSession(unlabelled)).toBeNull();
   });
 });
 
@@ -215,7 +224,7 @@ describe("getLiveSession", () => {
     refreshUserToken.mockRejectedValue(new Error("fetch failed"));
 
     expect((await getLiveSession())?.token).toBe("old-token");
-    expect(store.has("forkleaf_session")).toBe(true);
+    expect(store.has(SEAT)).toBe(true);
   });
 
   it("ends an expired session that has nothing to renew it with", async () => {
@@ -246,13 +255,13 @@ describe("requests that arrive out of order", () => {
 
   it("hands a late request the session an earlier one already renewed", async () => {
     await signedInWith({ expiresAt: inSeconds(0), refreshToken: "r" });
-    const stale = store.get("forkleaf_session")!;
+    const stale = store.get(SEAT)!;
     refreshUserToken.mockResolvedValueOnce(renewal);
 
     expect((await getLiveSession())?.token).toBe("new-token");
 
     // Sent with the old cookie before the new one reached the browser.
-    store.set("forkleaf_session", stale);
+    store.set(SEAT, stale);
     refreshUserToken.mockRejectedValue(new TokenRefused("bad_refresh_token"));
 
     expect((await getLiveSession())?.token).toBe("new-token");
@@ -267,7 +276,7 @@ describe("requests that arrive out of order", () => {
     refreshUserToken.mockRejectedValue(new TokenRefused("bad_refresh_token"));
     expect(await getLiveSession()).toBeNull();
 
-    store.set("forkleaf_session", await encryptSession({ user, ...renewal }));
+    store.set(SEAT, await encryptSession({ user, ...renewal }));
 
     expect((await getSession())?.token).toBe("new-token");
     expect((await getLiveSession())?.token).toBe("new-token");
@@ -275,11 +284,11 @@ describe("requests that arrive out of order", () => {
 
   it("keeps a session ended even when its cookie comes back", async () => {
     await signedInWith({ expiresAt: inSeconds(0), refreshToken: "r" });
-    const dead = store.get("forkleaf_session")!;
+    const dead = store.get(SEAT)!;
     refreshUserToken.mockRejectedValue(new TokenRefused("bad_refresh_token"));
     expect(await getLiveSession()).toBeNull();
 
-    store.set("forkleaf_session", dead);
+    store.set(SEAT, dead);
     expect(await getSession()).toBeNull();
   });
 });
@@ -451,40 +460,61 @@ describe("more than one account signed in", () => {
 });
 
 /**
- * The upgrade itself: everybody signed in on the day this ships has one
- * `forkleaf_session` cookie and no pointer. Reading it costs one `if` and
- * saves all of them a sign-in.
+ * What the `__Host-` prefix is for.
+ *
+ * A cookie with no `Domain` is host-only when *this* server writes it, which
+ * is not the same as a browser refusing to send one a sibling host wrote. Any
+ * name able to answer for a subdomain — a dangling CNAME, a scripting bug on
+ * a docs host, a plain-http neighbour — can set `Domain=.the-site` cookies
+ * that arrive here looking exactly like ours. The attacker forges nothing:
+ * they sign in as themselves and plant their own valid, sealed session, and
+ * the victim writes notes into the attacker's repository.
+ *
+ * The prefix is what stops it, in the browser, before the request is made.
+ * These cover the half this code is responsible for: that no name a sibling
+ * could write is honoured here either.
  */
-describe("a browser arriving from the single-session cookie", () => {
+describe("cookies a neighbouring host could have written", () => {
   beforeEach(() => {
     store.clear();
   });
 
-  it("is still signed in", async () => {
+  it("does not honour the single-session cookie that came before", async () => {
+    // Unprefixed, so writable from any subdomain. Reading it would have left
+    // the fixation working unchanged behind a prefix that only looked fitted.
+    store.set("forkleaf_session", await encryptSession({ token: "planted", user }));
+
+    expect(await getSession()).toBeNull();
+    expect(await listSessions()).toEqual([]);
+  });
+
+  it("does not honour the shared ended-marker that came before", async () => {
+    // `forkleaf_session_ended` was consulted for every account and is
+    // unprefixed, so a sibling host able to learn one token's fingerprint —
+    // it is written into a cookie the browser hands back — could have used it
+    // to end a sign-in on a site it does not run. It is no longer read.
     await signedInWith();
+    const live = (await getSession())!;
+
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(live.token));
+    const name = Array.from(new Uint8Array(digest).slice(0, 16), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
+    store.set("forkleaf_session_ended", name);
 
     expect((await getSession())?.token).toBe("old-token");
-    expect(await listSessions()).toHaveLength(1);
   });
 
-  it("is rewritten into its own account cookie by the next write", async () => {
-    await signedInWith();
-    const session = (await getSession())!;
-
-    await setSessionCookie(session);
-
-    expect(store.get(`forkleaf_acct_${user.id}`)).toBeDefined();
-    expect(store.get("forkleaf_active")).toBe(String(user.id));
-    // Left behind, it would be a second copy of the same token sitting in a
-    // cookie nothing reads.
-    expect(store.get("forkleaf_session")).toBeUndefined();
-  });
-
-  it("moves across when it is the account being switched to", async () => {
+  it("opens no more account cookies than a person could have", async () => {
+    // Each one is a decrypt, and the count used to be the caller's to choose.
+    for (let id = 100; id < 140; id += 1) {
+      store.set(`forkleaf_acct_${id}`, "not-openable");
+    }
     await signedInWith();
 
-    expect(await setActiveAccount(user.id)).toBe(true);
-    expect(store.get(`forkleaf_acct_${user.id}`)).toBeDefined();
-    expect(store.get("forkleaf_session")).toBeUndefined();
+    // Six opened, and the loop stopped; nothing crashed and nothing opened
+    // forty envelopes to find that out.
+    expect(await listSessions()).toHaveLength(0);
+    expect((await getSession())?.token).toBe("old-token");
   });
 });

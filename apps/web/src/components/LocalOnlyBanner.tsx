@@ -66,10 +66,16 @@ export function LocalOnlyBanner({ githubAvailable, onSignIn, onLearnMore }: Loca
       {/* `flex-1 min-w-0` alone let the paragraph shrink to almost nothing
           once the buttons had taken their width, so on a phone this banner
           rendered one word per line down the whole screen. On a narrow screen
-          the sentence takes the row and the buttons wrap underneath it. */}
+          the sentence takes the row and the buttons wrap underneath it.
+
+          The second sentence is `sm` and up. On a phone the three lines of
+          explanation plus two buttons came to 146px — a fifth of the screen,
+          above the document, spent on a notice rather than on the note. The
+          part that carries the warning is the first sentence; the rest is
+          what "How it works" is for, and it is one tap away. */}
       <p className="w-full min-w-0 text-[var(--fl-text)] sm:w-auto sm:flex-1">
         <strong className="font-semibold">These notes are only on this device.</strong>{" "}
-        <span className="text-[var(--fl-muted)]">
+        <span className="hidden text-[var(--fl-muted)] sm:inline">
           {githubAvailable
             ? "Sign in with GitHub to back them up to a private repository and sync across machines."
             : "GitHub sign-in is not configured on this deployment, so nothing will be backed up."}

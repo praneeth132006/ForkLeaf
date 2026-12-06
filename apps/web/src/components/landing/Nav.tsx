@@ -3,6 +3,7 @@ import { ForkLeafLogo } from "@/components/Brand";
 import { GITHUB_SIGN_IN_URL, REPO_URL } from "@/lib/constants";
 import { ThemeToggle } from "./ThemeToggle";
 import { SectionLink } from "./SectionLink";
+import { MobileNav } from "./MobileNav";
 
 /**
  * Landing navigation.
@@ -35,7 +36,7 @@ export function Nav({
   const linkClass = "transition-colors hover:text-[var(--fl-text)]";
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--fl-border)]/70 bg-[var(--fl-bg)]/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-50 border-b border-[var(--fl-border)]/70 bg-[var(--fl-bg)]/80 backdrop-blur-xl">
       <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-6 py-3.5">
         <Link href="/" className="shrink-0 text-[var(--fl-text)]">
           <ForkLeafLogo textClassName="text-[1.0625rem]" />
@@ -89,6 +90,12 @@ export function Nav({
               </a>
             )
           )}
+
+          {/* Everything the `lg` link list carries, for the widths that do not
+              render it. Without this the header below `lg` was a logo, a theme
+              switch and a sign-in button — no route to Docs, Features, Pricing
+              or Compare short of scrolling the whole page to the footer. */}
+          <MobileNav githubAvailable={githubAvailable} signedIn={signedIn} />
         </div>
       </div>
     </header>

@@ -16,7 +16,7 @@
     "@forkleaf/types": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^26",
+    "@types/node": "^26.6.11",
     "typescript": "^5.9.3"
   }
 }

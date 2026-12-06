@@ -30,7 +30,7 @@ export default function CompareIndex() {
           <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-[var(--fl-accent)]">
             Compare
           </p>
-          <h1 className="mt-3 max-w-3xl text-4xl font-semibold leading-[1.08] tracking-[-0.03em] text-[var(--fl-text)] sm:text-[3.25rem]">
+          <h1 className="mt-3 max-w-3xl font-serif text-[2.5rem] font-normal leading-[1.02] tracking-[-0.02em] text-[var(--fl-text)] sm:text-[3.25rem]">
             ForkLeaf and the apps you already know
           </h1>
           <p className="mt-5 max-w-2xl text-[17px] leading-relaxed text-[var(--fl-muted)]">

@@ -101,25 +101,58 @@ export default function PrivacyPage() {
         </UL>
 
         <H2 id="cookies">5. Cookies</H2>
-        <P>ForkLeaf sets two cookies, both strictly necessary:</P>
+        <P>
+          ForkLeaf sets the cookies below, all strictly necessary. Every one of them is
+          <Code>httpOnly</Code> — unreadable to any script on the page — and in production every one
+          carries the <Code>__Host-</Code> prefix, which is a browser&rsquo;s promise that the
+          cookie was written by this site itself and by no other host that shares the domain.
+        </P>
         <Table
           head={["Cookie", "Purpose", "Lifetime"]}
           rows={[
             [
-              <Code key="a">forkleaf_session</Code>,
-              "Your encrypted sign-in session",
+              <Code key="a">forkleaf_acct_&lt;id&gt;</Code>,
+              "Your encrypted sign-in session. One per GitHub account signed in on this browser, named for that account's numeric GitHub id — never your username",
               "30 days, or until you sign out",
             ],
             [
-              <Code key="b">forkleaf_oauth_state</Code>,
+              <Code key="b">forkleaf_active</Code>,
+              "Which of those accounts is the one in front",
+              "30 days, or until you sign out",
+            ],
+            [
+              <Code key="c">forkleaf_ended_&lt;id&gt;</Code>,
+              "Names a sign-in that has ended, so it cannot be used again. Holds a one-way fingerprint of the token, never the token",
+              "30 days",
+            ],
+            [
+              <Code key="d">forkleaf_oauth_state</Code>,
               "Cross-site request forgery protection during sign-in",
+              "30 minutes, deleted as soon as it is used",
+            ],
+            [
+              <Code key="e">forkleaf_return_to</Code>,
+              "The page to come back to once GitHub has answered",
+              "10 minutes, deleted as soon as it is used",
+            ],
+            [
+              <Code key="f">forkleaf_mcp_pending</Code>,
+              "Only when connecting an AI assistant: keeps its authorisation request across the round trip to GitHub",
               "10 minutes, deleted as soon as it is used",
             ],
           ]}
         />
         <P>
-          Firebase Analytics may set its own identifiers in browser storage. It is not used for
-          advertising, and blocking it does not affect the app.
+          The analytics named in section 6 set cookies of their own, which are not ours and are not
+          strictly necessary: Google Firebase Analytics sets <Code>_ga</Code> and{" "}
+          <Code>_ga_&lt;id&gt;</Code>, and PostHog sets <Code>ph_&lt;key&gt;_posthog</Code>. Each
+          holds a random identifier for counting returning visits. Unlike ours, these are readable
+          to scripts on the page. None is used for advertising, none is shared with an advertising
+          network, and blocking all of them leaves the app working exactly as it does now.
+        </P>
+        <P>
+          Session recording and autocapture — which would read the contents of your notes — are
+          switched off in the code rather than left to a setting.
         </P>
         <P>
           Preferences such as your theme choice are kept in <Code>localStorage</Code> on your device

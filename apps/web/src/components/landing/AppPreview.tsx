@@ -92,6 +92,27 @@ const SCENES = [
 
 type SceneId = (typeof SCENES)[number]["id"];
 
+/**
+ * The scenes the hero actually cycles.
+ *
+ * All ten are built, and each is reachable from the tabs when it is in this
+ * list — but ten tabs across the top of the preview stopped reading as a
+ * demonstration and started reading as a feature list, which is the one job
+ * this component does not have. The toolkit section does that properly,
+ * grouped and in full. Ten also meant fifty-five seconds to see the whole
+ * cycle, and nobody gives the top of a page fifty-five seconds.
+ *
+ * Seven, in the order a reader meets the product: write it, link it, see who
+ * wrote it, run it, find it, draw in it, publish it. The three left out —
+ * reviewing a note as a pull request, freshness, archiving a citation — are
+ * the ones that need a sentence of setup before the picture means anything,
+ * so they are better met in the tour, where they have one. Their scenes stay
+ * in the file; this list is the only thing that decides what is shown.
+ */
+const CYCLE = SCENES.filter(
+  (candidate) => !(["review", "fresh", "capture"] as string[]).includes(candidate.id),
+);
+
 /** How long each scene holds. Long enough to read the pane, not to wait on it. */
 const HOLD_MS = 5500;
 
@@ -109,7 +130,7 @@ export function AppPreview() {
   /** Bumped on every change so the scene and its progress tick remount. */
   const [turn, setTurn] = useState(0);
 
-  const scene = SCENES[index]!;
+  const scene = CYCLE[index]!;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -121,7 +142,7 @@ export function AppPreview() {
   }, []);
 
   const go = useCallback((next: number) => {
-    setIndex(((next % SCENES.length) + SCENES.length) % SCENES.length);
+    setIndex(((next % CYCLE.length) + CYCLE.length) % CYCLE.length);
     setTurn((value) => value + 1);
   }, []);
 
@@ -148,7 +169,7 @@ export function AppPreview() {
           aria-label="What ForkLeaf does"
           className="fl-scrollbar-none flex max-w-full overflow-x-auto rounded-full border border-[var(--fl-border)] bg-[var(--fl-surface)] p-1"
         >
-          {SCENES.map((item, position) => {
+          {CYCLE.map((item, position) => {
             const selected = position === index;
 
             return (

@@ -401,27 +401,6 @@ export function EditorRightPanel({
               </Section>
             </fieldset>
 
-            {/* ── Stats ─────────────────────────────────────────────────── */}
-            {stats && (
-              <Section title="Stats">
-                <dl className="space-y-2 text-[12.5px]">
-                  <Stat label="Words" value={stats.words.toLocaleString()} />
-                  <Stat label="Characters" value={stats.characters.toLocaleString()} />
-                  <Stat label="Read time" value={`${stats.readingMinutes} min`} />
-                  <Stat label="Headings" value={String(stats.headings)} />
-                  <Stat label="Code blocks" value={String(stats.codeBlocks)} />
-                  <Stat label="Links" value={String(stats.links)} />
-                  <Stat label="Images" value={String(stats.images)} />
-                  {/* Only when there are any: an unbroken row of zeroes is
-                      noise, and these two are not true of most notes. */}
-                  {stats.diagrams > 0 && <Stat label="Diagrams" value={String(stats.diagrams)} />}
-                  {stats.tasks.total > 0 && (
-                    <Stat label="Tasks" value={`${stats.tasks.done}/${stats.tasks.total}`} />
-                  )}
-                </dl>
-              </Section>
-            )}
-
             {/* ── Published ─────────────────────────────────────────────── */}
             {/* Only when the note is public. A row saying "not published" on
                 every one of a thousand private notes would be noise about
@@ -536,6 +515,37 @@ export function EditorRightPanel({
                 </button>
               </div>
             </Section>
+
+            {/* ── Stats ─────────────────────────────────────────────────── */}
+            {/* Below the actions, and two to a row.
+
+                It used to be the first thing under the note's properties:
+                seven to nine full-width rows, counting characters and images,
+                sitting above Copy, Export and Publish. That is the rarely
+                wanted thing outranking the frequently used one, and it pushed
+                the buttons people came for below the fold of a narrow column.
+                Two columns halves what is left. */}
+            {stats && (
+              <Section title="Stats">
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px]">
+                  <Stat label="Words" value={stats.words.toLocaleString()} />
+                  <Stat label="Read time" value={`${stats.readingMinutes} min`} />
+                  <Stat label="Characters" value={stats.characters.toLocaleString()} />
+                  <Stat label="Headings" value={String(stats.headings)} />
+                  <Stat label="Links" value={String(stats.links)} />
+                  <Stat label="Images" value={String(stats.images)} />
+                  {/* Only when there are any: an unbroken row of zeroes is
+                      noise, and these are not true of most notes. */}
+                  {stats.codeBlocks > 0 && (
+                    <Stat label="Code blocks" value={String(stats.codeBlocks)} />
+                  )}
+                  {stats.diagrams > 0 && <Stat label="Diagrams" value={String(stats.diagrams)} />}
+                  {stats.tasks.total > 0 && (
+                    <Stat label="Tasks" value={`${stats.tasks.done}/${stats.tasks.total}`} />
+                  )}
+                </dl>
+              </Section>
+            )}
 
             {/* ── Links ─────────────────────────────────────────────────── */}
             <Section title="Links">

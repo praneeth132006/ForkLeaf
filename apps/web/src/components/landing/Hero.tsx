@@ -32,10 +32,21 @@ import { SectionLink } from "./SectionLink";
  * decided to look. Nothing was dropped in the move — the three capabilities
  * that were named only here (running a code block, archiving a web source,
  * line-by-line blame) are named there now.
+ *
+ * Two more things have since left for the same reason.
+ *
+ * A row of four chips named the four jobs under the button. The tour's own
+ * index, one screen below, names the same four in cards that carry a title,
+ * an icon and a count — so the chips were a table of contents for a table of
+ * contents, four hundred pixels apart, and the weaker of the two.
+ *
+ * The walkthrough video sat between the button and the preview, which meant
+ * the hero offered a visitor two demonstrations of the same product before it
+ * had told them anything, and asked them to pick. The preview is the one that
+ * stayed: it plays on its own, it needs no click and no third party, and it
+ * is built to be cropped by the fold. The video now opens the tour, where a
+ * reader who wants the guided version is already standing.
  */
-
-/** The ForkLeaf walkthrough, https://youtu.be/FG-poOJ7bHI. */
-const HERO_VIDEO_ID = "FG-poOJ7bHI";
 
 export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
   return (
@@ -66,10 +77,15 @@ export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
             <span className="hidden sm:inline">· open source</span>
           </p>
 
-          <h1 className="font-serif text-[2.75rem] font-normal leading-[1] tracking-[-0.02em] text-[var(--fl-text)] sm:text-[4.25rem] sm:leading-[0.98] md:text-[5.5rem]">
+          {/* The break is `sm` and up only. Unconditional, it fought the
+              natural wrap on a phone and produced three lines with "them"
+              alone on the last one; letting the browser wrap the whole
+              phrase gives two balanced lines instead. `text-balance` keeps
+              that true at the in-between widths the two cases do not
+              cover. */}
+          <h1 className="text-balance font-serif text-[2.75rem] font-normal leading-[1.02] tracking-[-0.02em] text-[var(--fl-text)] sm:text-[4.25rem] sm:leading-[0.98] md:text-[5.5rem]">
             Notes that outlive
-            <br />
-            the app that made them
+            <br className="hidden sm:inline" /> the app that made them
           </h1>
 
           {/* One sentence for what it does, one for where the writing ends up.
@@ -123,48 +139,6 @@ export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
               <>Free · Opens in your browser · No install, no account</>
             )}
           </p>
-
-          <nav
-            aria-label="What ForkLeaf does"
-            className="mx-auto mt-10 flex max-w-xl flex-wrap justify-center gap-2"
-          >
-            {[
-              { hash: "#own", label: "Own it" },
-              { hash: "#write", label: "Write and connect" },
-              { hash: "#learn", label: "Learn and check" },
-              { hash: "#share", label: "Capture and share" },
-            ].map((job, index) => (
-              <SectionLink
-                key={job.hash}
-                hash={job.hash}
-                className="inline-flex items-center gap-2 rounded-full border border-[var(--fl-border)] bg-[var(--fl-surface)] px-3.5 py-1.5 text-[13px] text-[var(--fl-muted)] transition-colors hover:border-[var(--fl-accent)] hover:text-[var(--fl-text)]"
-              >
-                <span className="font-mono text-[11px] text-[var(--fl-accent)]">0{index + 1}</span>
-                {job.label}
-              </SectionLink>
-            ))}
-          </nav>
-        </div>
-
-        {/* ── Video ─────────────────────────────────────────────────────── */}
-        {/* The walkthrough sits straight under the button, because a visitor
-            who has read the claim and is not yet sure wants to see the thing
-            move before scrolling to read about it. Served from
-            youtube-nocookie.com — the one frame host `proxy.ts` allows — so
-            the landing page sets no YouTube cookies until somebody plays it. */}
-        <div className="fl-rise mx-auto max-w-4xl pt-14 [animation-delay:100ms] md:pt-16">
-          <div className="overflow-hidden rounded-2xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-1.5 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.45)]">
-            <div className="relative aspect-video overflow-hidden rounded-xl bg-black">
-              <iframe
-                src={`https://www.youtube-nocookie.com/embed/${HERO_VIDEO_ID}?rel=0&modestbranding=1`}
-                title="ForkLeaf walkthrough"
-                allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowFullScreen
-                referrerPolicy="strict-origin-when-cross-origin"
-                className="absolute inset-0 h-full w-full border-0"
-              />
-            </div>
-          </div>
         </div>
 
         {/* ── Product ───────────────────────────────────────────────────── */}

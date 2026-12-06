@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import { HeroVideo } from "./HeroVideo";
 import { SectionLink } from "./SectionLink";
 import {
   ConflictArt,
@@ -29,7 +30,16 @@ import {
  *
  * Every capability named here exists in the repository today. The complete
  * list is the toolkit section further down.
+ *
+ * The walkthrough opens it. It used to sit in the hero, under the button and
+ * above the product preview, so the first screen offered two demonstrations
+ * of the same thing and left the choice to the visitor. Here it is an answer
+ * to the question the index has just posed — four jobs, pick one or scroll —
+ * for the reader who would rather be shown all four than read them.
  */
+
+/** The ForkLeaf walkthrough, https://youtu.be/FG-poOJ7bHI. */
+const TOUR_VIDEO_ID = "FG-poOJ7bHI";
 
 interface Panel {
   label?: string;
@@ -165,8 +175,12 @@ function TourIndex() {
           </h2>
         </div>
         <p className="max-w-sm text-[16px] leading-relaxed text-[var(--fl-muted)]">
-          Pick one to jump to it, or scroll through all four.
+          Watch the walkthrough, pick one to jump to it, or scroll through all four.
         </p>
+      </div>
+
+      <div className="mx-auto mt-12 max-w-4xl">
+        <HeroVideo videoId={TOUR_VIDEO_ID} title="ForkLeaf walkthrough" />
       </div>
 
       <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
