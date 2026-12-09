@@ -464,10 +464,27 @@ function OverflowMenu({
   disabled: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // How much room the menu has below the button, and how much above. The
+  // button sits in a toolbar that can be anywhere down the window — docked at
+  // the top on desktop, but pushed down the screen on a short viewport — so a
+  // menu that always drops downwards runs off the bottom and takes its last
+  // few blocks with it.
+  const [room, setRoom] = useState<{ below: number; above: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
+
+    const measure = () => {
+      const button = ref.current?.getBoundingClientRect();
+      if (!button) return;
+      const GAP = 12; // breathing room against the window edge
+      setRoom({
+        below: window.innerHeight - button.bottom - GAP,
+        above: button.top - GAP,
+      });
+    };
+    measure();
 
     const onPointerDown = (event: PointerEvent) => {
       if (!ref.current?.contains(event.target as Node)) setOpen(false);
@@ -478,11 +495,23 @@ function OverflowMenu({
 
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", measure);
+    // The toolbar moves with the page on a short window, so a scroll changes
+    // the answer as much as a resize does.
+    window.addEventListener("scroll", measure, true);
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
     };
   }, [open]);
+
+  // Drop down by default; flip up only when below is genuinely cramped and
+  // above is roomier, so the menu does not jump about for a few pixels.
+  const MIN_DROP = 220;
+  const flipUp = room !== null && room.below < MIN_DROP && room.above > room.below;
+  const maxHeight = Math.max(160, flipUp ? (room?.above ?? 320) : (room?.below ?? 320));
 
   return (
     <div className="relative" ref={ref}>
@@ -500,7 +529,18 @@ function OverflowMenu({
       {open && (
         <div
           role="menu"
-          className="absolute left-0 top-full z-50 mt-1 max-h-80 w-64 overflow-y-auto rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-1 shadow-[var(--fl-shadow-lg)]"
+          style={{ maxHeight }}
+          // Anchored to the button's right edge, not its left: this button is
+          // pinned at the end of the toolbar, so a menu opening rightwards
+          // slides under the side panel. Opening leftwards it lands over the
+          // note, where there is room.
+          //
+          // The width is set by the longest hint rather than guessed. At 16rem
+          // every one of these blocks was cut mid-sentence — several had their
+          // *label* cut too, which is the one thing a menu has to say.
+          className={`absolute right-0 z-50 w-[22rem] max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-1 shadow-[var(--fl-shadow-lg)] ${
+            flipUp ? "bottom-full mb-1" : "top-full mt-1"
+          }`}
         >
           {actions.map((action) => (
             <button
@@ -511,16 +551,19 @@ function OverflowMenu({
                 setOpen(false);
                 onRun(action.id);
               }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[var(--fl-elevated)]"
+              className="flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-[var(--fl-elevated)] focus-visible:bg-[var(--fl-elevated)] focus-visible:outline-none"
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--fl-border)] bg-[var(--fl-bg)] text-[var(--fl-muted)]">
+              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--fl-border)] bg-[var(--fl-bg)] text-[var(--fl-muted)]">
                 {action.icon}
               </span>
-              <span className="min-w-0">
-                <span className="block truncate text-[13px] font-medium text-[var(--fl-text)]">
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-medium leading-snug text-[var(--fl-text)]">
                   {action.label}
                 </span>
-                <span className="block truncate text-[11.5px] text-[var(--fl-muted)]">
+                {/* Wraps rather than truncates. These hints are the whole
+                    reason the menu carries them: "Share this note's cards as
+                    a pu…" tells you nothing you could act on. */}
+                <span className="mt-0.5 block text-[11.5px] leading-snug text-[var(--fl-muted)]">
                   {action.hint}
                 </span>
               </span>
