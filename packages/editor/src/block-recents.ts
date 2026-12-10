@@ -34,10 +34,7 @@ export function readRecents(storage: Storage | undefined = safeStorage()): strin
 }
 
 /** Records a choice and returns the new list, newest first. Never throws. */
-export function rememberBlock(
-  id: string,
-  storage: Storage | undefined = safeStorage(),
-): string[] {
+export function rememberBlock(id: string, storage: Storage | undefined = safeStorage()): string[] {
   const next = [id, ...readRecents(storage).filter((other) => other !== id)].slice(0, MAX_RECENTS);
   if (storage) {
     try {

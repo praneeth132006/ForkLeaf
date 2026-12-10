@@ -683,7 +683,9 @@ function OverflowMenu({
               role="combobox"
               aria-expanded
               aria-controls="fl-blocks-list"
-              aria-activedescendant={active >= 0 ? `fl-block-${rows[active]!.action.id}` : undefined}
+              aria-activedescendant={
+                active >= 0 ? `fl-block-${rows[active]!.action.id}` : undefined
+              }
               className="w-full rounded-lg bg-[var(--fl-bg)] px-2.5 py-1.5 text-[13px] text-[var(--fl-text)] outline-none placeholder:text-[var(--fl-muted)] focus:ring-1 focus:ring-[var(--fl-border)]"
             />
           </div>
