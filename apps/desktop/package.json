@@ -43,7 +43,8 @@
         "provider": "github",
         "owner": "praneeth132006",
         "repo": "ForkLeaf",
-        "releaseType": "draft"
+        "releaseType": "release",
+        "tagNamePrefix": "desktop-v"
       }
     ],
     "mac": {
