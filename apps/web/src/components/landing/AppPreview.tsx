@@ -230,7 +230,7 @@ function Frame({
     <div
       role="img"
       aria-label={`The ForkLeaf editor: ${scene}`}
-      className="overflow-hidden rounded-2xl border border-[var(--fl-border-strong)] bg-[var(--fl-surface)] text-[var(--fl-text)] shadow-[var(--fl-shadow-lg)] ring-1 ring-[var(--fl-border)]"
+      className="@container overflow-hidden rounded-2xl border border-[var(--fl-border-strong)] bg-[var(--fl-surface)] text-[var(--fl-text)] shadow-[var(--fl-shadow-lg)] ring-1 ring-[var(--fl-border)]"
     >
       {/* Height is fixed so the page cannot jump on a timer, and the panes clip
           rather than paint over the status bar when they wrap on a narrow
@@ -271,7 +271,7 @@ function Sidebar({ scene }: { scene: SceneId }) {
   return (
     <aside
       aria-hidden="true"
-      className="hidden w-56 shrink-0 flex-col border-r border-[var(--fl-border)] sm:flex"
+      className="hidden w-56 shrink-0 flex-col border-r border-[var(--fl-border)] @xl:flex"
     >
       <div className="flex items-center gap-2 px-3 py-2.5">
         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--fl-accent-soft)] text-[10px] font-semibold text-[var(--fl-accent)]">
@@ -340,7 +340,7 @@ function TabStrip({ scene }: { scene: SceneId }) {
         </span>
       </div>
 
-      <div className="hidden rounded-md bg-[var(--fl-elevated)] p-0.5 md:flex">
+      <div className="hidden rounded-md bg-[var(--fl-elevated)] p-0.5 @2xl:flex">
         {modes.map((mode) => (
           <span
             key={mode}
@@ -355,12 +355,12 @@ function TabStrip({ scene }: { scene: SceneId }) {
         ))}
       </div>
 
-      <div className="ml-auto hidden items-center gap-1.5 rounded-md border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-2 py-1 text-[11px] text-[var(--fl-muted)] sm:flex">
+      <div className="ml-auto hidden items-center gap-1.5 rounded-md border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-2 py-1 text-[11px] text-[var(--fl-muted)] @xl:flex">
         <span aria-hidden="true">⌕</span> Search
         <span className="rounded bg-[var(--fl-surface)] px-1 font-mono text-[10px]">⌘K</span>
       </div>
 
-      <span className="hidden items-center gap-2 pl-1 text-[12px] text-[var(--fl-muted)] lg:flex">
+      <span className="hidden items-center gap-2 pl-1 text-[12px] text-[var(--fl-muted)] @4xl:flex">
         {/* The lock is the reading-mode control: it is on when the scene is one
             you would be reading rather than writing. */}
         <span className={scene === "links" || scene === "blame" ? "text-[var(--fl-accent)]" : ""}>
@@ -388,12 +388,12 @@ function StatusBar({ status, turn, motion }: { status: string; turn: number; mot
         </span>
       </span>
 
-      <span className="hidden shrink-0 sm:inline">praneeth132006/notes</span>
-      <span className="hidden shrink-0 font-mono md:inline">⑂ main</span>
-      <span className="hidden shrink-0 lg:inline">Sync: automatic</span>
-      <span className="hidden shrink-0 lg:inline">Propose changes…</span>
+      <span className="hidden shrink-0 @xl:inline">praneeth132006/notes</span>
+      <span className="hidden shrink-0 font-mono @2xl:inline">⑂ main</span>
+      <span className="hidden shrink-0 @4xl:inline">Sync: automatic</span>
+      <span className="hidden shrink-0 @4xl:inline">Propose changes…</span>
 
-      <span className="ml-auto hidden shrink-0 items-center gap-3 xl:flex">
+      <span className="ml-auto hidden shrink-0 items-center gap-3 @5xl:flex">
         <span>UTF-8</span>
         <span>LF</span>
         <span>Markdown</span>
@@ -410,7 +410,7 @@ function RightPanel({ scene, turn, motion }: { scene: SceneId; turn: number; mot
     <aside
       aria-hidden="true"
       key={turn}
-      className={`hidden w-60 shrink-0 flex-col overflow-hidden border-l border-[var(--fl-border)] lg:flex ${
+      className={`hidden w-60 shrink-0 flex-col overflow-hidden border-l border-[var(--fl-border)] @4xl:flex ${
         motion ? "fl-scene-in" : ""
       }`}
     >
@@ -584,7 +584,7 @@ function PanelExport() {
 function WritePane({ motion }: { motion: boolean }) {
   return (
     <div className="flex h-full">
-      <div className="hidden min-w-0 flex-1 flex-col border-r border-[var(--fl-border)] p-4 font-mono text-[12px] leading-relaxed md:flex">
+      <div className="hidden min-w-0 flex-1 flex-col border-r border-[var(--fl-border)] p-4 font-mono text-[12px] leading-relaxed @2xl:flex">
         <PaneLabel>Source</PaneLabel>
         <pre className="whitespace-pre-wrap text-[var(--fl-muted)]">
           <span className="font-semibold text-[var(--fl-accent)]"># Sync engine</span>
@@ -675,7 +675,7 @@ function LinksPane() {
         </p>
       </div>
 
-      <p className="absolute bottom-4 left-5 right-5 hidden text-[11.5px] text-[var(--fl-muted)] sm:block">
+      <p className="absolute bottom-4 left-5 right-5 hidden text-[11.5px] text-[var(--fl-muted)] @xl:block">
         A dotted link is a note that does not exist yet. Clicking it writes the file.
       </p>
     </div>
@@ -727,7 +727,7 @@ function BlamePane() {
           </Row>
         ))}
       </div>
-      <p className="mt-4 hidden text-[11.5px] text-[var(--fl-muted)] sm:block">
+      <p className="mt-4 hidden text-[11.5px] text-[var(--fl-muted)] @xl:block">
         Not line numbers in a diff — the paragraph you are reading, and the commit it arrived in.
       </p>
     </div>
@@ -757,7 +757,7 @@ function RunPane() {
         <p className="px-3 py-2 text-[var(--fl-text)]">hello world</p>
       </div>
 
-      <p className="mt-4 hidden font-sans text-[11.5px] leading-relaxed text-[var(--fl-muted)] sm:block">
+      <p className="mt-4 hidden font-sans text-[11.5px] leading-relaxed text-[var(--fl-muted)] @xl:block">
         The output is written into the note underneath the block, committed with it, and replaced —
         not repeated — the next time you press Run. The old results are in the commit history, which
         is where history belongs.
@@ -804,7 +804,7 @@ function ReviewPane() {
         </Row>
       </div>
 
-      <p className="mt-4 hidden text-[11.5px] leading-relaxed text-[var(--fl-muted)] sm:block">
+      <p className="mt-4 hidden text-[11.5px] leading-relaxed text-[var(--fl-muted)] @xl:block">
         The review reads where the note reads — rendered prose with the comments attached to the
         paragraph they are about, rather than a diff of Markdown source.
       </p>
@@ -850,7 +850,7 @@ function FreshPane() {
           </Row>
         ))}
       </div>
-      <p className="mt-4 hidden text-[11.5px] leading-relaxed text-[var(--fl-muted)] sm:block">
+      <p className="mt-4 hidden text-[11.5px] leading-relaxed text-[var(--fl-muted)] @xl:block">
         Prose about how you think does not expire, however old it is. A version number does.
       </p>
     </div>
@@ -889,7 +889,7 @@ function CapturePane() {
         </div>
       </div>
 
-      <p className="mt-4 hidden text-[11.5px] leading-relaxed text-[var(--fl-muted)] sm:block">
+      <p className="mt-4 hidden text-[11.5px] leading-relaxed text-[var(--fl-muted)] @xl:block">
         The citation is shown exactly as it will be written, before it is written — and it still
         means something after the site is sold.
       </p>
@@ -936,7 +936,7 @@ function SearchPane({ motion }: { motion: boolean }) {
         </ul>
       </div>
 
-      <p className="mt-4 hidden text-center text-[11.5px] leading-relaxed text-[var(--fl-muted)] sm:block">
+      <p className="mt-4 hidden text-center text-[11.5px] leading-relaxed text-[var(--fl-muted)] @xl:block">
         The index lives in your browser, so search keeps working on a plane — and no query ever
         leaves the machine you typed it on.
       </p>
@@ -947,7 +947,7 @@ function SearchPane({ motion }: { motion: boolean }) {
 function DiagramPane() {
   return (
     <div className="flex h-full">
-      <div className="hidden min-w-0 flex-1 flex-col border-r border-[var(--fl-border)] p-4 font-mono text-[12px] leading-relaxed md:flex">
+      <div className="hidden min-w-0 flex-1 flex-col border-r border-[var(--fl-border)] p-4 font-mono text-[12px] leading-relaxed @2xl:flex">
         <PaneLabel>Source</PaneLabel>
         <pre className="whitespace-pre-wrap text-[var(--fl-muted)]">
           <span className="text-[var(--fl-border-strong)]">```mermaid</span>
@@ -998,7 +998,7 @@ function PublishPane() {
         </p>
       </div>
 
-      <p className="mt-4 hidden text-[11.5px] leading-relaxed text-[var(--fl-muted)] sm:block">
+      <p className="mt-4 hidden text-[11.5px] leading-relaxed text-[var(--fl-muted)] @xl:block">
         One self-contained file in a repository you own, served by GitHub Pages. Unpublishing is a
         deleted file.
       </p>

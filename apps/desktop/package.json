@@ -28,7 +28,7 @@
   "build": {
     "appId": "in.forkleaf.app",
     "productName": "ForkLeaf",
-    "copyright": "Copyright © ForkLeaf",
+    "copyright": "Copyright \u00a9 ForkLeaf",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -90,6 +90,8 @@
       "shortcutName": "ForkLeaf"
     },
     "linux": {
+      "executableName": "forkleaf",
+      "syncDesktopName": true,
       "target": [
         "AppImage",
         "deb"
@@ -99,5 +101,6 @@
       "synopsis": "Markdown notes in your own GitHub repositories",
       "artifactName": "ForkLeaf-${version}-linux-${arch}.${ext}"
     }
-  }
+  },
+  "desktopName": "forkleaf.desktop"
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { GITHUB_SIGN_IN_URL } from "@/lib/constants";
 import { AppPreview } from "./AppPreview";
 import { GitHubGlyph } from "./Nav";
+import { DesktopDownload } from "./DesktopDownload";
 import { SectionLink } from "./SectionLink";
 
 /**
@@ -46,6 +47,13 @@ import { SectionLink } from "./SectionLink";
  * stayed: it plays on its own, it needs no click and no third party, and it
  * is built to be cropped by the fold. The video now opens the tour, where a
  * reader who wants the guided version is already standing.
+ *
+ * On a laptop or wider screen the copy and the preview sit side by side. Stacked,
+ * the hero was 1,200 pixels tall on a 900-pixel screen: a narrow column of copy
+ * with empty space either side, then the preview starting two-thirds of the way
+ * down. Side by side, the claim, the buttons and the product all fit in the
+ * first screen. Below that width there is no room for two columns, so it stacks
+ * as before, with less padding.
  */
 
 export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
@@ -63,12 +71,12 @@ export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
         className="pointer-events-none absolute left-1/2 top-[-260px] h-[560px] w-[1000px] -translate-x-1/2 rounded-full bg-[var(--fl-accent)] opacity-[0.09] blur-[150px]"
       />
 
-      <div className="relative mx-auto w-full max-w-6xl px-6">
+      <div className="relative mx-auto grid w-full max-w-7xl items-center gap-12 px-6 pb-16 pt-12 md:pt-16 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14 lg:py-8">
         {/* ── Statement ─────────────────────────────────────────────────── */}
-        <div className="fl-rise mx-auto max-w-3xl pb-2 pt-20 text-center md:pt-28">
+        <div className="fl-rise mx-auto max-w-3xl text-center lg:mx-0 lg:max-w-none lg:text-left">
           {/* The category, stated flatly. A serif headline about ownership is
               evocative and tells you nothing about what you are looking at. */}
-          <p className="mb-7 inline-flex items-center gap-2 rounded-full border border-[var(--fl-border)] bg-[var(--fl-surface)] px-3.5 py-1.5 text-[12.5px] text-[var(--fl-muted)]">
+          <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--fl-border)] bg-[var(--fl-surface)] px-3.5 py-1.5 text-[12.5px] text-[var(--fl-muted)]">
             <span
               aria-hidden="true"
               className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--fl-accent)]"
@@ -77,28 +85,22 @@ export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
             <span className="hidden sm:inline">· open source</span>
           </p>
 
-          {/* The break is `sm` and up only. Unconditional, it fought the
-              natural wrap on a phone and produced three lines with "them"
-              alone on the last one; letting the browser wrap the whole
-              phrase gives two balanced lines instead. `text-balance` keeps
-              that true at the in-between widths the two cases do not
-              cover. */}
-          <h1 className="text-balance font-serif text-[2.75rem] font-normal leading-[1.02] tracking-[-0.02em] text-[var(--fl-text)] sm:text-[4.25rem] sm:leading-[0.98] md:text-[5.5rem]">
+          {/* The break is for the centred, single-column layout only. On a
+              phone it fought the natural wrap; in the narrower left column
+              `text-balance` wraps it better than a fixed break would. */}
+          <h1 className="text-balance font-serif text-[2.75rem] font-normal leading-[1.02] tracking-[-0.02em] text-[var(--fl-text)] sm:text-[4rem] sm:leading-[0.98] lg:text-[3.6rem] xl:text-[4.4rem]">
             Notes that outlive
-            <br className="hidden sm:inline" /> the app that made them
+            <br className="hidden sm:inline lg:hidden" /> the app that made them
           </h1>
 
-          {/* One sentence for what it does, one for where the writing ends up.
-              The four jobs are named once more right under the button, as the
-              table of contents for the tour that follows. */}
-          <p className="mx-auto mt-6 max-w-xl text-[16px] leading-[1.6] text-[var(--fl-muted)] sm:mt-7 sm:text-[17.5px] sm:leading-[1.62]">
+          <p className="mx-auto mt-5 max-w-xl text-[16px] leading-[1.6] text-[var(--fl-muted)] sm:text-[17px] lg:mx-0 lg:max-w-md">
             Write, link, study and publish in Markdown. Every note is a file in a{" "}
             <em className="not-italic text-[var(--fl-text)]">GitHub repository you already own</em>,
             and nothing is stored on our servers.
           </p>
 
           {/* ── Call to action ──────────────────────────────────────────── */}
-          <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
             {githubAvailable ? (
               <>
                 <a
@@ -119,11 +121,6 @@ export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
             )}
           </div>
 
-          {/* The narrower-scope invitation used to sit above this line. It
-              pointed at `/sign-in` — the same address as the button directly
-              above it — so it was explanation rather than an affordance, and
-              the explanation is given properly in the ownership section this
-              line already links to. */}
           <p className="mt-4 text-[13px] text-[var(--fl-muted)]">
             {githubAvailable ? (
               <>
@@ -136,16 +133,17 @@ export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
                 </SectionLink>
               </>
             ) : (
-              <>Free · Opens in your browser · No install, no account</>
+              <>Free · Opens in your browser · No account needed</>
             )}
           </p>
+
+          {/* The same app in its own window, for people who would rather not
+              keep it in a browser tab. */}
+          <DesktopDownload className="mt-5 justify-center border-t border-[var(--fl-border)] pt-5 lg:justify-start" />
         </div>
 
         {/* ── Product ───────────────────────────────────────────────────── */}
-        {/* Deliberately tall and cropped by the fold: the frame continuing past
-            the bottom of the viewport is what makes the page feel worth
-            scrolling. */}
-        <div className="fl-rise pt-20 [animation-delay:140ms] md:pt-24">
+        <div className="fl-rise min-w-0 [animation-delay:140ms]">
           <AppPreview />
         </div>
       </div>
