@@ -13,7 +13,13 @@ import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 
 export default defineConfig([
-  globalIgnores(["**/node_modules/**", "**/dist/**", "**/.next/**", "apps/web/**"]),
+  globalIgnores([
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.next/**",
+    "apps/web/**",
+    "apps/desktop/release/**",
+  ]),
 
   ...tseslint.configs.recommended,
   reactHooks.configs.flat.recommended,
@@ -41,6 +47,15 @@ export default defineConfig([
     languageOptions: {
       // `chrome` is declared per file, with a `/* global chrome */` comment.
       globals: globals.browser,
+    },
+  },
+
+  // The desktop app's main process: plain JavaScript run by Electron's Node.
+  {
+    files: ["apps/desktop/src/**/*.js"],
+    ...js.configs.recommended,
+    languageOptions: {
+      globals: globals.node,
     },
   },
 ]);

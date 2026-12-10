@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+    />
+    <title>ForkLeaf</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --text: #18181b;
+        --muted: #71717a;
+        --accent: #8fa8c8;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b0b0c;
+          --text: #f4f4f5;
+          --muted: #a1a1aa;
+        }
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.6 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        text-align: center;
+      }
+      main {
+        max-width: 26rem;
+        padding: 2rem;
+      }
+      h1 {
+        font-size: 1.25rem;
+        margin: 0 0 0.5rem;
+      }
+      p {
+        color: var(--muted);
+        margin: 0 0 1.5rem;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        padding: 0.6rem 1.4rem;
+        border: 0;
+        border-radius: 10px;
+        background: var(--accent);
+        color: #0b0b0c;
+        cursor: pointer;
+      }
+      small {
+        display: block;
+        margin-top: 1.5rem;
+        color: var(--muted);
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>ForkLeaf can't be reached</h1>
+      <p>
+        Check your internet connection. Your notes are safe: everything you wrote is saved on this
+        computer and will sync once you're back online.
+      </p>
+      <button type="button" id="retry">Try again</button>
+      <small id="reason"></small>
+    </main>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const retry = params.get("retry");
+      document.getElementById("reason").textContent = params.get("reason") || "";
+      const go = () => {
+        if (retry && /^https?:\/\//.test(retry)) location.href = retry;
+      };
+      document.getElementById("retry").addEventListener("click", go);
+      // Try again by itself the moment the connection comes back.
+      window.addEventListener("online", go);
+    </script>
+  </body>
+</html>

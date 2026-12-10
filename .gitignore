@@ -15,3 +15,6 @@ coverage/
 !.env.example
 .gstack/
 .vercel
+
+# Desktop app installers built by electron-builder
+apps/desktop/release/
