@@ -113,6 +113,27 @@ export interface MarkdownEditorProps {
   readOnly?: boolean;
 }
 
+/**
+ * What to call each built-in action in the "just added" note.
+ *
+ * Only the ones that add something. Toggling bold or turning a line into a
+ * heading changes the document too, but "Bold added — Undo" is noise over a
+ * keystroke nobody needed reassuring about; the note is for the blocks that
+ * arrive as a lump you might not have meant.
+ */
+const LABELS: Record<string, string> = {
+  table: "Table",
+  code: "Code block",
+  divider: "Divider",
+  image: "Image",
+  youtube: "Video",
+  footnote: "Footnote",
+  frontmatter: "Front matter",
+  bullet: "Bulleted list",
+  ordered: "Numbered list",
+  task: "To-do list",
+};
+
 const MODES: { value: EditorViewMode; label: string; hint: string }[] = [
   { value: "wysiwyg", label: "Rich text", hint: "Format as you type" },
   { value: "split", label: "Split", hint: "Markdown source beside a live preview" },
@@ -320,6 +341,48 @@ export function MarkdownEditor({
     [images],
   );
 
+  // ── "Just added X — Undo" ───────────────────────────────────────────────
+
+  /**
+   * A note offering to take back the block that was just added.
+   *
+   * Armed rather than shown, and only kept if the document actually changed.
+   * Half of these actions open a dialog — an image upload, a link, a diagram —
+   * and at the moment the button is pressed nothing has been inserted at all.
+   * Announcing "Image added" over an empty dialog, with an Undo that would
+   * take back whatever the person last typed instead, is worse than staying
+   * quiet. So the note is armed with the document as it stands, and shown
+   * only once the document has genuinely changed.
+   */
+  const [undoNote, setUndoNote] = useState<string | null>(null);
+  const armed = useRef<{ label: string; before: string; at: number } | null>(null);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
+  const armUndoNote = useCallback((label: string) => {
+    armed.current = { label, before: valueRef.current, at: Date.now() };
+  }, []);
+
+  useEffect(() => {
+    const pending = armed.current;
+    if (!pending) return;
+    if (value === pending.before) return;
+
+    armed.current = null;
+    // A change arriving long after the button was pressed is the person
+    // typing, not the action landing.
+    const WINDOW_MS = 2000;
+    if (Date.now() - pending.at > WINDOW_MS) return;
+    setUndoNote(pending.label);
+  }, [value]);
+
+  // The note is a courtesy, not an alert: it should go away on its own.
+  useEffect(() => {
+    if (!undoNote) return;
+    const timer = setTimeout(() => setUndoNote(null), 6000);
+    return () => clearTimeout(timer);
+  }, [undoNote]);
+
   // ── Running an action ───────────────────────────────────────────────────
 
   const actionContext = useMemo(
@@ -344,6 +407,14 @@ export function MarkdownEditor({
 
   const runAction = useCallback(
     (id: string) => {
+      // Arm the "just added" note *before* running, so the check below has
+      // the document as it was. See `armUndoNote` for why this is armed
+      // rather than simply shown.
+      const label =
+        [...(extraActions ?? []), ...(slashTools ?? [])].find((action) => action.id === id)
+          ?.label ?? LABELS[id];
+      if (label) armUndoNote(label);
+
       // An app-supplied action is the app's to run; the editor only knows it
       // was chosen.
       if (extraActions?.some((action) => action.id === id)) {
@@ -357,12 +428,16 @@ export function MarkdownEditor({
         runSourceAction(sourceHandle.current, id, actionContext);
       }
     },
-    [isRich, tiptap, actionContext, extraActions, onExtraAction],
+    [isRich, tiptap, actionContext, extraActions, slashTools, onExtraAction, armUndoNote],
   );
 
   const applyLink = useCallback(
     (url: string, text: string) => {
       const label = text || url;
+      // Re-armed here rather than relying on the arming done when the button
+      // was pressed: a dialog takes longer to fill in than the window above
+      // allows, and this is the moment the document actually changes.
+      armUndoNote("Link");
 
       if (isRich && tiptap) {
         // Replacing the text as well as the mark means editing a link's label
@@ -382,7 +457,7 @@ export function MarkdownEditor({
 
       sourceHandle.current?.insertAtCursor(`[${label}](${url})`);
     },
-    [isRich, tiptap],
+    [isRich, tiptap, armUndoNote],
   );
 
   // ── The surface the toolbar drives ──────────────────────────────────────
@@ -458,6 +533,38 @@ export function MarkdownEditor({
           onDismissStatus={() => setImageStatus(null)}
           {...(surface ? { surface } : {})}
         />
+      )}
+
+      {/* "Just added X — Undo". Sits under the toolbar rather than floating
+          over a corner of the window: it is about the thing that just
+          appeared in the document, so it belongs next to it. */}
+      {undoNote && surface?.canUndo && (
+        <div
+          role="status"
+          className="flex shrink-0 items-center gap-2 border-b border-[var(--fl-border)] bg-[var(--fl-elevated)] px-3 py-1.5 text-[12.5px] text-[var(--fl-text)]"
+        >
+          <span className="flex-1 truncate">{undoNote} added</span>
+          <button
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              surface.undo();
+              setUndoNote(null);
+            }}
+            className="rounded-md px-2 py-0.5 font-medium text-[var(--fl-accent)] transition-colors hover:bg-[var(--fl-surface)]"
+          >
+            Undo
+          </button>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => setUndoNote(null)}
+            className="rounded-md px-1.5 text-[var(--fl-muted)] transition-colors hover:text-[var(--fl-text)]"
+          >
+            ✕
+          </button>
+        </div>
       )}
 
       {mode === "wysiwyg" && (
