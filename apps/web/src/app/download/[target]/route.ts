@@ -29,8 +29,11 @@ async function releases(): Promise<Releases> {
   return list;
 }
 
-export async function GET(_request: NextRequest, ctx: RouteContext<"/download/[target]">) {
-  const { target } = await ctx.params;
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: Promise<{ target: string }> },
+) {
+  const { target } = await params;
   let destination = RELEASES_URL;
 
   if (isDesktopTarget(target)) {
