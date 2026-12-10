@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+
+import { readRecents, rememberBlock } from "./block-recents";
 
 /**
  * One block-insertion action, expressed twice.
@@ -454,6 +456,67 @@ const BLOCK_ACTION_IDS = new Set([
 
 // ─── Pieces ─────────────────────────────────────────────────────────────────
 
+/** A row in the blocks menu: an action, and the group heading above it when
+ *  it is the first of its group. */
+export interface BlockRow {
+  action: InsertAction;
+  heading?: string;
+}
+
+/**
+ * The menu's contents, in the order they are shown.
+ *
+ * Searching flattens the groups: once you have typed, "which section is this
+ * in" is no longer the question you are asking, and headings between two
+ * matches only add distance between them. Matching is a plain substring over
+ * label, hint and the action's own keywords, so "card" finds the flashcard
+ * block by name and the deck block by its description.
+ */
+export function buildRows(actions: InsertAction[], recents: string[], query: string): BlockRow[] {
+  const needle = query.trim().toLowerCase();
+
+  if (needle) {
+    const matches = actions.filter((action) =>
+      [action.label, action.hint, ...(action.keywords ?? [])]
+        .join(" ")
+        .toLowerCase()
+        .includes(needle),
+    );
+    // A label match is what you meant; a hint match is a lucky find. Showing
+    // the first group first is the difference between "search works" and
+    // "search returns things".
+    const byLabel = matches.filter((action) => action.label.toLowerCase().includes(needle));
+    const rest = matches.filter((action) => !action.label.toLowerCase().includes(needle));
+    return [...byLabel, ...rest].map((action) => ({ action }));
+  }
+
+  const recent = recents
+    .map((id) => actions.find((action) => action.id === id))
+    .filter((action): action is InsertAction => action !== undefined);
+  const recentIds = new Set(recent.map((action) => action.id));
+  const others = actions.filter((action) => !recentIds.has(action.id));
+
+  // With nothing recent there is only one list, and a heading over the whole
+  // menu saying "All blocks" tells you nothing you could not see.
+  if (recent.length === 0) return others.map((action) => ({ action }));
+
+  return [
+    ...recent.map((action, index) => ({
+      action,
+      heading: index === 0 ? "Recent" : undefined,
+    })),
+    ...others.map((action, index) => ({
+      action,
+      heading: index === 0 ? "All blocks" : undefined,
+    })),
+  ];
+}
+
+/** Keeps the keyboard's row on screen as it moves past either edge. */
+function scrollIntoView(node: HTMLButtonElement | null) {
+  node?.scrollIntoView({ block: "nearest" });
+}
+
 function OverflowMenu({
   actions,
   onRun,
@@ -464,6 +527,13 @@ function OverflowMenu({
   disabled: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [recents, setRecents] = useState<string[]>([]);
+  // Which row the keyboard is on. Index into `rows` below, so it survives the
+  // list changing shape as you type.
+  const [cursor, setCursor] = useState(0);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   // How much room the menu has below the button, and how much above. The
   // button sits in a toolbar that can be anywhere down the window — docked at
   // the top on desktop, but pushed down the screen on a short viewport — so a
@@ -490,7 +560,12 @@ function OverflowMenu({
       if (!ref.current?.contains(event.target as Node)) setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        // Put the caret back where it was. Escaping into nowhere is how a
+        // keyboard user loses their place in the document.
+        ref.current?.querySelector("button")?.focus();
+      }
     };
 
     document.addEventListener("pointerdown", onPointerDown);
@@ -513,13 +588,56 @@ function OverflowMenu({
   const flipUp = room !== null && room.below < MIN_DROP && room.above > room.below;
   const maxHeight = Math.max(160, flipUp ? (room?.above ?? 320) : (room?.below ?? 320));
 
+  const rows = useMemo(() => buildRows(actions, recents, query), [actions, recents, query]);
+  // The list shrinks as you type; a cursor left pointing past the end would
+  // make Enter do nothing.
+  const active = rows.length === 0 ? -1 : Math.min(cursor, rows.length - 1);
+
+  const choose = (id: string) => {
+    setOpen(false);
+    setRecents(rememberBlock(id));
+    onRun(id);
+  };
+
+  const onMenuKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (rows.length === 0) return;
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      // Wraps, because a list this short is faster to cycle than to reverse.
+      setCursor((value) => (Math.min(value, rows.length - 1) + step + rows.length) % rows.length);
+      return;
+    }
+    if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      setCursor(event.key === "Home" ? 0 : rows.length - 1);
+      return;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const row = rows[active];
+      if (row) choose(row.action.id);
+    }
+  };
+
   return (
     <div className="relative" ref={ref}>
       <Button
         label="More blocks"
         pressed={open}
         disabled={disabled}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          // Opening is a fresh start: last time's search text would otherwise
+          // hide most of the menu from someone who has forgotten they typed
+          // it. Done here rather than in an effect on `open`, which would set
+          // state during render and cascade.
+          if (!open) {
+            setQuery("");
+            setCursor(0);
+            setRecents(readRecents());
+          }
+          setOpen((value) => !value);
+        }}
         wide
       >
         <Glyph d="M8 3.5v9M3.5 8h9" />
@@ -528,7 +646,6 @@ function OverflowMenu({
 
       {open && (
         <div
-          role="menu"
           style={{ maxHeight }}
           // Anchored to the button's right edge, not its left: this button is
           // pinned at the end of the toolbar, so a menu opening rightwards
@@ -538,37 +655,94 @@ function OverflowMenu({
           // The width is set by the longest hint rather than guessed. At 16rem
           // every one of these blocks was cut mid-sentence — several had their
           // *label* cut too, which is the one thing a menu has to say.
-          className={`absolute right-0 z-50 w-[22rem] max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-1 shadow-[var(--fl-shadow-lg)] ${
+          className={`absolute right-0 z-50 flex w-[22rem] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] shadow-[var(--fl-shadow-lg)] ${
             flipUp ? "bottom-full mb-1" : "top-full mt-1"
           }`}
+          onKeyDown={onMenuKeyDown}
         >
-          {actions.map((action) => (
-            <button
-              key={action.id}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                onRun(action.id);
+          {/* The search box holds focus for the whole menu: arrows and Enter
+              are handled here, so you can keep typing to narrow while moving
+              the selection. A roving focus across thirty buttons would mean
+              Tab-tab-tab, which is the behaviour this replaces. */}
+          <div className="border-b border-[var(--fl-border)] p-1.5">
+            <input
+              ref={searchRef}
+              type="text"
+              // Focused on mount by React, not by a frame callback: a browser
+              // throttles `requestAnimationFrame` in a tab that is not in
+              // front, so a menu opened in a background tab never got its
+              // focus and the keyboard went nowhere.
+              autoFocus
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setCursor(0);
               }}
-              className="flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-[var(--fl-elevated)] focus-visible:bg-[var(--fl-elevated)] focus-visible:outline-none"
-            >
-              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--fl-border)] bg-[var(--fl-bg)] text-[var(--fl-muted)]">
-                {action.icon}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-medium leading-snug text-[var(--fl-text)]">
-                  {action.label}
-                </span>
-                {/* Wraps rather than truncates. These hints are the whole
-                    reason the menu carries them: "Share this note's cards as
-                    a pu…" tells you nothing you could act on. */}
-                <span className="mt-0.5 block text-[11.5px] leading-snug text-[var(--fl-muted)]">
-                  {action.hint}
-                </span>
-              </span>
-            </button>
-          ))}
+              placeholder="Search blocks…"
+              aria-label="Search blocks"
+              role="combobox"
+              aria-expanded
+              aria-controls="fl-blocks-list"
+              aria-activedescendant={
+                active >= 0 ? `fl-block-${rows[active]!.action.id}` : undefined
+              }
+              className="w-full rounded-lg bg-[var(--fl-bg)] px-2.5 py-1.5 text-[13px] text-[var(--fl-text)] outline-none placeholder:text-[var(--fl-muted)] focus:ring-1 focus:ring-[var(--fl-border)]"
+            />
+          </div>
+
+          <div
+            id="fl-blocks-list"
+            role="listbox"
+            aria-label="Blocks"
+            ref={listRef}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1"
+          >
+            {rows.length === 0 && (
+              <p className="px-2 py-6 text-center text-[12.5px] text-[var(--fl-muted)]">
+                No block matches “{query}”.
+              </p>
+            )}
+
+            {rows.map((row, index) => (
+              <React.Fragment key={row.action.id}>
+                {row.heading && (
+                  <p className="px-2 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-wide text-[var(--fl-muted)]">
+                    {row.heading}
+                  </p>
+                )}
+                <button
+                  id={`fl-block-${row.action.id}`}
+                  type="button"
+                  role="option"
+                  aria-selected={index === active}
+                  tabIndex={-1}
+                  ref={index === active ? scrollIntoView : undefined}
+                  onClick={() => choose(row.action.id)}
+                  // Tracks the pointer so the highlight never disagrees with
+                  // what a click would do.
+                  onMouseMove={() => setCursor(index)}
+                  className={`flex w-full items-start gap-2.5 rounded-lg px-2 py-2 text-left transition-colors ${
+                    index === active ? "bg-[var(--fl-elevated)]" : ""
+                  }`}
+                >
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--fl-border)] bg-[var(--fl-bg)] text-[var(--fl-muted)]">
+                    {row.action.icon}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] font-medium leading-snug text-[var(--fl-text)]">
+                      {row.action.label}
+                    </span>
+                    {/* Wraps rather than truncates. These hints are the whole
+                        reason the menu carries them: "Share this note's cards
+                        as a pu…" tells you nothing you could act on. */}
+                    <span className="mt-0.5 block text-[11.5px] leading-snug text-[var(--fl-muted)]">
+                      {row.action.hint}
+                    </span>
+                  </span>
+                </button>
+              </React.Fragment>
+            ))}
+          </div>
         </div>
       )}
     </div>
