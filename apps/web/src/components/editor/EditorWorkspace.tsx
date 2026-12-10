@@ -144,6 +144,7 @@ import {
 } from "@/lib/weekly-review";
 import { daysBefore, deletedSince } from "@/lib/deleted-notes";
 import { SaveDialog } from "@/components/SaveDialog";
+import { NotebookLoading } from "@/components/NotebookLoading";
 import { MindDialog } from "@/components/MindDialog";
 import { EncryptDialog } from "@/components/EncryptDialog";
 import { VoiceNoteDialog } from "@/components/VoiceNoteDialog";
@@ -822,6 +823,13 @@ export function EditorWorkspace() {
   const mode: EditorViewMode = storedMode === "split" && !roomForSplit ? "source" : storedMode;
   const title = note ? deriveTitle(note.content, note.frontmatter.title, note.path) : "";
   const workspace = notebook.activeWorkspace;
+  /**
+   * Still finding out what is in the notebook: starting up, or waiting for the
+   * repository's file list. Not the same as an empty notebook, and shown as
+   * loading rather than "Your notebook is empty".
+   */
+  const notebookLoading =
+    !notebook.ready || (workspace !== null && notebook.treeFor !== workspace.id);
   const user = notebook.session?.user ?? null;
 
   const words = useMemo(() => (note ? documentStats(note.content).words : 0), [note]);
@@ -5167,6 +5175,7 @@ export function EditorWorkspace() {
               onConnectRepo={() => setDialog("connect")}
               onDisconnectRepo={handleDisconnectRepo}
               tree={notebook.tree}
+              loading={notebookLoading}
               activePath={note?.path ?? null}
               onOpenNote={(path) => {
                 // A PDF in the tree opens in the reader. It is in the tree
@@ -5821,6 +5830,16 @@ export function EditorWorkspace() {
                   hideModeSwitcher
                   placeholder="Type / for headings, lists, tables and diagrams…"
                   className="min-h-0 flex-1"
+                />
+              ) : notebookLoading || notebook.busy === "Opening…" ? (
+                <NotebookLoading
+                  label={
+                    notebookLoading && workspace && !workspace.isLocal
+                      ? `Loading ${workspace.repo.repo} from GitHub…`
+                      : notebookLoading
+                        ? "Loading your notebook…"
+                        : "Opening note…"
+                  }
                 />
               ) : (
                 <EmptyState

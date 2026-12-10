@@ -1,5 +1,6 @@
 "use client";
 
+import { TreeLoading } from "@/components/NotebookLoading";
 import React, { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { TreeNode, Workspace, SessionUser } from "@forkleaf/types";
@@ -26,6 +27,8 @@ export interface EditorSidebarProps {
    */
   onDisconnectRepo: (workspace: Workspace) => void;
   tree: TreeNode[];
+  /** True while the repository's file list has not arrived yet. */
+  loading?: boolean;
   activePath: string | null;
   onOpenNote: (path: string) => void;
   /** Opens a PDF in the panel beside the note, rather than in its own tab. */
@@ -758,30 +761,36 @@ export function EditorSidebar(props: EditorSidebarProps) {
           )}
         </div>
 
-        <FileTree
-          nodes={props.tree}
-          activePath={props.activePath}
-          onOpen={props.onOpenNote}
-          {...(props.onOpenPdfBeside ? { onOpenBeside: props.onOpenPdfBeside } : {})}
-          onDelete={props.onDeleteNote}
-          onRename={props.onRenameNote}
-          onCreateIn={props.onCreateNote}
-          onCreateFolder={props.onCreateFolder}
-          onMoveNote={props.onMoveNote}
-          onMoveFolder={props.onMoveFolder}
-          onReorder={props.onReorder}
-          onReorderTo={props.onReorderTo}
-          onResetOrder={props.onResetOrder}
-          manualFolders={props.manualFolders}
-          onTogglePin={props.onTogglePin}
-          pinnedPaths={props.pinnedPaths}
-          onRenameFolder={props.onRenameFolder}
-          onPublishFolder={props.onPublishFolder}
-          onDeleteFolder={props.onDeleteFolder}
-          {...(props.openFolders ? { openFolders: props.openFolders } : {})}
-          {...(props.onOpenFoldersChange ? { onOpenFoldersChange: props.onOpenFoldersChange } : {})}
-          filter={filter}
-        />
+        {props.loading && props.tree.length === 0 ? (
+          <TreeLoading />
+        ) : (
+          <FileTree
+            nodes={props.tree}
+            activePath={props.activePath}
+            onOpen={props.onOpenNote}
+            {...(props.onOpenPdfBeside ? { onOpenBeside: props.onOpenPdfBeside } : {})}
+            onDelete={props.onDeleteNote}
+            onRename={props.onRenameNote}
+            onCreateIn={props.onCreateNote}
+            onCreateFolder={props.onCreateFolder}
+            onMoveNote={props.onMoveNote}
+            onMoveFolder={props.onMoveFolder}
+            onReorder={props.onReorder}
+            onReorderTo={props.onReorderTo}
+            onResetOrder={props.onResetOrder}
+            manualFolders={props.manualFolders}
+            onTogglePin={props.onTogglePin}
+            pinnedPaths={props.pinnedPaths}
+            onRenameFolder={props.onRenameFolder}
+            onPublishFolder={props.onPublishFolder}
+            onDeleteFolder={props.onDeleteFolder}
+            {...(props.openFolders ? { openFolders: props.openFolders } : {})}
+            {...(props.onOpenFoldersChange
+              ? { onOpenFoldersChange: props.onOpenFoldersChange }
+              : {})}
+            filter={filter}
+          />
+        )}
       </div>
 
       {/* ── Footer: the ways out, help, account ───────────────────────── */}

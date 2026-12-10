@@ -1,0 +1,107 @@
+{
+  "name": "@forkleaf/desktop",
+  "productName": "ForkLeaf",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ForkLeaf for macOS, Windows and Linux: the notes editor in its own window.",
+  "author": "ForkLeaf",
+  "homepage": "https://www.forkleaf.in",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "start:local": "FORKLEAF_URL=http://localhost:3000 electron .",
+    "lint": "eslint .",
+    "dist": "electron-builder",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "in.forkleaf.app",
+    "productName": "ForkLeaf",
+    "copyright": "Copyright \u00a9 ForkLeaf",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "praneeth132006",
+        "repo": "ForkLeaf",
+        "releaseType": "release",
+        "tagNamePrefix": "desktop-v"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "ForkLeaf-${version}-mac-${arch}.${ext}"
+    },
+    "dmg": {
+      "title": "ForkLeaf ${version}"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "ForkLeaf-${version}-windows-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ForkLeaf"
+    },
+    "linux": {
+      "executableName": "forkleaf",
+      "syncDesktopName": true,
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Office",
+      "maintainer": "ForkLeaf <support@forkleaf.in>",
+      "synopsis": "Markdown notes in your own GitHub repositories",
+      "artifactName": "ForkLeaf-${version}-linux-${arch}.${ext}"
+    }
+  },
+  "desktopName": "forkleaf.desktop"
+}

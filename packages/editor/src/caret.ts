@@ -65,43 +65,67 @@ export function caretBelow(view: EditorView, after: number): void {
 export const CARET_ROOM = { top: 80, right: 0, bottom: 160, left: 0 };
 
 /**
- * Keeps the caret on screen while pictures above it finish loading.
+ * Keeps the caret on screen when the note changes height around it.
  *
- * A pasted screenshot is inserted, the caret is put below it and scrolled into
- * view — and only then does the picture load and grow from nothing to its full
- * height, pushing the caret off the bottom of the window. So for a short while
- * after an insert, every image that finishes loading in the note scrolls the
- * caret back into view, unless the writer has scrolled away on purpose.
+ * The line being written stays put on the screen as long as the writer is
+ * writing: whenever the note grows or shrinks — a picture finishing loading,
+ * a diagram drawing itself, a sync rewriting the note — and the caret was in
+ * view just before, it is scrolled back into view.
+ *
+ * This used to be an eight-second window after each paste. A screenshot that
+ * took longer than that to load — a large one, or one in a note synced with a
+ * repository, which re-renders once the commit lands — grew after the window
+ * had closed and pushed the caret off the bottom of the screen, where typing
+ * carried on out of sight.
+ *
+ * "Was in view" is what lets the writer scroll away to read something else:
+ * once the caret is off screen by their own scrolling, nothing pulls them back
+ * until they type.
+ *
+ * Returns a function that stops it.
  */
-export function followCaretWhileImagesLoad(view: EditorView, forMs = 8000): void {
+export function keepCaretInView(view: EditorView): () => void {
   const dom = view.dom as HTMLElement;
   const scroller = scrollParentOf(dom);
-  let userScrolled = false;
-  const onWheel = () => {
-    userScrolled = true;
+  if (!scroller || typeof ResizeObserver === "undefined") return () => {};
+
+  let caretWasVisible = true;
+  let frame = 0;
+
+  const caretVisible = (): boolean => {
+    try {
+      const caret = view.coordsAtPos(view.state.selection.head);
+      const box = scroller.getBoundingClientRect();
+      return caret.bottom > box.top && caret.top < box.bottom;
+    } catch {
+      return false;
+    }
+  };
+  const measure = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      caretWasVisible = caretVisible();
+    });
   };
   const follow = () => {
-    if (userScrolled || (view as { isDestroyed?: boolean }).isDestroyed) return;
+    if ((view as { isDestroyed?: boolean }).isDestroyed) return;
+    if (!view.hasFocus() || !caretWasVisible) return;
     view.dispatch(view.state.tr.scrollIntoView());
   };
-  const onLoad = (event: Event) => {
-    if (event.target instanceof HTMLImageElement) follow();
-  };
 
-  // `load` does not bubble, so it is caught on the way down. The note growing
-  // is watched too, for a picture that was already loaded — or one drawn by a
-  // node view that sizes itself — before the listener was in place.
-  dom.addEventListener("load", onLoad, true);
-  const growth = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => follow());
-  growth?.observe(dom);
-  scroller?.addEventListener("wheel", onWheel, { passive: true });
-  scroller?.addEventListener("touchmove", onWheel, { passive: true });
-  setTimeout(() => {
-    growth?.disconnect();
-    dom.removeEventListener("load", onLoad, true);
-    scroller?.removeEventListener("wheel", onWheel);
-    scroller?.removeEventListener("touchmove", onWheel);
-  }, forMs);
+  const growth = new ResizeObserver(follow);
+  growth.observe(dom);
+  scroller.addEventListener("scroll", measure, { passive: true });
+  dom.addEventListener("keyup", measure);
+  dom.addEventListener("mouseup", measure);
+
+  return () => {
+    cancelAnimationFrame(frame);
+    growth.disconnect();
+    scroller.removeEventListener("scroll", measure);
+    dom.removeEventListener("keyup", measure);
+    dom.removeEventListener("mouseup", measure);
+  };
 }
 
 function scrollParentOf(element: HTMLElement): HTMLElement | null {

@@ -93,7 +93,7 @@ import { RoomToWrite, roomBelow } from "./extensions/RoomToWrite";
 import type { LinkBridge } from "./links";
 import { readSlashState } from "./extensions/SlashCommands";
 import { isolateCurrentLine } from "./isolate-line";
-import { caretBelow, CARET_ROOM, followCaretWhileImagesLoad } from "./caret";
+import { caretBelow, CARET_ROOM, keepCaretInView } from "./caret";
 import { type ActionContext } from "./insert-actions";
 import { filterSlashItems, groupSlashItems, insertTextOf, type SlashItem } from "./slash-items";
 
@@ -451,7 +451,6 @@ export function WysiwygEditor({
        * writing about the screenshot.
        */
       if (position !== undefined) caretBelow(view, position);
-      followCaretWhileImagesLoad(view);
 
       // The upload stored the image locally and called setAssetUrls(), which
       // is a React state update. That update was processed while `await`
@@ -666,6 +665,12 @@ export function WysiwygEditor({
   // unmount so a toolbar never holds a destroyed editor.
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
+
+  // The line being written stays on screen while the note changes height.
+  useEffect(() => {
+    if (!editor) return;
+    return keepCaretInView(editor.view);
+  }, [editor]);
 
   useEffect(() => {
     onReadyRef.current?.(editor ?? null);
