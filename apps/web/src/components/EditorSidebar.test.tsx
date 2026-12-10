@@ -411,3 +411,31 @@ describe("EditorSidebar — the new note row at any width", () => {
     expect(create.className).toContain("whitespace-nowrap");
   });
 });
+
+/**
+ * A repository whose file list has not arrived yet.
+ *
+ * Reloading with a repository connected showed "No notes yet" until GitHub
+ * answered, the same words as a repository with nothing in it.
+ */
+describe("EditorSidebar — while the repository loads", () => {
+  it("shows placeholder rows instead of saying there are no notes", () => {
+    renderSidebar("", { tree: [], loading: true });
+
+    expect(screen.getByRole("status", { name: "Loading notes" })).toBeTruthy();
+    expect(screen.queryByText("No notes yet.")).toBeNull();
+  });
+
+  it("says there are no notes once the list has arrived empty", () => {
+    renderSidebar("", { tree: [], loading: false });
+
+    expect(screen.getByText("No notes yet.")).toBeTruthy();
+  });
+
+  it("keeps showing notes already known while a fresher list loads", () => {
+    renderSidebar("", { loading: true });
+
+    expect(screen.queryByRole("status", { name: "Loading notes" })).toBeNull();
+    expect(screen.getByText("Fieldwork")).toBeTruthy();
+  });
+});

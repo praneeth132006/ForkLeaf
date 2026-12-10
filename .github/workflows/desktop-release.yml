@@ -1,0 +1,85 @@
+name: Desktop release
+
+# Builds ForkLeaf for macOS, Windows and Linux and attaches the installers to
+# a GitHub release, where the download page and the in-app updater find them.
+#
+# To ship a version: set "version" in apps/desktop/package.json, then push a
+# tag with that number, for example
+#
+#   git tag desktop-v1.0.0 && git push origin desktop-v1.0.0
+#
+# Each tag makes a draft release; check it, then press Publish on GitHub.
+# Running the workflow by hand builds the installers without releasing them,
+# as artifacts on the run, to try one before tagging.
+
+on:
+  push:
+    tags: ["desktop-v*"]
+  workflow_dispatch:
+
+# Only this workflow writes: it creates the release and uploads to it.
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, os: macos-latest, flag: --mac }
+          - { name: Windows, os: windows-latest, flag: --win }
+          - { name: Linux, os: ubuntu-latest, flag: --linux }
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter @forkleaf/desktop...
+
+      - name: Build installers
+        working-directory: apps/desktop
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Optional signing. Without these the installers still build, but
+          # macOS and Windows warn that the app is from an unknown developer,
+          # and macOS will not auto-update an unsigned app.
+          CSC_LINK: ${{ secrets.MAC_CERTIFICATE_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          WIN_CSC_LINK: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          # No certificate configured: build unsigned rather than fail.
+          if [ -z "$CSC_LINK" ]; then export CSC_IDENTITY_AUTO_DISCOVERY=false; unset CSC_LINK CSC_KEY_PASSWORD; fi
+          if [ -z "$WIN_CSC_LINK" ]; then unset WIN_CSC_LINK WIN_CSC_KEY_PASSWORD; fi
+          if [ "${{ github.event_name }}" = "push" ]; then publish=always; else publish=never; fi
+          npx electron-builder ${{ matrix.flag }} --publish "$publish"
+
+      - name: Keep the installers on the run
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v5
+        with:
+          name: forkleaf-${{ matrix.name }}
+          path: |
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.AppImage
+            apps/desktop/release/*.deb
+          if-no-files-found: error

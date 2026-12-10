@@ -116,6 +116,22 @@ See the full list on the [features page](https://www.forkleaf.in/features) or in
 You can also **[try it without an account](https://www.forkleaf.in/editor)**:
 notes stay in your browser until you connect GitHub.
 
+### Download the desktop app
+
+ForkLeaf runs in its own window on macOS, Windows and Linux. Download the
+installer for your computer from the
+**[latest release](https://github.com/praneeth132006/ForkLeaf/releases/latest)**:
+
+| Computer               | File                                     |
+| ---------------------- | ---------------------------------------- |
+| Mac with Apple silicon | `ForkLeaf-<version>-mac-arm64.dmg`       |
+| Mac with Intel         | `ForkLeaf-<version>-mac-x64.dmg`         |
+| Windows                | `ForkLeaf-<version>-windows-x64.exe`     |
+| Linux                  | `.AppImage`, or `.deb` for Debian/Ubuntu |
+
+The app updates itself when a new version comes out. See
+[apps/desktop](apps/desktop/README.md) for how it is built and released.
+
 ### Run it locally
 
 **Requirements:** Node.js 20.9+ and pnpm 9+.
