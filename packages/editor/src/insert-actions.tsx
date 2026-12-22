@@ -5,7 +5,7 @@ import type { Editor } from "@tiptap/core";
 import type { InsertAction } from "./EditorToolbar";
 import type { SourceEditorHandle } from "./SourceEditor";
 import { isYoutubeUrl } from "@forkleaf/markdown-engine";
-import { detectLanguage } from "./paste";
+import { detectLanguage } from "./languages";
 import { isolateCurrentLine } from "./isolate-line";
 
 /** Matches any ATX heading marker, so switching levels replaces rather than stacks. */

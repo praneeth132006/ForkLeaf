@@ -123,6 +123,54 @@ describe("pasting code", () => {
     expect(last?.type.name).toBe("paragraph");
   });
 
+  it("names the language of an unlabelled block from what is pasted into it", async () => {
+    const editor = await mount("```\n\n```");
+    editor.commands.setTextSelection(1);
+
+    expect(paste(editor, "def main():\n    return 1\n\n\nmain()")).toBe(true);
+    expect(editor.state.doc.firstChild?.attrs.language).toBe("python");
+    // The gap between functions is the author's, and stays.
+    expect(editor.state.doc.firstChild?.textContent).toBe("def main():\n    return 1\n\n\nmain()");
+  });
+
+  it("leaves a block somebody set to plain text as they set it", async () => {
+    const editor = await mount("```\n\n```");
+    editor.commands.setTextSelection(1);
+    editor.commands.updateAttributes("codeBlock", { language: "" });
+
+    expect(paste(editor, "def main():\n    return 1")).toBe(false);
+  });
+
+  it("makes a block of one line of code pasted on a line of its own", async () => {
+    const editor = await mount();
+
+    expect(paste(editor, "const total = 5;")).toBe(true);
+    expect(markdownOf(editor)).toContain("```javascript");
+  });
+
+  it("leaves one line of code pasted into a sentence where it was put", async () => {
+    const editor = await mount("The fix is");
+
+    expect(paste(editor, "const total = 5;")).toBe(false);
+  });
+
+  it("believes a page that says what language its code is in", async () => {
+    const editor = await mount();
+    const code = "a = 1\nb = 2";
+    paste(editor, code, `<pre><code class="language-py">${code}</code></pre>`);
+
+    expect(editor.state.doc.firstChild?.attrs.language).toBe("python");
+  });
+
+  it("names unlabelled code that arrives in the middle of an article", async () => {
+    const editor = await mount();
+    const html = "<p>Then add this:</p><pre><code>def main():\n    return 1</code></pre>";
+    // jsdom has no ClipboardEvent, so ProseMirror is handed one.
+    editor.view.pasteHTML(html, {} as ClipboardEvent);
+
+    expect(markdownOf(editor)).toContain("```python");
+  });
+
   it("stays out of a code block, where a paste is just text", async () => {
     const editor = await mount("```js\nconst a = 1;\n```");
     editor.commands.setTextSelection(3);

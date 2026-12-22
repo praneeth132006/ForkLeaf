@@ -227,6 +227,16 @@ export class NoteRepository {
 
   // ─── Notes ────────────────────────────────────────────────────────────────
 
+  /**
+   * The copy of a note kept on this device, or null if it has never been read.
+   *
+   * No network, so it answers in milliseconds: what to show while `openNote`
+   * asks GitHub whether there is anything newer.
+   */
+  async cachedNote(workspaceId: string, path: string): Promise<Note | null> {
+    return (await this.db.getNote(noteId(workspaceId, path))) ?? null;
+  }
+
   /** Opens a note, preferring unpushed local edits over the remote copy. */
   async openNote(workspaceId: string, path: string): Promise<Note> {
     const id = noteId(workspaceId, path);
@@ -238,6 +248,12 @@ export class NoteRepository {
     try {
       const remote = await this.gateway.readFile(workspaceId, path);
       if (remote) {
+        // The note is usually on screen while this is in flight, so it may have
+        // been edited, or edited and pushed, since the question was asked. That
+        // copy is newer than this answer and must not be written over.
+        const current = await this.db.getNote(id);
+        if (current && (current.dirty || current.baseSha !== local?.baseSha)) return current;
+
         // Only markdown has front matter. A `---` line in a canvas or any other
         // file is part of the file.
         const parsed = isMarkdownPath(path)

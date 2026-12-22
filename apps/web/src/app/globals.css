@@ -467,6 +467,19 @@ select:focus-visible {
   margin-top: 1rem;
 }
 
+/* A long note is laid out as it is scrolled to, not all at once: past the
+   first hundred blocks, one that is off screen costs nothing until it is near.
+   Only past the first hundred, so an ordinary note is untouched, and only on
+   screen, so printing and PDF export always have the whole note. Blocks that
+   hang outside their own box are left alone, because this would clip them. */
+@media screen {
+  .fl-prose.ProseMirror
+    > :is(p, h1, h2, h3, h4, h5, h6, ul, ol, .react-renderer):nth-child(n + 100) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 3rem;
+  }
+}
+
 /* ── A changelog entry's description ───────────────────────────────────────
    Rendered markdown at interface size: a timeline of forty entries set in the
    reading serif at document size is a wall, and these are notes about the

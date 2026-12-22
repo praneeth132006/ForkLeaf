@@ -67,6 +67,7 @@ import {
   type TreeOrder,
   type TreeSortMode,
 } from "@/lib/tree-order";
+import { withFreshCopy, withRestoredTab, withTab } from "@/lib/open-notes";
 
 /**
  * The application's single source of truth.
@@ -109,6 +110,15 @@ export interface NotebookState {
   openNotes: Note[];
   /** Path of the note the editor is showing. */
   activePath: string | null;
+  /** A note being fetched because this device has no copy to show yet. */
+  opening: string | null;
+  /**
+   * Goes up each time somebody asks to see a note, even the one already open.
+   *
+   * `activePath` cannot say that: clicking the note behind a PDF leaves it the
+   * same, and whatever is covering the note still has to get out of the way.
+   */
+  showRequests: number;
   sync: SyncState;
   /**
    * How the active workspace is configured to push. Kept alongside the sync
@@ -283,6 +293,8 @@ export function useNotebook(request: NotebookRequest = {}) {
     treeFor: null,
     openNotes: [],
     activePath: null,
+    opening: null,
+    showRequests: 0,
     sync: {
       status: "idle",
       mode: DEFAULT_SYNC_PREFERENCE.mode,
@@ -328,6 +340,20 @@ export function useNotebook(request: NotebookRequest = {}) {
    * that is replaced every second never fires.
    */
   const pullRef = useRef<(() => Promise<void>) | null>(null);
+
+  /** The latest state, for work that outlives the render that started it. */
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  });
+
+  /**
+   * Which request to show a note is the current one.
+   *
+   * Two quick clicks are two requests, and the first can be answered last. It
+   * must not then take the screen from the note that was asked for second.
+   */
+  const showTicket = useRef(0);
 
   const patch = useCallback((updates: Partial<NotebookState>) => {
     setState((current) => ({ ...current, ...updates }));
@@ -660,23 +686,59 @@ export function useNotebook(request: NotebookRequest = {}) {
         : remembered;
 
       if (toOpen.length > 0 && !cancelled) {
-        const restored = (
+        const paths = toOpen.slice(0, MAX_OPEN_NOTES);
+        const front =
+          wanted ??
+          (rememberedActive && paths.includes(rememberedActive) ? rememberedActive : paths[0]!);
+        const ticket = showTicket.current;
+
+        // What is on this device goes on screen now. GitHub is asked after.
+        const saved = (
           await Promise.all(
-            toOpen
-              .slice(0, MAX_OPEN_NOTES)
-              .map((path) => notes.openNote(workspace.id, path).catch(() => null)),
+            paths.map((path) => notes.cachedNote(workspace.id, path).catch(() => null)),
           )
         ).filter((note): note is Note => note !== null);
+        const savedAt = new Map(saved.map((note) => [note.path, note]));
 
-        if (!cancelled && restored.length > 0) {
-          const active =
-            (wanted ? restored.find((note) => note.path === wanted) : undefined) ??
-            restored.find((note) => note.path === rememberedActive) ??
-            restored[0];
-
-          patch({ openNotes: restored, activePath: active?.path ?? null });
-          rememberTabs(workspace.id, restored, active?.path ?? null);
+        if (!cancelled) {
+          patch({
+            openNotes: saved,
+            activePath: savedAt.has(front) ? front : null,
+            opening: savedAt.has(front) ? null : front,
+          });
         }
+
+        const refresh = async (path: string) => {
+          const latest = await notes.openNote(workspace.id, path).catch(() => null);
+          if (cancelled) return;
+
+          const shown = savedAt.get(path);
+          setState((previous) => {
+            const openNotes = !latest
+              ? previous.openNotes
+              : shown
+                ? withFreshCopy(previous.openNotes, shown, latest)
+                : withRestoredTab(previous.openNotes, latest, paths);
+
+            // Only the note being waited for, and only if nobody has gone
+            // somewhere else while it was on its way.
+            if (path !== front || shown || showTicket.current !== ticket) {
+              return { ...previous, openNotes };
+            }
+            const activePath = latest ? path : (openNotes[0]?.path ?? null);
+            return { ...previous, openNotes, activePath, opening: null };
+          });
+        };
+
+        // Not awaited, so the folders below do not wait for the notes. The one
+        // being read comes first, then the tabs behind it.
+        void refresh(front)
+          .then(() => Promise.all(paths.filter((path) => path !== front).map(refresh)))
+          .then(() => {
+            if (cancelled) return;
+            const { openNotes, activePath } = stateRef.current;
+            if (openNotes.length > 0) rememberTabs(workspace.id, openNotes, activePath);
+          });
       }
 
       if (workspace.isLocal) {
@@ -774,31 +836,76 @@ export function useNotebook(request: NotebookRequest = {}) {
       const notes = repoRef.current;
       if (!workspace || !notes) return;
 
+      const ticket = (showTicket.current += 1);
+      const { openNotes } = stateRef.current;
+      const show = (note: Note) => {
+        setState((previous) =>
+          previous.activeWorkspace?.id !== workspace.id
+            ? previous
+            : {
+                ...previous,
+                openNotes: withTab(previous.openNotes, note, MAX_OPEN_NOTES),
+                activePath: note.path,
+                opening: null,
+              },
+        );
+        rememberTabs(
+          workspace.id,
+          withTab(stateRef.current.openNotes, note, MAX_OPEN_NOTES),
+          note.path,
+        );
+      };
+
+      setState((previous) => ({
+        ...previous,
+        showRequests: previous.showRequests + 1,
+        opening: null,
+        error: null,
+      }));
+
       // Already open: this is a tab switch, which should be instant and must
       // not throw away unsaved-to-remote edits by re-reading from storage.
-      if (state.openNotes.some((note) => note.path === path)) {
-        patch({ activePath: path });
-        rememberTabs(workspace.id, state.openNotes, path);
+      const open = openNotes.find((note) => note.path === path);
+      if (open) {
+        show(open);
         return;
       }
 
-      patch({ busy: "Opening…", error: null });
+      // The copy on this device, straight away. Waiting for GitHub to confirm
+      // it made every click cost a round trip, for a note that had almost
+      // never changed.
+      const saved = await notes.cachedNote(workspace.id, path).catch(() => null);
+      if (ticket !== showTicket.current) return;
+
+      if (saved) {
+        show(saved);
+        void notes
+          .openNote(workspace.id, path)
+          .then((latest) =>
+            setState((previous) => ({
+              ...previous,
+              openNotes: withFreshCopy(previous.openNotes, saved, latest),
+            })),
+          )
+          .catch(() => {
+            // Unreachable. The saved copy is on screen, and that is the answer.
+          });
+        return;
+      }
+
+      patch({ opening: path });
       try {
         const note = await notes.openNote(workspace.id, path);
-        // Past the cap, the least recently used tab gives way rather than the
-        // strip growing until the labels are unreadable.
-        const next = [...state.openNotes, note].slice(-MAX_OPEN_NOTES);
-
-        patch({ openNotes: next, activePath: note.path, busy: null });
-        rememberTabs(workspace.id, next, note.path);
+        if (ticket === showTicket.current) show(note);
       } catch (error) {
+        if (ticket !== showTicket.current) return;
         patch({
-          busy: null,
+          opening: null,
           error: error instanceof Error ? error.message : "Could not open that note.",
         });
       }
     },
-    [state.activeWorkspace, state.openNotes, patch, rememberTabs],
+    [state.activeWorkspace, patch, rememberTabs],
   );
 
   /**
@@ -997,19 +1104,24 @@ export function useNotebook(request: NotebookRequest = {}) {
         ...(frontmatter !== undefined ? { frontmatter } : {}),
       });
 
-      const open = [...state.openNotes, note].slice(-MAX_OPEN_NOTES);
+      const open = withTab(stateRef.current.openNotes, note, MAX_OPEN_NOTES);
       // The folders this note sits in now hold something, so they are the
       // repository's business rather than this device's.
       const stillEmpty = state.emptyFolders.filter(
         (candidate) => !`${note.path}/`.startsWith(`${candidate}/`),
       );
 
-      patch({
-        openNotes: open,
+      // A new note is one to look at, so it outranks any still on its way.
+      showTicket.current += 1;
+      setState((previous) => ({
+        ...previous,
+        openNotes: withTab(previous.openNotes, note, MAX_OPEN_NOTES),
         activePath: note.path,
+        opening: null,
+        showRequests: previous.showRequests + 1,
         tree: insertIntoTree(state.tree, note.path),
         ...(stillEmpty.length !== state.emptyFolders.length ? { emptyFolders: stillEmpty } : {}),
-      });
+      }));
       if (stillEmpty.length !== state.emptyFolders.length) {
         void dbRef.current?.putMeta(emptyFoldersKey(workspace.id), stillEmpty);
       }
@@ -1022,11 +1134,9 @@ export function useNotebook(request: NotebookRequest = {}) {
     [
       state.activeWorkspace,
       state.tree,
-      state.openNotes,
       state.emptyFolders,
       state.createdAt,
       putCreated,
-      patch,
       rememberTabs,
     ],
   );
@@ -1449,18 +1559,20 @@ export function useNotebook(request: NotebookRequest = {}) {
     [activeNote, patchOpenNote],
   );
 
-  const switchWorkspace = useCallback(
-    (workspace: Workspace) => {
-      patch({
-        activeWorkspace: workspace,
-        openNotes: [],
-        activePath: null,
-        tree: [],
-        treeFor: null,
-      });
-    },
-    [patch],
-  );
+  const switchWorkspace = useCallback((workspace: Workspace) => {
+    showTicket.current += 1;
+    setState((previous) => ({
+      ...previous,
+      activeWorkspace: workspace,
+      openNotes: [],
+      activePath: null,
+      opening: null,
+      // A PDF from the notebook being left goes with it.
+      showRequests: previous.showRequests + 1,
+      tree: [],
+      treeFor: null,
+    }));
+  }, []);
 
   /**
    * Moves the current workspace onto another branch, or onto a fork.
@@ -1630,27 +1742,30 @@ export function useNotebook(request: NotebookRequest = {}) {
     // callback is where a real change arrives.
     await notes.getTree(workspace.id, (tree) => patch({ tree }));
 
-    const changed: string[] = [];
-    const refreshed = await Promise.all(
-      state.openNotes.map(async (note) => {
-        if (note.dirty) return note;
-
-        try {
-          const latest = await notes.openNote(workspace.id, note.path);
-          if (latest.content === note.content) return note;
-          changed.push(note.path);
-          return latest;
-        } catch {
+    const answers = await Promise.all(
+      state.openNotes
+        .filter((note) => !note.dirty)
+        .map(async (shown) => {
           // Deleted on the remote, or unreachable. Neither is this function's
           // business: closing the tab is the reader's call, and the sidebar
           // has already been told the file is gone.
-          return note;
-        }
-      }),
+          const latest = await notes.openNote(workspace.id, shown.path).catch(() => null);
+          return latest && latest.content !== shown.content ? { shown, latest } : null;
+        }),
     );
+    const changed = answers.filter((answer) => answer !== null);
 
     if (changed.length > 0) {
-      patch({ openNotes: refreshed, remoteChange: { paths: changed, at: Date.now() } });
+      // Onto the tabs as they are now. Putting back the ones this started with
+      // undid whatever was typed, opened or closed while GitHub was answering.
+      setState((previous) => ({
+        ...previous,
+        openNotes: changed.reduce(
+          (open, { shown, latest }) => withFreshCopy(open, shown, latest),
+          previous.openNotes,
+        ),
+        remoteChange: { paths: changed.map(({ shown }) => shown.path), at: Date.now() },
+      }));
     }
   }, [state.activeWorkspace, state.openNotes, patch]);
 

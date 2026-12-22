@@ -1,10 +1,13 @@
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
+import { Fragment, Slice, type Node } from "@tiptap/pm/model";
+import { canonicalLanguage, detectLanguage } from "../languages";
 import {
-  detectLanguage,
+  codeText,
   evenSpacing,
   isLinesOfText,
+  isLoneStatement,
   isStructuredDocument,
   looksLikeCode,
 } from "../paste";
@@ -40,6 +43,10 @@ import {
 export const SmartPaste = Extension.create({
   name: "smartPaste",
 
+  // Ahead of the code block's own handler, which takes VS Code's word for the
+  // language — "typescriptreact", or "plaintext" for an unsaved file.
+  priority: 1000,
+
   addProseMirrorPlugins() {
     return [
       new Plugin({
@@ -53,12 +60,24 @@ export const SmartPaste = Extension.create({
             // the time this runs.
             if (clipboard.files?.length) return false;
 
-            // Inside a code block or a diagram, a paste is text and only text.
-            // Reshaping it there would be actively destructive.
-            if (view.state.selection.$from.parent.type.spec.code) return false;
+            const raw = clipboard.getData("text/plain") ?? "";
 
-            const text = evenSpacing(clipboard.getData("text/plain") ?? "");
+            // Inside a code block a paste is text and only text. Reshaping it
+            // there would be destructive — but a block nobody has named the
+            // language of can learn it from what has just been put in it.
+            if (view.state.selection.$from.parent.type.spec.code) {
+              return pasteIntoCode(view, raw);
+            }
+
+            const text = evenSpacing(raw);
             if (text === "") return false;
+
+            const code = codeText(raw);
+            const copiedFrom = editorLanguage(clipboard.getData("vscode-editor-data"));
+            if (copiedFrom) {
+              event.preventDefault();
+              return insertCodeBlock(view, code, copiedFrom);
+            }
 
             const html = clipboard.getData("text/html") ?? "";
 
@@ -67,9 +86,13 @@ export const SmartPaste = Extension.create({
             // exactly what code looks like.
             if (html !== "" && isStructuredDocument(html, parseHtml)) return false;
 
-            if (looksLikeCode(text)) {
+            const { $from, empty } = view.state.selection;
+            const ownLine =
+              empty && $from.parent.type.name === "paragraph" && $from.parent.content.size === 0;
+
+            if (looksLikeCode(text) || (ownLine && isLoneStatement(text))) {
               event.preventDefault();
-              return insertCodeBlock(view, text, detectLanguage(text));
+              return insertCodeBlock(view, code, declaredLanguage(html) || detectLanguage(code));
             }
 
             if (html !== "" && isLinesOfText(html, parseHtml)) {
@@ -79,6 +102,11 @@ export const SmartPaste = Extension.create({
 
             return false;
           },
+
+          // Code that arrives as part of something larger — an article, a chat
+          // reply, markdown with a bare ``` fence — in a block with no label.
+          transformPasted: (slice) =>
+            new Slice(nameCodeBlocks(slice.content), slice.openStart, slice.openEnd),
         },
       }),
     ];
@@ -88,6 +116,69 @@ export const SmartPaste = Extension.create({
 /** The clipboard's HTML, read as a document rather than as a string. */
 function parseHtml(html: string): Document {
   return new DOMParser().parseFromString(html, "text/html");
+}
+
+/** The language the source says it is, when it marked the code up as such. */
+function declaredLanguage(html: string): string {
+  if (!html.includes("language-")) return "";
+  const blocks = parseHtml(html).querySelectorAll("pre code[class*='language-']");
+  if (blocks.length !== 1) return "";
+  return canonicalLanguage(/language-([\w+#-]+)/.exec(blocks[0]!.className)?.[1] ?? "");
+}
+
+/** The language of a copy made in VS Code, or "" when it does not know either. */
+function editorLanguage(data: string): string {
+  if (!data) return "";
+  try {
+    const mode = (JSON.parse(data) as { mode?: unknown } | null)?.mode;
+    return typeof mode === "string" && mode !== "plaintext" ? canonicalLanguage(mode) : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * A paste into a code block with no language set.
+ *
+ * `null` is a block nobody has labelled. An empty string is one somebody set
+ * to "Plain text" in the picker, and that choice stands.
+ */
+function pasteIntoCode(view: EditorView, raw: string): boolean {
+  const { state } = view;
+  const { $from, $to } = state.selection;
+  const block = $from.parent;
+  if (block.type.name !== "codeBlock" || block.attrs.language !== null) return false;
+  if (!$from.sameParent($to) || raw === "") return false;
+
+  const text = raw.replace(/\r\n?/g, "\n");
+  const whole =
+    block.textContent.slice(0, $from.parentOffset) +
+    text +
+    block.textContent.slice($to.parentOffset);
+  const language = detectLanguage(whole);
+  if (!language) return false;
+
+  const tr = state.tr.insertText(text).setNodeMarkup($from.before(), undefined, {
+    ...block.attrs,
+    language,
+  });
+  view.dispatch(tr.setMeta("paste", true).scrollIntoView());
+  return true;
+}
+
+function nameCodeBlocks(content: Fragment): Fragment {
+  const nodes: Node[] = [];
+  content.forEach((node) => {
+    if (node.type.name === "codeBlock" && node.attrs.language === null) {
+      const language = detectLanguage(node.textContent);
+      nodes.push(
+        language ? node.type.create({ ...node.attrs, language }, node.content, node.marks) : node,
+      );
+    } else {
+      nodes.push(node.isLeaf ? node : node.copy(nameCodeBlocks(node.content)));
+    }
+  });
+  return Fragment.fromArray(nodes);
 }
 
 /** One code block holding the whole paste, however many lines it runs to. */

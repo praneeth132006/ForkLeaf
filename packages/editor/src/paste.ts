@@ -1,3 +1,5 @@
+import { guessLanguage, isShellCommand } from "./languages";
+
 /**
  * What a paste actually is.
  *
@@ -18,125 +20,6 @@
  * These are the decisions behind fixing both, kept away from the editor so
  * they can be tested as what they are: guesses about text.
  */
-
-/** What a shebang line says to run, and the fence label that matches it. */
-const INTERPRETERS: Record<string, string> = {
-  bash: "bash",
-  sh: "bash",
-  zsh: "bash",
-  dash: "bash",
-  ksh: "bash",
-  python: "python",
-  python2: "python",
-  python3: "python",
-  node: "javascript",
-  deno: "typescript",
-  ruby: "ruby",
-  perl: "perl",
-  php: "php",
-  pwsh: "powershell",
-  lua: "lua",
-  rscript: "r",
-};
-
-/**
- * The shell case, which is the most common paste of all and the hardest to pin
- * down: a shell command is just words, and what marks it out is the
- * punctuation around them — a flag, a pipe, a redirect, a `$variable`, a
- * relative path — or one of the words only a shell uses.
- */
-const SHELL =
-  /(^|\s)(-{1,2}[a-zA-Z][\w-]*|\|\s*\w|>>?\s*\S|\$\{?\w+|\.\/\S+)|^\s*(sudo|apt|apt-get|brew|npm|pnpm|yarn|git|docker|kubectl|curl|wget|echo|cat|cd|mkdir|rm|cp|mv|chmod|chown|export|source|ssh|scp|grep|sed|awk|find|tar|make|whois|ping|nmap)\b|^\s*(fi|done|esac|then|else)\s*$/m;
-
-/**
- * Signals that a language is the one, in the order they are checked.
- *
- * Deliberately hand-written rather than handed to highlight.js's automatic
- * detection, which scores a grammar per line and, run over a couple of hundred
- * grammars, confidently reports that a JavaScript function is an INI file. A
- * short list of things only one language says is both more accurate on the
- * pastes people actually make and legible when it gets one wrong.
- */
-const LANGUAGE_RULES: ReadonlyArray<{ language: string; pattern: RegExp }> = [
-  { language: "php", pattern: /<\?php\b/ },
-  { language: "go", pattern: /^\s*package\s+\w+\s*$|\bfunc\s+\w+\s*\([^)]*\)\s*[\w*[\]]*\s*\{/m },
-  { language: "rust", pattern: /\bfn\s+\w+\s*\(|\blet\s+mut\s+\w+|\buse\s+std::/ },
-  { language: "csharp", pattern: /\busing\s+System\b|\bnamespace\s+\w+\s*[;{]/ },
-  {
-    language: "java",
-    pattern: /\b(public|private|protected)\s+(static\s+)?(final\s+)?(class|void|int|String)\b/,
-  },
-  { language: "cpp", pattern: /#include\s*<\w+>|\bstd::\w+/ },
-  { language: "c", pattern: /#include\s*<\w+\.h>/ },
-  {
-    language: "swift",
-    pattern: /\bimport\s+(Foundation|SwiftUI|UIKit)\b|\bfunc\s+\w+\([^)]*\)\s*->/,
-  },
-  { language: "kotlin", pattern: /\bfun\s+\w+\s*\(|\bval\s+\w+\s*(:|=)/ },
-  {
-    language: "typescript",
-    pattern: /\binterface\s+\w+\s*\{|:\s*(string|number|boolean|void|unknown)\b|\btype\s+\w+\s*=/,
-  },
-  {
-    language: "javascript",
-    pattern: /\b(const|let|var)\s+[\w{[]|\bfunction\s*\w*\s*\(|=>\s*[{(]|\bconsole\.\w+\(/,
-  },
-  {
-    language: "python",
-    pattern: /^\s*(def|class)\s+\w+.*:\s*$|^\s*(from\s+[\w.]+\s+)?import\s+\w+/m,
-  },
-  { language: "ruby", pattern: /^\s*(require|puts)\s+['"\w]|\bdef\s+\w+.*\n[\s\S]*^\s*end\s*$/m },
-  {
-    language: "sql",
-    pattern: /\b(select\s+[\w*,\s]+\s+from|insert\s+into|create\s+table|update\s+\w+\s+set)\b/i,
-  },
-  { language: "dockerfile", pattern: /^FROM\s+\S+/m },
-  { language: "html", pattern: /<\/(html|body|head|div|section|main|p|span)>/ },
-  { language: "css", pattern: /^[.#@]?[\w-]+[^{}\n]*\{\s*$[\s\S]*?^\s*[\w-]+\s*:\s*[^;]+;/m },
-  { language: "powershell", pattern: /\b(Get|Set|New|Remove)-\w+\b/ },
-  { language: "bash", pattern: SHELL },
-];
-
-/** The language a piece of code is in, or `""` when nothing says clearly. */
-export function detectLanguage(text: string): string {
-  const shebang = /^#!\s*(?:\S*\/)?(?:env\s+)?(\w+)/.exec(text);
-  if (shebang) {
-    const named = INTERPRETERS[shebang[1]!.toLowerCase()];
-    if (named) return named;
-  }
-
-  // JSON before the rest: it is the one format that can be *proved* rather
-  // than guessed at, and a JSON object matches several of the rules below.
-  const trimmed = text.trim();
-  if (/^[[{]/.test(trimmed) && isJson(trimmed)) return "json";
-
-  for (const rule of LANGUAGE_RULES) {
-    if (rule.pattern.test(text)) return rule.language;
-  }
-
-  // Documents of `key: value` lines, once everything with a stronger claim on
-  // them has passed. Checked last because a single colon is the weakest signal
-  // in this file.
-  if (isYaml(text)) return "yaml";
-
-  return "";
-}
-
-function isJson(text: string): boolean {
-  try {
-    JSON.parse(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function isYaml(text: string): boolean {
-  const lines = contentLines(text);
-  if (lines.length < 2) return false;
-  const pairs = lines.filter((line) => /^\s*(-\s+)?[\w.-]+:(\s|$)/.test(line));
-  return pairs.length / lines.length >= 0.7;
-}
 
 /** Everything with something on it, trailing spaces removed. */
 function contentLines(text: string): string[] {
@@ -193,6 +76,9 @@ export function isProseLine(line: string): boolean {
   const trimmed = line.trim();
   if (COMMENT_LINE.test(trimmed) || CODE_CHARACTERS.test(trimmed)) return false;
 
+  // `git commit -m "Say what changed"` is mostly words, and is a command.
+  if (isShellCommand(trimmed) && /\s--?[a-zA-Z]/.test(trimmed)) return false;
+
   const words = trimmed.split(/\s+/);
   if (words.length < 6) return false;
 
@@ -248,6 +134,15 @@ export function looksLikeCode(text: string): boolean {
   const lines = contentLines(body);
   if (lines.length < 2) return false;
 
+  // Signs only one language has, and hardly a sentence in sight. Asked before
+  // the line count below, which reads a run of SQL keywords as writing, and
+  // before the markdown check, which reads commented Python as headings.
+  const prose = lines.filter(isProseLine).length;
+  if (prose === 0 && lines.every(isShellCommand)) return true;
+  if (prose / lines.length <= 0.2 && !isWrittenDocument(lines) && guessLanguage(body)?.certain) {
+    return true;
+  }
+
   // A markdown document is prose with punctuation, and its headings and
   // bullets trip the comment and flag signals. Left alone deliberately.
   if (looksLikeMarkdown(lines)) return false;
@@ -258,6 +153,32 @@ export function looksLikeCode(text: string): boolean {
   ).length;
 
   return code / lines.length >= 0.6;
+}
+
+/**
+ * Whether one pasted line, on a line of its own, is code.
+ *
+ * Far stricter than the above: it has to end the way a statement does and carry
+ * a sign of one particular language. `npm install` stays writing — so many
+ * notes are a command and nothing else that boxing each would be a nuisance.
+ */
+export function isLoneStatement(text: string): boolean {
+  const line = text.trim();
+  if (line === "" || line.includes("\n") || line.startsWith("`") || isProseLine(line)) return false;
+  if (!/[;{})\]>]$/.test(line)) return false;
+
+  const guess = guessLanguage(line);
+  if (!guess || guess.language === "bash") return false;
+  return guess.certain || line.endsWith(";") || line.endsWith("{");
+}
+
+/** A heading with bullets under it, which no program is. */
+function isWrittenDocument(lines: string[]): boolean {
+  return (
+    looksLikeMarkdown(lines) &&
+    lines.some((line) => /^#{1,6}\s/.test(line)) &&
+    lines.some((line) => /^\s{0,3}([-*+]|\d+\.)\s/.test(line))
+  );
 }
 
 /** Headings, bullets and links: a document, not a program. */
@@ -281,6 +202,16 @@ export function evenSpacing(text: string): string {
     .replace(/[ \t]+$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .replace(/^\n+|\n+$/g, "");
+}
+
+/**
+ * Pasted code, exactly as it was written.
+ *
+ * Only the line endings and the blank lines around it change. The gaps inside
+ * are the author's: Python puts two lines between functions on purpose.
+ */
+export function codeText(text: string): string {
+  return text.replace(/\r\n?/g, "\n").replace(/^(?:[ \t]*\n)+|\s+$/g, "");
 }
 
 /**
