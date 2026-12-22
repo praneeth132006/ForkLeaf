@@ -1,5 +1,5 @@
 import type { Editor } from "@tiptap/core";
-import { TextSelection } from "@tiptap/pm/state";
+import { TextSelection, type Transaction } from "@tiptap/pm/state";
 import type { ResolvedPos } from "@tiptap/pm/model";
 
 /**
@@ -30,8 +30,16 @@ import type { ResolvedPos } from "@tiptap/pm/model";
  * Returns true if the document changed.
  */
 export function isolateCurrentLine(editor: Editor): boolean {
-  const { state } = editor;
-  const { $from, $to, empty } = state.selection;
+  const { tr } = editor.state;
+  if (!isolateLineIn(tr)) return false;
+
+  editor.view.dispatch(tr);
+  return true;
+}
+
+/** The same, as a step inside a transaction that goes on to do more. */
+export function isolateLineIn(tr: Transaction): boolean {
+  const { $from, $to } = tr.selection;
 
   if (!$from.parent.isTextblock || !$to.parent.isTextblock) return false;
 
@@ -44,16 +52,7 @@ export function isolateCurrentLine(editor: Editor): boolean {
 
   if (before === undefined && after === undefined) return false;
 
-  // Where the first line begins, and how far into it the caret sits. The
-  // caret's own position is no use for restoring it: an empty line puts it
-  // exactly on a split boundary, and a boundary belongs to both blocks — map it
-  // forward and `/h1` styles the line below, map it back and it styles the line
-  // above. Both of those were observed. The line's *start* is unambiguous.
-  const lineStart = before === undefined ? $from.start() : before + 1;
-  const offsetInLine = $from.pos - lineStart;
-  const { from, to } = state.selection;
-
-  const tr = state.tr;
+  const { from, to } = tr.selection;
 
   // The later split first. Splitting at `before` would shift everything after
   // it, and then `after` would point one node to the left of the break it was
@@ -68,21 +67,15 @@ export function isolateCurrentLine(editor: Editor): boolean {
     tr.split(before);
   }
 
-  if (empty) {
-    // Put the caret back where it was, measured from the start of the line it
-    // was on — which is now the start of a block of its own.
-    const restored = tr.mapping.map(lineStart, 1) + offsetInLine;
-    tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(restored, tr.doc.content.size))));
-  } else {
-    // A range has two unambiguous ends, so they can simply be carried through
-    // the splits: forward at the start, backward at the end, so neither end
-    // slides onto a boundary that now belongs to the block next door.
-    const start = tr.mapping.map(from, 1);
-    const end = tr.mapping.map(to, -1);
-    tr.setSelection(TextSelection.create(tr.doc, start, Math.max(start, end)));
-  }
-
-  editor.view.dispatch(tr);
+  // Where the selection ends up is counted, not mapped. On an empty line the
+  // caret sits exactly on a split, and mapping it across puts it in the block
+  // next door: `/h2` on a blank line made a heading of the text below it.
+  //
+  // The split after the selection moves nothing before it. The one before it
+  // swaps a break (one position) for a block boundary (two), so everything
+  // selected moves along by one.
+  const shift = before === undefined ? 0 : 1;
+  tr.setSelection(TextSelection.create(tr.doc, from + shift, to + shift));
   return true;
 }
 

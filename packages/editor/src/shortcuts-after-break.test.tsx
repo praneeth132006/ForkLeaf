@@ -151,4 +151,47 @@ describe("markdown shortcuts after a line break", () => {
     expect(editor.isActive("bulletList")).toBe(false);
     expect(markdownOf(editor)).toContain("well - actually");
   });
+
+  // A shortcut shapes a whole block, so the lines under the one being typed on
+  // have to be split off first or they are swallowed along with it.
+  it.each([
+    ["## ", "heading"],
+    ["- ", "bulletList"],
+    ["1. ", "orderedList"],
+    ["[ ] ", "taskList"],
+    ["> ", "blockquote"],
+  ])("%s takes only its own line, not the ones below", async (prefix, block) => {
+    for (const lines of [
+      ["", "below"],
+      ["above", "", "below"],
+      ["above", "title", "below"],
+    ]) {
+      const editor = await mount();
+      editor.commands.setContent({
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: lines.flatMap((line, index) => [
+              ...(index > 0 ? [{ type: "hardBreak" }] : []),
+              ...(line ? [{ type: "text", text: line }] : []),
+            ]),
+          },
+        ],
+      });
+      editor.commands.setTextSelection(lines[0] === "" ? 1 : "above".length + 2);
+      type(editor, prefix);
+
+      const middle = lines.length === 3 ? lines[1] : "";
+      const found: string[] = [];
+      editor.state.doc.forEach((node) => found.push(`${node.type.name}:${node.textContent}`));
+      expect(found.filter((entry) => entry !== "paragraph:")).toEqual([
+        ...(lines[0] ? ["paragraph:above"] : []),
+        `${block}:${middle}`,
+        "paragraph:below",
+      ]);
+      expect(editor.state.selection.$from.node(1).type.name).toBe(block);
+      cleanup();
+    }
+  });
 });

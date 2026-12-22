@@ -131,6 +131,31 @@ describe("openNote", () => {
     expect(note.content).toContain("unsaved work");
     expect(note.updatedAt).toBe("2025-06-01T12:00:00.000Z");
   });
+
+  it("hands over the saved copy without asking GitHub", async () => {
+    const { notes } = repository({ "a.md": "# A\n" });
+    expect(await notes.cachedNote(WS, "a.md")).toBeNull();
+
+    await notes.openNote(WS, "a.md");
+    expect((await notes.cachedNote(WS, "a.md"))?.content).toContain("# A");
+  });
+
+  it("does not write over an edit made while GitHub was answering", async () => {
+    const { db, notes } = repository({ "a.md": "# A\n\nremote\n" });
+    const saved = await notes.openNote(WS, "a.md");
+
+    // Typed after the request went out and before it came back.
+    const reading = db.getNote.bind(db);
+    let reads = 0;
+    db.getNote = async (id) => {
+      reads += 1;
+      if (reads === 2) await db.putNote({ ...saved, content: "typed", dirty: true });
+      return reading(id);
+    };
+
+    expect((await notes.openNote(WS, "a.md")).content).toBe("typed");
+    expect((await reading(`${WS}::a.md`))?.content).toBe("typed");
+  });
 });
 
 /**

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import type { Editor } from "@tiptap/core";
 import { WysiwygEditor, markdownOf } from "./WysiwygEditor";
 import { isolateCurrentLine } from "./isolate-line";
@@ -145,5 +145,74 @@ describe("isolateCurrentLine", () => {
     // in the paragraph swallowed by the heading. Only "charlie" needed its own
     // block, so "alpha" and "bravo" rightly stay one paragraph.
     expect(markdownOf(editor)).toBe("alpha\nbravo\n\n# charlie");
+  });
+});
+
+/**
+ * Picking a block from the `/` menu on a line with nothing else on it.
+ *
+ * Once the `/h2` is taken out the line is empty, so the caret sits exactly
+ * where the paragraph is about to be split — and it used to come out on the
+ * wrong side, making a heading of the text underneath.
+ */
+describe("a slash command on a blank line", () => {
+  /** One paragraph made of these lines, with the caret on line `caret`. */
+  async function pick(lines: string[], caret: number, query: string): Promise<Editor> {
+    const editor = await mount("");
+    act(() => {
+      editor.commands.setContent({
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            content: lines.flatMap((line, index) => [
+              ...(index > 0 ? [{ type: "hardBreak" }] : []),
+              ...(line ? [{ type: "text", text: line }] : []),
+            ]),
+          },
+        ],
+      });
+      const before = lines.slice(0, caret).reduce((sum, line) => sum + line.length + 1, 0);
+      editor.commands.setTextSelection(1 + before);
+      editor.commands.insertContent(query);
+    });
+    await waitFor(() => expect(document.querySelector('[aria-selected="true"]')).not.toBeNull());
+    act(() => {
+      fireEvent.keyDown(document, { key: "Enter" });
+    });
+    return editor;
+  }
+
+  /** The blocks of the note that hold something, or that the caret is in. */
+  function blocks(editor: Editor): string[] {
+    const caretBlock = editor.state.selection.$from.node(1);
+    const found: string[] = [];
+    editor.state.doc.forEach((node) => {
+      if (node.textContent === "" && node !== caretBlock) return;
+      found.push(`${node.type.name}:${node.textContent}${node === caretBlock ? "|" : ""}`);
+    });
+    return found;
+  }
+
+  it.each([
+    ["first", ["", "below"], 0, ["heading:|", "paragraph:below"]],
+    ["middle", ["above", "", "below"], 1, ["paragraph:above", "heading:|", "paragraph:below"]],
+    ["last", ["above", ""], 1, ["paragraph:above", "heading:|"]],
+    ["first of two blank", ["", "", "below"], 0, ["heading:|", "paragraph:below"]],
+    ["second of two blank", ["", "", "below"], 1, ["heading:|", "paragraph:below"]],
+  ])("makes a heading of the %s line and nothing else", async (_name, lines, caret, expected) => {
+    const editor = await pick(lines, caret, "/h2");
+    expect(blocks(editor)).toEqual(expected);
+  });
+
+  it.each([
+    ["/bullet", "bulletList"],
+    ["/ordered", "orderedList"],
+    ["/task", "taskList"],
+    ["/quote", "blockquote"],
+    ["/code", "codeBlock"],
+  ])("%s leaves the text around it alone", async (query, type) => {
+    const editor = await pick(["above", "", "below"], 1, query);
+    expect(blocks(editor)).toEqual(["paragraph:above", `${type}:|`, "paragraph:below"]);
   });
 });

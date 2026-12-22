@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import {
-  detectLanguage,
   evenSpacing,
   isLinesOfText,
   isProseLine,
   isStructuredDocument,
   looksLikeCode,
 } from "./paste";
+import { detectLanguage } from "./languages";
 
 const parse = (html: string) => new DOMParser().parseFromString(html, "text/html");
 

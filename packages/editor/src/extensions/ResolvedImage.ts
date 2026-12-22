@@ -117,6 +117,11 @@ export const ResolvedImage = Image.extend<ResolvedImageOptions & Record<string, 
     return ({ node, HTMLAttributes }) => {
       const options = this.options as ResolvedImageOptions;
       const dom = document.createElement("img");
+      // Fetched as it is scrolled towards. A note of fifty screenshots used to
+      // ask for all fifty at once, and the first one waited behind the rest.
+      // Set before `src`, which is what starts the load.
+      dom.loading = "lazy";
+      dom.decoding = "async";
 
       for (const [key, value] of Object.entries(HTMLAttributes)) {
         // Location attributes are painted below, and the portable one only

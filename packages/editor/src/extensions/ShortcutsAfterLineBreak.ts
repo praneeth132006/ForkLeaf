@@ -1,5 +1,6 @@
 import { Extension, type ChainedCommands } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { isolateLineIn } from "../isolate-line";
 
 /**
  * Markdown shortcuts at the start of any line, not just the start of a block.
@@ -24,6 +25,11 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
  * document differ and the resulting positions would be wrong. So the rule is a
  * plain `handleTextInput` plugin, which sees the same keystroke and is free to
  * work in document positions from the start.
+ *
+ * The lines *below* matter as much as the one above. A shortcut shapes a whole
+ * block, so `## ` typed over a line with more text under it has to be cut off
+ * from that text first, or the heading takes it too. That includes the first
+ * line of a block, which Tiptap's own rules would otherwise claim.
  */
 
 /** A prefix that starts a line, and what the line becomes. */
@@ -99,22 +105,23 @@ export const ShortcutsAfterLineBreak = Extension.create({
             }
 
             // Where the current line starts: just after the last hard break
-            // before the cursor, if there is one.
-            let lineStart = -1;
-            let breakPos = -1;
+            // before the cursor, or at the start of the block.
+            let lineStart = 0;
+            let hasBreaks = false;
 
             parent.forEach((node, offset) => {
-              if (offset >= $from.parentOffset) return;
-              if (node.type.name === "hardBreak") {
-                lineStart = offset + node.nodeSize;
-                breakPos = $from.start() + offset;
-              }
+              if (node.type.name !== "hardBreak") return;
+              hasBreaks = true;
+              if (offset < $from.parentOffset) lineStart = offset + node.nodeSize;
             });
 
-            // No break before the cursor means this *is* the start of the
-            // block, which Tiptap's own input rules already handle. Claiming
-            // it here as well would apply the transform twice.
-            if (breakPos === -1) return false;
+            // A block of one line is what Tiptap's own input rules handle.
+            // Claiming it here as well would apply the transform twice.
+            if (!hasBreaks) return false;
+
+            // Nor the first line of a list item or a quote: a prefix there
+            // nests, where the commands below would toggle the item back out.
+            if (lineStart === 0 && $from.depth > 1) return false;
 
             const line = parent.textBetween(lineStart, $from.parentOffset, undefined, "");
 
@@ -122,10 +129,17 @@ export const ShortcutsAfterLineBreak = Extension.create({
               const match = find.exec(line);
               if (!match) continue;
 
-              // Take out the break and the prefix, split where the break was,
-              // and let the command shape the block that is left — which is
-              // exactly where the block-start rule would have put it.
-              run(editor.chain().deleteRange({ from: breakPos, to }).splitBlock(), match);
+              // Take out the prefix, give the line a block of its own, and let
+              // the command shape that block — which is exactly where the
+              // block-start rule would have put it.
+              const chain = editor
+                .chain()
+                .deleteRange({ from: $from.start() + lineStart, to })
+                .command(({ tr }) => {
+                  isolateLineIn(tr);
+                  return true;
+                });
+              run(chain, match);
               return true;
             }
 

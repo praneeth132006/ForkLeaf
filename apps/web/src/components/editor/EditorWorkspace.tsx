@@ -1206,6 +1206,29 @@ export function EditorWorkspace() {
     [workspace, openInReader, openPdfTab, pdfPlacement],
   );
 
+  /**
+   * A document filling the middle column gives way to a note.
+   *
+   * It covers the note completely, so opening one from the file tree, a tab, a
+   * link or the palette changed the highlighted row and nothing else: whatever
+   * was clicked, the same PDF stayed on screen. One rule here rather than a
+   * call at each of the forty places that can open a note.
+   *
+   * Beside the note it stays. That is the arrangement for reading both.
+   */
+  const { showRequests } = notebook;
+  const answeredRequests = useRef(showRequests);
+  const closeDocument = reader.close;
+  useEffect(() => {
+    if (answeredRequests.current === showRequests) return;
+    answeredRequests.current = showRequests;
+    if (readerLayout !== "document") return;
+    closeDocument();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- answers one request, once.
+    setReaderCitation(null);
+    setReaderPath(null);
+  }, [showRequests, readerLayout, closeDocument]);
+
   const loadAllNotes = notebook.allNotes;
 
   useEffect(() => {
@@ -1503,6 +1526,15 @@ export function EditorWorkspace() {
       notePath: "",
     });
 
+    // The note it is about to make is what the reader wants to look at, so the
+    // document steps aside from the middle column and reads beside it. Before
+    // the note exists rather than after: a note that opens under a document
+    // filling the column closes it, and this one is to be read alongside.
+    // Moved rather than reopened: the document is already parsed and rendered,
+    // and reopening it would fetch and lay out the whole file again to end up
+    // exactly where it is.
+    setReaderLayout("beside");
+
     // Beside the note you were last in, not beside the PDF: `papers/` is where
     // the files live, and a note about a paper is writing, not a file.
     const created = await notebook.createNote(
@@ -1511,7 +1543,10 @@ export function EditorWorkspace() {
       draft.content,
       draft.frontmatter,
     );
-    if (!created) return;
+    if (!created) {
+      setReaderLayout(readerLayout);
+      return;
+    }
 
     const filled = paperNote({
       metadata: reader.info.metadata,
@@ -1522,13 +1557,6 @@ export function EditorWorkspace() {
       notePath: created.path,
     });
     await notebook.rewriteNote(created.path, () => filled.content);
-
-    // The note it just made is what the reader wants to look at, so the
-    // document steps aside from the middle column and reads beside it.
-    // Moved rather than reopened: the document is already parsed and rendered,
-    // and reopening it would fetch and lay out the whole file again to end up
-    // exactly where it is.
-    if (readerLayout === "document") setReaderLayout("beside");
 
     setNotice(`Started ${created.path} from this paper`);
   }, [reader, readerPath, readerLayout, notebook, currentFolder]);
@@ -3663,19 +3691,30 @@ export function EditorWorkspace() {
   const [settledReversals, setSettledReversals] = useState<ReadonlySet<string>>(new Set());
   // Set while rendering, the way React stores what an earlier render saw:
   // the first text of each note, taken once.
-  if (note && !openedAs.has(note.path)) {
-    setOpenedAs(new Map(openedAs).set(note.path, note.content));
+  const [lastSeen, setLastSeen] = useState<{ path: string; content: string } | null>(null);
+  if (note && (lastSeen?.path !== note.path || lastSeen.content !== note.content)) {
+    setLastSeen({ path: note.path, content: note.content });
+    // Typing marks a note dirty. Text that changed without that came from
+    // GitHub, and somebody else's edit is not this reader's change of mind.
+    const fromGitHub = lastSeen?.path === note.path && !note.dirty;
+    if (fromGitHub || !openedAs.has(note.path)) {
+      setOpenedAs(new Map(openedAs).set(note.path, note.content));
+    }
   }
-  const deferredContent = useDeferredValue(note?.content ?? "");
+  // The note rather than its text, so the comparison below can tell whose text
+  // it has. A deferred value is one render behind, and on the render after a
+  // switch it is still the note being left: comparing that with the new one was
+  // a diff of two unrelated files, over a second of it when either was long.
+  const deferredNote = useDeferredValue(note);
   const openReversals = useMemo(() => {
-    if (!note || sealed) return [];
+    if (!note || sealed || deferredNote?.path !== note.path) return [];
     const baseline = openedAs.get(note.path);
-    if (baseline === undefined || baseline === deferredContent) return [];
-    return reversals(baseline, deferredContent).filter(
+    if (baseline === undefined || baseline === deferredNote.content) return [];
+    return reversals(baseline, deferredNote.content).filter(
       (each) => !settledReversals.has(`${note.path}\n${each.before}\n${each.after}`),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [note?.path, deferredContent, sealed, settledReversals, openedAs]);
+  }, [note?.path, deferredNote, sealed, settledReversals, openedAs]);
   const settleReversal = useCallback(
     (reversal: Reversal) => {
       if (!note) return;
@@ -5125,10 +5164,6 @@ export function EditorWorkspace() {
       mentions={pdfMentions}
       onOpenMention={(path) => {
         notebook.openNote(path);
-        // Beside the note, the reader stays; it is the other half of the
-        // window. Reading full width, the note it opened has nowhere to
-        // appear until the document steps aside.
-        if (readerLayout === "document") closeReader();
       }}
       titleForNote={links.titleFor}
       onClose={closeReader}
@@ -5176,7 +5211,7 @@ export function EditorWorkspace() {
               onDisconnectRepo={handleDisconnectRepo}
               tree={notebook.tree}
               loading={notebookLoading}
-              activePath={note?.path ?? null}
+              activePath={notebook.opening ?? note?.path ?? null}
               onOpenNote={(path) => {
                 // A PDF in the tree opens in the reader. It is in the tree
                 // because ForkLeaf can open it; handing it to the notebook would
@@ -5763,7 +5798,11 @@ export function EditorWorkspace() {
               }}
               className="flex min-h-0 flex-1 flex-col"
             >
-              {note && sealed && !opened ? (
+              {notebook.opening ? (
+                // Rather than leaving the last note up, which reads as a click
+                // that did nothing.
+                <NotebookLoading label="Opening note…" />
+              ) : note && sealed && !opened ? (
                 isShared(note.content) ? (
                   <UnlockPanel
                     key={note.id}
@@ -5831,14 +5870,12 @@ export function EditorWorkspace() {
                   placeholder="Type / for headings, lists, tables and diagrams…"
                   className="min-h-0 flex-1"
                 />
-              ) : notebookLoading || notebook.busy === "Opening…" ? (
+              ) : notebookLoading ? (
                 <NotebookLoading
                   label={
                     notebookLoading && workspace && !workspace.isLocal
                       ? `Loading ${workspace.repo.repo} from GitHub…`
-                      : notebookLoading
-                        ? "Loading your notebook…"
-                        : "Opening note…"
+                      : "Loading your notebook…"
                   }
                 />
               ) : (
