@@ -130,7 +130,7 @@ const schema: SanitizeSchema = {
   // `mark` is what `==highlight==` becomes. The editor has always offered
   // highlighting; without this the preview showed the equals signs as literal
   // text, so the button appeared to do nothing.
-  tagNames: [...(defaultSchema.tagNames ?? []), "input", "mark", "iframe"],
+  tagNames: [...(defaultSchema.tagNames ?? []), "input", "mark", "u", "iframe"],
   protocols: {
     ...defaultSchema.protocols,
     /**
@@ -277,6 +277,39 @@ function remarkColouredHighlight() {
           type: "emphasis",
           children: inner,
           data: { hName: "mark", hProperties: { className: [`fl-hl-${colour}`] } },
+        } as PhrasingContent);
+      }
+    });
+  };
+}
+
+/**
+ * `<u>text</u>` → underlined text.
+ *
+ * What the rich editor writes for an underline, markdown having no syntax of
+ * its own. Matched exactly, with no attributes, for the same reason as the
+ * coloured highlight above: HTML in a note is untrusted and stays unparsed.
+ */
+function remarkUnderline() {
+  return (tree: MdastRoot) => {
+    visit(tree, (node: unknown) => {
+      const parent = node as Parent;
+      if (!Array.isArray(parent.children)) return;
+
+      for (let index = 0; index < parent.children.length; index += 1) {
+        const child = parent.children[index];
+        if (child?.type !== "html" || child.value !== "<u>") continue;
+
+        const closing = parent.children.findIndex(
+          (candidate, at) => at > index && candidate.type === "html" && candidate.value === "</u>",
+        );
+        if (closing === -1) continue;
+
+        const inner = parent.children.slice(index + 1, closing) as PhrasingContent[];
+        parent.children.splice(index, closing - index + 1, {
+          type: "emphasis",
+          children: inner,
+          data: { hName: "u" },
         } as PhrasingContent);
       }
     });
@@ -572,6 +605,7 @@ const buildHtmlPipeline = (options: RenderOptions) =>
     .use(remarkHighlight)
     // Before remark-rehype, which is where unparsed HTML nodes are dropped.
     .use(remarkColouredHighlight)
+    .use(remarkUnderline)
     // Before remark-rehype, because it produces mdast link nodes.
     .use(remarkWikilink, { resolve: options.resolveWikilink })
     // allowDangerousHtml is deliberately off — inline HTML in notes is escaped.

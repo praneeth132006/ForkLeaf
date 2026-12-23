@@ -494,6 +494,17 @@ export const INSERT_DEFINITIONS: InsertDefinition[] = [
     source: (handle) => handle.wrapSelection("_"),
   },
   {
+    id: "underline",
+    inline: true,
+    keywords: ["u"],
+    label: "Underline",
+    hint: "Underline the selection, or take the underline off",
+    icon: <TextGlyph>U</TextGlyph>,
+    rich: (editor) => editor.chain().focus().toggleUnderline().run(),
+    markdown: { text: "<u></u>", cursor: 3 },
+    source: (handle) => handle.wrapSelection("<u>", "</u>"),
+  },
+  {
     id: "strike",
     inline: true,
     keywords: ["strikethrough", "cross out", "del"],

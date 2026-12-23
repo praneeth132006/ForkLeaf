@@ -9,6 +9,14 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Underline, on and off
+
+Text pasted from a web page could arrive underlined with no button to take the
+underline off. There is now a **U** in the toolbar, in the bar over a selection
+and in the `/` menu, beside ⌘U. Underlines are also kept: they are written to
+the note as `<u>text</u>`, which GitHub renders too, where before they vanished
+the next time the note was opened.
+
 ### A caret the size of the text
 
 In Safari, and in the home-screen app on a Mac or iPhone, the caret in a note

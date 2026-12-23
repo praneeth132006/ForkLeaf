@@ -68,6 +68,7 @@ import {
   HIGHLIGHT_COLOURS,
   DEFAULT_HIGHLIGHT,
 } from "./extensions/ColouredHighlight";
+import { Underline } from "./extensions/Underline";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { imagesFrom, type ImageBridge } from "./images";
 import { MermaidBlock } from "./extensions/MermaidBlock";
@@ -278,8 +279,11 @@ export function WysiwygEditor({
         // language picker. Two extensions cannot both own the `codeBlock` node.
         codeBlock: false,
         link: false,
+        // Replaced by the one that knows how to write itself to the file.
+        underline: false,
       }),
       Placeholder.configure({ placeholder }),
+      Underline,
       ColouredHighlight.configure({ multicolor: true }),
       Typography,
       TaskList,
@@ -752,6 +756,13 @@ export function WysiwygEditor({
         <FormatButton editor={editor} mark="italic" label="Italic" glyph="I" className="italic" />
         <FormatButton
           editor={editor}
+          mark="underline"
+          label="Underline"
+          glyph="U"
+          className="underline underline-offset-2"
+        />
+        <FormatButton
+          editor={editor}
           mark="strike"
           label="Strikethrough"
           glyph="S"
@@ -803,7 +814,7 @@ function FormatButton({
   className,
 }: {
   editor: Editor;
-  mark: "bold" | "italic" | "strike" | "code" | "highlight";
+  mark: "bold" | "italic" | "underline" | "strike" | "code" | "highlight";
   label: string;
   glyph: string;
   className?: string;
@@ -838,6 +849,9 @@ function FormatButton({
             break;
           case "italic":
             chain.toggleItalic().run();
+            break;
+          case "underline":
+            chain.toggleUnderline().run();
             break;
           case "strike":
             chain.toggleStrike().run();
