@@ -9,6 +9,12 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Erase everything on this device
+
+⌘K has a command that removes every note, picture, setting and study record kept
+in the browser. Deleting a note also removes its name from the list of notes you
+read lately.
+
 ### Safer encrypted notes
 
 A passphrase needs at least 12 characters. It can be changed without the note

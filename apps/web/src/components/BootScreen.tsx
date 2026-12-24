@@ -1,5 +1,6 @@
 "use client";
 
+import { eraseLocalData } from "@/lib/erase-local";
 import { useEffect, useState } from "react";
 import { ForkLeafLogo } from "@/components/Brand";
 
@@ -83,10 +84,5 @@ function resetLocalData(): void {
   );
   if (!confirmed) return;
 
-  const request = indexedDB.deleteDatabase("forkleaf");
-  // Reload either way: a delete that cannot finish is itself a reason to
-  // start the page over.
-  request.onsuccess = () => location.reload();
-  request.onerror = () => location.reload();
-  request.onblocked = () => location.reload();
+  void eraseLocalData(() => location.reload());
 }

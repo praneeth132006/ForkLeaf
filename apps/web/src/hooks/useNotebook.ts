@@ -1,5 +1,6 @@
 "use client";
 
+import { forgetVisits } from "@/lib/note-memory";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { track } from "@/lib/firebase/analytics";
 import {
@@ -1355,6 +1356,7 @@ export function useNotebook(request: NotebookRequest = {}) {
       if (!notes || !workspace) return [];
 
       const kept = await notes.deletePath(workspace.id, path, shaFor(state.tree, path));
+      forgetVisits([`${workspace.id}::${path}`]);
 
       // A path left in the locked list would lock the next note created at it,
       // which is a haunting rather than a feature.

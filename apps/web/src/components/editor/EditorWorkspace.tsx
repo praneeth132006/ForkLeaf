@@ -107,6 +107,7 @@ import { PresentMode } from "@/components/PresentMode";
 import { mapOfContents, withMapOfContents } from "@/lib/map-of-contents";
 import { SCHEDULE_FIELDS, scheduledNote } from "@/lib/scheduled-notes";
 import { recordVisit } from "@/lib/note-memory";
+import { eraseLocalData } from "@/lib/erase-local";
 import { reversals, withReason, type Reversal } from "@/lib/changes-of-mind";
 import { ChangesOfMindDialog } from "@/components/ChangesOfMindDialog";
 import { LineageDialog } from "@/components/LineageDialog";
@@ -4714,6 +4715,32 @@ export function EditorWorkspace() {
         );
       }
       list.push({
+        id: "erase-local",
+        label: "Erase everything on this device…",
+        group: "Notes",
+        hint: "Notes, pictures, settings and history kept in this browser",
+        keywords: "erase delete clear wipe local data storage browser privacy reset all",
+        run: () => {
+          const waiting = notebook.sync.pendingCount;
+          setPrompt({
+            title: "Erase everything on this device?",
+            label: "",
+            destructive: true,
+            confirmLabel: "Erase everything",
+            body: [
+              "This removes every note, picture, setting and study record ForkLeaf keeps in this browser.",
+              "Notes that live only on this device are gone for good. Notes already on GitHub stay there.",
+              waiting > 0 && !workspace?.isLocal
+                ? `${waiting} ${waiting === 1 ? "change has" : "changes have"} not reached GitHub yet and would be lost.`
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" "),
+            onConfirm: () => eraseLocalData(),
+          });
+        },
+      });
+      list.push({
         id: "bookmarklet",
         label: "Copy the Save to ForkLeaf bookmarklet",
         group: "Notes",
@@ -5134,6 +5161,7 @@ export function EditorWorkspace() {
       ...tool("change-passphrase", "Protect", TOOL_ICONS.lock),
       ...tool("encrypt-for-people", "Protect", TOOL_ICONS.lock),
       ...tool("decrypt", "Protect", TOOL_ICONS.lock),
+      ...tool("erase-local", "Protect", TOOL_ICONS.lock),
       ...tool("lock", "Protect", TOOL_ICONS.lock, "Stop edits without stopping reading (⌘⇧L)"),
       ...tool("history", "History", TOOL_ICONS.clock),
       ...tool("replay", "History", TOOL_ICONS.clock),

@@ -108,6 +108,18 @@ export function recordVisit(key: string, today: string): void {
   }
 }
 
+/** Drops notes that are gone, so their names do not outlive them. */
+export function forgetVisits(keys: readonly string[]): void {
+  try {
+    const visits = readVisits();
+    if (!keys.some((key) => key in visits)) return;
+    for (const key of keys) delete visits[key];
+    window.localStorage.setItem(MEMORY_KEY, JSON.stringify(visits));
+  } catch {
+    // Storage blocked, so nothing was kept there.
+  }
+}
+
 export interface Fading<T> {
   item: T;
   recall: number;
