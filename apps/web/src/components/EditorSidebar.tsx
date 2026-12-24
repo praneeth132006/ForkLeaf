@@ -388,7 +388,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
           {/* A split button: the folder picker is another way to press "New
               Note", so it is joined to it rather than floating beside it as a
               fifth unexplained square. */}
-          <div className="flex min-w-[8.5rem] flex-1 items-stretch">
+          <div data-tour="new-note" className="flex min-w-[8.5rem] flex-1 items-stretch">
             <button
               type="button"
               onClick={() => props.onCreateNote(props.currentFolder)}
@@ -570,7 +570,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
           says ⌘K, it still opens the palette when clicked, and it now reads
           as what it is: the other, wider search, one step away from this
           one — rather than as a competing box. */}
-      <div className="relative px-2 pb-1 pt-2">
+      <div data-tour="search" className="relative px-2 pb-1 pt-2">
         <SearchGlyph />
         <input
           ref={searchRef}
@@ -593,7 +593,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
       </div>
 
       {/* ── Tree ──────────────────────────────────────────────────────── */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-1 pb-2">
+      <div data-tour="files" className="min-h-0 flex-1 overflow-y-auto px-1 pb-2">
         {/* Pinned notes, above the tree.
             A repository has no file order of its own — git sorts the tree —
             so an order the app invented would have to be written into the

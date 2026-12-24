@@ -7,6 +7,7 @@ import {
   SearchIndex,
   SyncEngine,
   openLocalDatabase,
+  refreshTree,
   type LocalDatabase,
   type LocalDatabaseStatus,
   type MeaningHit,
@@ -646,8 +647,10 @@ async function refreshWorkspace(
   slice: LibraryWorkspace,
 ): Promise<{ entries: IndexEntry[]; error: string | null; dropped: string[] }> {
   try {
-    const tree = await gateway.listTree(slice.workspace.id);
-    await db.putTreeCache(slice.workspace.id, tree);
+    const held = await db.getTreeRecord(slice.workspace.id);
+    const { record, saved } = await refreshTree(db, gateway, slice.workspace.id, held);
+    await saved;
+    const { tree } = record;
 
     const paths = markdownOnly(flattenTree(tree));
     const stored = await db.listNotes(slice.workspace.id);
@@ -699,26 +702,16 @@ function markdownOnly(paths: string[]): string[] {
 
 /** Folds freshly read notes into a workspace's entries, replacing by path. */
 function mergeNotes(slice: LibraryWorkspace, notes: Note[]): IndexEntry[] {
-  const paths = slice.entries.map((entry) => entry.path);
-  const byPath = new Map(notes.map((note) => [note.path, note] as const));
-
-  const kept = slice.entries
-    .filter((entry) => !byPath.has(entry.path))
-    .map((entry) => ({ path: entry.path, entry }));
-
-  const rebuilt = buildIndex(
-    slice.workspace,
-    paths.filter((path) => byPath.has(path)),
-    notes,
+  const fresh = new Map(
+    buildIndex(
+      slice.workspace,
+      notes.map((note) => note.path),
+      notes,
+    ).map((entry) => [entry.path, entry] as const),
   );
-
-  // Preserve the original path order so nothing jumps around mid-hydration;
-  // the dashboard sorts the list itself anyway.
-  const merged = new Map<string, IndexEntry>();
-  for (const item of kept) merged.set(item.path, item.entry);
-  for (const entry of rebuilt) merged.set(entry.path, entry);
-
-  return [...merged.values()];
+  // In place, so nothing jumps around mid-hydration and a batch of six notes
+  // costs six new entries rather than a rebuilt list of thousands.
+  return slice.entries.map((entry) => fresh.get(entry.path) ?? entry);
 }
 
 /** Connected repositories first, then most recently opened. */

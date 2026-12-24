@@ -1082,7 +1082,41 @@ export class GitHubClient {
     // as happily as the current one — and never invalidated, because a commit
     // that has already happened does not change.
     const head = options.ref ?? (await this.getBranchHead(repo));
-    const path = `/repos/${repo.owner}/${repo.repo}/git/trees/${head}?recursive=1`;
+    return this.nodesIn(repo, await this.recursiveTree(repo, head), options.include);
+  }
+
+  /**
+   * The same tree, for somebody who may already have it.
+   *
+   * `known` is the version an earlier call returned. When the branch has not
+   * moved since, the answer is only that: one small request to GitHub, and
+   * nothing for the browser to download, parse, sort or store. On a repository
+   * of tens of thousands of files that is the difference between a sidebar
+   * that is simply there and one that is rebuilt on every visit.
+   *
+   * With nothing known, the branch is read by name, and GitHub reports which
+   * commit it answered for, so a first visit costs one request rather than two.
+   */
+  async listTreeSince(
+    repo: RepoRef,
+    known: string | null,
+    options: { include?: "notes" | "all" } = {},
+  ): Promise<{ version: string; tree: TreeNode[] } | { version: string; unchanged: true }> {
+    if (known) {
+      const head = await this.getBranchHead(repo);
+      if (head === known) return { version: head, unchanged: true };
+      const tree = await this.recursiveTree(repo, head);
+      return { version: head, tree: this.nodesIn(repo, tree, options.include) };
+    }
+
+    // `heads/`, so a tag with the branch's name cannot be read instead.
+    const tree = await this.recursiveTree(repo, encodeURIComponent(`heads/${repo.branch}`));
+    return { version: tree.sha, tree: this.nodesIn(repo, tree, options.include) };
+  }
+
+  /** One recursive listing, by commit or by encoded branch name. */
+  private async recursiveTree(repo: RepoRef, object: string): Promise<ApiTree> {
+    const path = `/repos/${repo.owner}/${repo.repo}/git/trees/${object}?recursive=1`;
 
     const cached = this.etags.get(path);
     const response = await this.transport.request<ApiTree>(path, {
@@ -1105,7 +1139,11 @@ export class GitHubClient {
       // >100k entries. We still show what came back rather than failing outright.
       console.warn("[forkleaf] Repository tree was truncated by GitHub; showing a partial list.");
     }
+    return tree;
+  }
 
+  /** The files of a listing that belong to the notebook, as a tree. */
+  private nodesIn(repo: RepoRef, tree: ApiTree, include?: "notes" | "all"): TreeNode[] {
     const inDirectory = (p: string) =>
       repo.directory === "" || p === repo.directory || p.startsWith(`${repo.directory}/`);
 
@@ -1113,7 +1151,7 @@ export class GitHubClient {
       if (entry.type !== "blob") return false;
       if (!inDirectory(entry.path)) return false;
       // Canvases are boards of notes, so they belong in the tree beside them.
-      if (options.include !== "all" && !/\.(mdx?|pdf|canvas)$/i.test(entry.path)) return false;
+      if (include !== "all" && !/\.(mdx?|pdf|canvas)$/i.test(entry.path)) return false;
       return true;
     });
 

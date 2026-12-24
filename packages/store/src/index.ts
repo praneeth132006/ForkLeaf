@@ -1,4 +1,11 @@
-export type { LocalDatabase, RemoteGateway, RemoteCommitInput, RemoteCommitResult } from "./ports";
+export type {
+  LocalDatabase,
+  RemoteGateway,
+  RemoteCommitInput,
+  RemoteCommitResult,
+  TreeRecord,
+} from "./ports";
+export { refreshTree } from "./refresh-tree";
 
 export { coalesce, describeChanges, changeId, type CoalesceInput } from "./queue";
 export {

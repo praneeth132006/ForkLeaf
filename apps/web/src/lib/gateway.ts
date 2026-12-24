@@ -8,6 +8,7 @@ import type {
   NoteConversationDto,
   ThreadSummaryDto,
 } from "@forkleaf/github-client";
+import { unpackTree, type PackedTree } from "@/lib/tree-wire";
 
 /**
  * A note's conversation, and — when asked for — the threads about its
@@ -216,26 +217,32 @@ export class GitHubGateway implements RemoteGateway {
   }
 
   async listTree(workspaceId: string): Promise<TreeNode[]> {
-    const { tree } = await call<{ tree: TreeNode[] }>(
-      `/api/gh/tree?${repoParams(this.resolve(workspaceId))}`,
+    const answer = await this.listTreeSince(workspaceId, null);
+    return "tree" in answer ? answer.tree : [];
+  }
+
+  async listTreeSince(
+    workspaceId: string,
+    known: string | null,
+  ): Promise<{ version: string; tree: TreeNode[] } | { version: string; unchanged: true }> {
+    const answer = await call<
+      { version: string; packed: PackedTree } | { version: string; unchanged: true }
+    >(
+      `/api/gh/tree?${repoParams(this.resolve(workspaceId))}&packed=1${known ? `&known=${known}` : ""}`,
     );
-    return tree;
+    return "unchanged" in answer
+      ? answer
+      : { version: answer.version, tree: unpackTree(answer.packed) };
   }
 
   async listAllPaths(workspaceId: string): Promise<string[]> {
-    const { tree } = await call<{ tree: TreeNode[] }>(
-      `/api/gh/tree?${repoParams(this.resolve(workspaceId))}&all=1`,
+    const { packed } = await call<{ packed: PackedTree }>(
+      `/api/gh/tree?${repoParams(this.resolve(workspaceId))}&all=1&packed=1`,
     );
-
-    const paths: string[] = [];
-    const walk = (nodes: TreeNode[]) => {
-      for (const node of nodes) {
-        if (node.kind === "file") paths.push(node.path);
-        if (node.children) walk(node.children);
-      }
-    };
-    walk(tree);
-    return paths;
+    return packed.names.map((name, index) => {
+      const dir = packed.in[index]!;
+      return dir === -1 ? name : `${packed.dirs[dir]}/${name}`;
+    });
   }
 
   async readFile(

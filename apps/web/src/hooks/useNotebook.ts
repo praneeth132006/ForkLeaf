@@ -605,19 +605,76 @@ export function useNotebook(request: NotebookRequest = {}) {
     let cancelled = false;
 
     const load = async () => {
-      await dbRef.current?.putMeta("activeWorkspace", workspace.id);
-      await notes.touchWorkspace(workspace.id);
+      const db = dbRef.current;
+      const meta = <T>(key: string) => db?.getMeta<T>(key) ?? Promise.resolve(undefined);
+
+      // Bookkeeping for the next visit, which nothing on this one waits for.
+      void db?.putMeta("activeWorkspace", workspace.id).catch(() => {});
+      void notes.touchWorkspace(workspace.id).catch(() => {});
+
+      // Everything this workspace remembers, asked for at once and shown at
+      // once. One read after another, each with its own redraw, held the file
+      // list back behind nine round trips to storage.
+      const remembering = Promise.all([
+        meta<SyncPreference>(syncPrefKey(workspace)),
+        meta<string[]>(emptyFoldersKey(workspace.id)),
+        meta<string[]>(pinnedKey(workspace.id)),
+        meta<string[]>(lockedKey(workspace.id)),
+        meta<string[]>(expandedKey(workspace.id)),
+        meta<TreeOrder>(treeOrderKey(workspace.id)),
+        meta<Record<string, string>>(createdKey(workspace.id)),
+        meta<string[]>(openTabsKey(workspace.id)),
+        meta<string>(activeTabKey(workspace.id)),
+      ]);
+
+      // The file list is the slow part, so it is asked for now. It is put on
+      // screen only once the settings it is drawn with are in place.
+      const listing = workspace.isLocal
+        ? null
+        : notes.getTree(workspace.id, (fresh) => {
+            void remembering.then(
+              () => {
+                if (!cancelled) patch({ tree: fresh, treeFor: workspace.id });
+              },
+              () => {},
+            );
+          });
+      // Awaited at the end; a failure before then is reported there.
+      listing?.catch(() => {});
+
+      const [
+        savedPreference,
+        folders = [],
+        pinned = [],
+        locked = [],
+        expanded,
+        order,
+        created = {},
+        remembered = [],
+        rememberedActive,
+      ] = await remembering;
 
       // The engine outlives the workspace switch, so its mode has to be reset
       // to this workspace's choice — otherwise the manual mode you set on a
       // colleague's repo silently follows you into your own notes.
-      const preference =
-        (await dbRef.current?.getMeta<SyncPreference>(syncPrefKey(workspace))) ??
-        DEFAULT_SYNC_PREFERENCE;
+      const preference = savedPreference ?? DEFAULT_SYNC_PREFERENCE;
 
       if (!cancelled) {
         syncRef.current?.setMode(preference.mode, preference.intervalMinutes);
-        patch({ syncPreference: preference });
+        patch({
+          syncPreference: preference,
+          emptyFolders: folders,
+          pinnedPaths: pinned,
+          lockedPaths: locked,
+          // No record at all is a first visit, not a deliberate "all closed" —
+          // the top level opens, as it always did.
+          expandedFolders: expanded ?? null,
+          // Per workspace, because how you want to read a course numbered 1 to
+          // 10 and how you want to read a colleague's documentation repo are
+          // not the same question.
+          treeOrder: order ? { ...DEFAULT_TREE_ORDER, ...order } : DEFAULT_TREE_ORDER,
+          createdAt: created,
+        });
       }
 
       // Rescue anything a previous version stranded.
@@ -638,39 +695,9 @@ export function useNotebook(request: NotebookRequest = {}) {
         void syncRef.current?.recoverStrandedAssets(workspace.id);
       }
 
-      const folders = (await dbRef.current?.getMeta<string[]>(emptyFoldersKey(workspace.id))) ?? [];
-      if (!cancelled) patch({ emptyFolders: folders });
-
-      const pinned = (await dbRef.current?.getMeta<string[]>(pinnedKey(workspace.id))) ?? [];
-      if (!cancelled) patch({ pinnedPaths: pinned });
-
-      const locked = (await dbRef.current?.getMeta<string[]>(lockedKey(workspace.id))) ?? [];
-      if (!cancelled) patch({ lockedPaths: locked });
-
-      const expanded = await dbRef.current?.getMeta<string[]>(expandedKey(workspace.id));
-      // No record at all is a first visit, not a deliberate "all closed" — the
-      // top level opens, as it always did.
-      if (!cancelled) patch({ expandedFolders: expanded ?? null });
-
-      // Per workspace, because how you want to read a course numbered 1 to 10
-      // and how you want to read a colleague's documentation repo are not the
-      // same question.
-      const order = await dbRef.current?.getMeta<TreeOrder>(treeOrderKey(workspace.id));
-      const created =
-        (await dbRef.current?.getMeta<Record<string, string>>(createdKey(workspace.id))) ?? {};
-      if (!cancelled) {
-        patch({
-          treeOrder: order ? { ...DEFAULT_TREE_ORDER, ...order } : DEFAULT_TREE_ORDER,
-          createdAt: created,
-        });
-      }
-
       // Reopen the tabs this workspace had last time, plus whatever the URL
       // asked for. A note that has since been deleted simply fails to load and
       // is left out.
-      const remembered = (await dbRef.current?.getMeta<string[]>(openTabsKey(workspace.id))) ?? [];
-      const rememberedActive = await dbRef.current?.getMeta<string>(activeTabKey(workspace.id));
-
       // Only for the workspace the link named — otherwise switching workspaces
       // later in the session would keep dragging the same note along.
       const wanted =
@@ -753,9 +780,7 @@ export function useNotebook(request: NotebookRequest = {}) {
         return;
       }
 
-      const tree = await notes.getTree(workspace.id, (fresh) => {
-        if (!cancelled) patch({ tree: fresh, treeFor: workspace.id });
-      });
+      const tree = await listing!;
       if (!cancelled) patch({ tree, treeFor: workspace.id });
     };
 

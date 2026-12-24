@@ -10,6 +10,11 @@ import type { TreeNode } from "@forkleaf/types";
  * whether `a/b` comes before `a/c`.
  */
 export function collectFolders(nodes: readonly TreeNode[]): string[] {
+  // Asked for on every render by several dialogs, of a tree that changes only
+  // when the repository does. A copy, so a caller may sort or add to its own.
+  const known = foldersOf.get(nodes);
+  if (known) return [...known];
+
   const paths: string[] = [];
 
   const walk = (list: readonly TreeNode[]) => {
@@ -21,8 +26,11 @@ export function collectFolders(nodes: readonly TreeNode[]): string[] {
   };
 
   walk(nodes);
-  return paths;
+  foldersOf.set(nodes, paths);
+  return [...paths];
 }
+
+const foldersOf = new WeakMap<readonly TreeNode[], string[]>();
 
 /** Every note path in a tree, for checking a remembered path still exists. */
 export function collectFilePaths(nodes: readonly TreeNode[]): string[] {

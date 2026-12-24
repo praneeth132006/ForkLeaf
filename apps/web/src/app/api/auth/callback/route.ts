@@ -5,10 +5,13 @@ import { exchangeCodeForToken } from "@/lib/github-oauth";
 import { grantFrom, openPending, sealCode } from "@/lib/mcp-grants";
 import { redirectWith } from "@/lib/mcp-oauth";
 import {
+  consumeDesktopPending,
   consumeMcpPending,
   consumeOAuthState,
   consumeReturnPath,
+  setDesktopCode,
   setSessionCookie,
+  type SessionPayload,
   githubOAuthConfigured,
 } from "@/lib/session";
 
@@ -106,7 +109,7 @@ export async function GET(request: NextRequest) {
      * GitHub hands over alongside it is good for six months, and is the entire
      * reason nobody should have to sign in twice in a day.
      */
-    await setSessionCookie({
+    const session: SessionPayload = {
       token: grant.token,
       scopes: grant.scopes,
       ...(grant.expiresAt !== undefined ? { expiresAt: grant.expiresAt } : {}),
@@ -118,7 +121,18 @@ export async function GET(request: NextRequest) {
         name: user.name,
         avatarUrl: user.avatar_url,
       },
-    });
+    };
+
+    // Started by the desktop app: the sign-in is for it, and this browser's
+    // own session is left as it was.
+    const challenge = await consumeDesktopPending(state);
+    if (challenge) {
+      await consumeReturnPath();
+      await setDesktopCode(session, challenge);
+      return NextResponse.redirect(appUrl(request, "/desktop/signed-in"));
+    }
+
+    await setSessionCookie(session);
 
     // Back where the sign-in was started from, when it was started somewhere
     // specific — signing in again because a token expired should return to the
