@@ -49,6 +49,7 @@ import { ShortcutsAfterLineBreak } from "./extensions/ShortcutsAfterLineBreak";
 import { SmartPaste } from "./extensions/SmartPaste";
 import { LeaveInlineMark } from "./extensions/LeaveInlineMark";
 import { RoomToWrite, roomBelow } from "./extensions/RoomToWrite";
+import { LinkMenu, type MenuPlace } from "./LinkMenu";
 import type { LinkBridge } from "./links";
 import { readSlashState } from "./extensions/SlashCommands";
 import { isolateCurrentLine } from "./isolate-line";
@@ -778,6 +779,7 @@ export function WysiwygEditor({
       }}
     >
       <SlashMenu editor={editor} actions={slashActions ?? {}} />
+      <LinkMenu editor={editor} links={links} placeMenu={placeMenu} />
 
       <BubbleMenu
         editor={editor}
@@ -1032,12 +1034,6 @@ function HighlightPicker({ editor }: { editor: Editor }) {
 // ─── Slash menu ─────────────────────────────────────────────────────────────
 
 /** Where the menu sits: under the line being typed, or over it near the bottom of the window. */
-interface MenuPlace {
-  left: number;
-  top?: number;
-  bottom?: number;
-}
-
 const MENU_WIDTH = 320;
 const MENU_HEIGHT = 380;
 const MENU_GAP = 8;
@@ -1170,6 +1166,8 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
     if (!state.active) return;
 
     const handler = (event: KeyboardEvent) => {
+      // Enter while composing Japanese, Chinese or Korean picks the word.
+      if (event.isComposing) return;
       const { commands: list, selectedIndex: index, run: exec } = liveRef.current;
       if (list.length === 0) {
         // Nothing matches. Escape still has to close the menu, or the only way

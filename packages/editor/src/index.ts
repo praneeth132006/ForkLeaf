@@ -31,7 +31,13 @@ export { Modal, type ModalProps } from "./ui/Modal";
 export { ImageDialog, type ImageDialogProps } from "./ui/ImageDialog";
 export { LinkDialog, type LinkDialogProps } from "./ui/LinkDialog";
 export { type ImageBridge, imagesFrom, isEditableImage, IMAGE_ACCEPT } from "./images";
-export { type LinkBridge, wikilinkResolver, handleLinkClick, handleWikilinkClick } from "./links";
+export {
+  type LinkBridge,
+  type LinkTarget,
+  wikilinkResolver,
+  handleLinkClick,
+  handleWikilinkClick,
+} from "./links";
 export { Wikilink, type WikilinkOptions } from "./extensions/Wikilink";
 export { EnterIsALineBreak } from "./extensions/EnterIsALineBreak";
 export { ResolvedImage, type ResolvedImageOptions } from "./extensions/ResolvedImage";

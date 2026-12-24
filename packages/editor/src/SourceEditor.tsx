@@ -36,7 +36,9 @@ import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { lintKeymap } from "@codemirror/lint";
 import { editorTheme } from "./codemirror/theme";
 import { imagesFrom } from "./images";
+import { linkCompletionSource } from "./codemirror/link-complete";
 import { markdownSlashSource } from "./codemirror/slash-markdown";
+import type { LinkBridge } from "./links";
 import { respell, spellingExtension } from "./codemirror/spelling";
 import type { SpellBridge } from "./spelling";
 import type { ActionContext } from "./insert-actions";
@@ -83,6 +85,8 @@ export interface SourceEditorProps {
    * kind of difference that makes one of the two views feel broken.
    */
   slashActions?: ActionContext;
+  /** What `[[` and `#` can offer while they are typed. */
+  links?: LinkBridge;
   /**
    * Makes the document readable but not writable.
    *
@@ -166,6 +170,7 @@ export function SourceEditor({
   revealLine,
   onImageFiles,
   slashActions,
+  links,
   readOnly = false,
   spelling,
 }: SourceEditorProps) {
@@ -182,6 +187,8 @@ export function SourceEditor({
   onImageFilesRef.current = onImageFiles;
   const slashActionsRef = useRef(slashActions);
   slashActionsRef.current = slashActions;
+  const linksRef = useRef(links);
+  linksRef.current = links;
   const spellingRef = useRef(spelling);
   spellingRef.current = spelling;
 
@@ -230,7 +237,10 @@ export function SourceEditor({
           // editor's whole life while still seeing the current handlers.
           ...(language === "markdown"
             ? {
-                override: [markdownSlashSource(() => slashActionsRef.current ?? {})],
+                override: [
+                  markdownSlashSource(() => slashActionsRef.current ?? {}),
+                  linkCompletionSource(() => linksRef.current),
+                ],
               }
             : {}),
         }),

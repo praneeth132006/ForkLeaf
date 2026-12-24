@@ -48,6 +48,23 @@ export interface LinkBridge {
    * though this were never added.
    */
   openHref?: (href: string) => boolean;
+
+  /** The notes a `[[` can name, most useful first. */
+  notes?: () => readonly LinkTarget[];
+
+  /** The headings of a note, for `[[Note#`. An empty target is this note. */
+  headings?: (target: string) => readonly string[];
+
+  /** The tags in use, most used first. */
+  tags?: () => readonly string[];
+}
+
+export interface LinkTarget {
+  title: string;
+  path: string;
+  aliases: readonly string[];
+  /** The shortest text for `[[…]]` that finds this note and no other. */
+  insert: () => string;
 }
 
 /** The resolver `markdownToHtml` wants, from a bridge that may not be there. */

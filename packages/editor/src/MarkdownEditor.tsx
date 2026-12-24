@@ -605,6 +605,7 @@ export function MarkdownEditor({
             onCursorChange={handleCursor}
             revealLine={revealLine}
             slashActions={actionContext}
+            {...(links ? { links } : {})}
             {...(canUpload && !readOnly ? { onImageFiles: handleSourceImages } : {})}
             {...(placeholder ? { placeholder } : {})}
             {...(spelling ? { spelling } : {})}
@@ -628,6 +629,7 @@ export function MarkdownEditor({
               onCursorChange={handleCursor}
               revealLine={revealLine}
               slashActions={actionContext}
+              {...(links ? { links } : {})}
               {...(canUpload && !readOnly ? { onImageFiles: handleSourceImages } : {})}
               {...(placeholder ? { placeholder } : {})}
               {...(spelling ? { spelling } : {})}
