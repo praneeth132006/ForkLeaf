@@ -885,6 +885,37 @@ select:focus-visible {
   margin: 2rem 0;
 }
 
+/* A formula in Rich view, and the box its TeX is edited in. */
+.fl-maths {
+  cursor: pointer;
+  border-radius: 4px;
+}
+.fl-maths:hover,
+.fl-maths.ProseMirror-selectednode {
+  background: var(--fl-elevated);
+}
+.fl-maths-block {
+  margin: 1em 0;
+  padding: 0.5em;
+  overflow-x: auto;
+  text-align: center;
+}
+.fl-maths-field {
+  display: block;
+  width: 100%;
+  min-width: 16ch;
+  margin-top: 0.25em;
+  padding: 0.35em 0.6em;
+  border: 1px solid var(--fl-accent);
+  border-radius: 6px;
+  background: var(--fl-bg);
+  color: var(--fl-text);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.85em;
+  text-align: left;
+  resize: vertical;
+}
+
 .fl-prose table {
   width: 100%;
   border-collapse: collapse;

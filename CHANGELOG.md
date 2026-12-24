@@ -9,6 +9,15 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Rich view leaves the rest of the note alone
+
+Typing in Rich view used to rewrite the whole file: footnotes, callouts, HTML,
+table alignment and line continuations in code could all change in places you
+never touched. Now only the blocks you edit are written again and every other
+one keeps its exact text. Undo brings the original back. Formulas are drawn in
+Rich view, `$x$` becomes one as you type, and the `/` menu has **Equation**.
+A list with both bullets and tasks shows boxes only for the tasks.
+
 ### Notes that cannot be lost by accident
 
 Deleting a note or a folder now offers **Undo**, and a copy waits in **Recently

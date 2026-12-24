@@ -10,56 +10,14 @@ import Typography from "@tiptap/extension-typography";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import Link from "@tiptap/extension-link";
-import { Table, TableRow, TableHeader, TableCell } from "@tiptap/extension-table";
+import { TableRow, TableHeader, TableCell } from "@tiptap/extension-table";
 import { Markdown, type MarkdownStorage } from "tiptap-markdown";
+import { DOMParser as ProseDOMParser } from "@tiptap/pm/model";
 import type { Editor } from "@tiptap/core";
+import { SourceKeeper, type BlockToken } from "./keep-source";
+import { HardBreak, MixedTaskList, Table, Text } from "./extensions/PlainMarkdown";
+import { MathsBlock, MathsInline } from "./extensions/Maths";
 
-/**
- * A `[[wikilink]]` the markdown serialiser has escaped into `\[\[…\]\]`.
- *
- * prosemirror-markdown escapes every `[` it writes, which is correct for text
- * that might otherwise be read as a link and catastrophic for this one: a
- * wikilink typed in the rich editor was written to the file as `\[\[Roadmap\]\]`,
- * which is not a wikilink in Obsidian, on github.com, or on the next load of
- * ForkLeaf itself. The note looked right on screen and was wrong on disk.
- */
-const ESCAPED_WIKILINK = /\\\[\\\[([^\n]*?)\\\]\\\]/g;
-
-/**
- * A line break, as tiptap-markdown writes it: a backslash, then a newline.
- *
- * Valid CommonMark, and the wrong thing to put in somebody's notes. Because
- * the parser below runs with `breaks` on — a newline is a line break, the way
- * Obsidian and every other notes app treats it — a bare newline already round-
- * trips as a hard break and the escape buys nothing. Left in, every line of a
- * file grew a trailing backslash the moment the rich editor touched it: open a
- * note, type nothing, and the file on GitHub has changed because you looked
- * at it.
- *
- * Anchored to end-of-line so a backslash in the middle of a line — an escaped
- * character somebody meant — is untouched.
- */
-const ESCAPED_LINE_BREAK = /\\\n/g;
-
-/**
- * tiptap-markdown 0.9 targets Tiptap 2 and does not augment Tiptap 3's
- * `Storage` interface, so `editor.storage.markdown` is untyped. This reads it
- * through the package's own exported shape rather than sprinkling `any` around.
- *
- * Two repairs on the way out, both narrow: the wikilink escaping above, and
- * the line-break escaping below. Neither unescapes anything in general, so a
- * `\[` or a `\` somebody escaped on purpose survives.
- *
- * Exported for its tests. This is the only code in ForkLeaf that can silently
- * rewrite a user's file — it runs on every keystroke — so what it produces is
- * asserted byte for byte rather than inferred from what the screen looks like.
- */
-export function markdownOf(editor: Editor): string {
-  return (editor.storage as unknown as { markdown: MarkdownStorage }).markdown
-    .getMarkdown()
-    .replace(ESCAPED_WIKILINK, "[[$1]]")
-    .replace(ESCAPED_LINE_BREAK, "\n");
-}
 import { CodeBlock } from "./extensions/CodeBlock";
 import { ResolvedImage } from "./extensions/ResolvedImage";
 import { YoutubeEmbed } from "./extensions/YoutubeEmbed";
@@ -97,6 +55,52 @@ import { isolateCurrentLine } from "./isolate-line";
 import { caretBelow, CARET_ROOM, keepCaretInView } from "./caret";
 import { type ActionContext } from "./insert-actions";
 import { filterSlashItems, groupSlashItems, insertTextOf, type SlashItem } from "./slash-items";
+
+/**
+ * tiptap-markdown targets Tiptap 2 and does not augment Tiptap 3's `Storage`,
+ * so this reads it through the package's own shape. The serialiser and the
+ * parser's `md` are not in its published types.
+ */
+function markdownStorage(editor: Editor) {
+  return (
+    editor.storage as unknown as {
+      markdown: MarkdownStorage & {
+        serializer: { serialize: (content: unknown) => string };
+        parser: {
+          parse: (markdown: string) => string;
+          md: { parse: (markdown: string, env: object) => BlockToken[] };
+        };
+      };
+    }
+  ).markdown;
+}
+
+/**
+ * The whole document as markdown, every block freshly written.
+ *
+ * What the file gets is `SourceKeeper.write`, which uses this only for blocks
+ * that changed. Exported for the tests that pin down how each kind of block is
+ * written.
+ */
+export function markdownOf(editor: Editor): string {
+  return markdownStorage(editor).getMarkdown();
+}
+
+function sourceKeeperFor(editor: Editor): SourceKeeper {
+  const { serializer, parser } = markdownStorage(editor);
+  const reader = ProseDOMParser.fromSchema(editor.schema);
+  return new SourceKeeper({
+    tokens: (markdown) => parser.md.parse(markdown, {}),
+    nodes: (markdown) => {
+      const html = new DOMParser().parseFromString(
+        `<body>${parser.parse(markdown)}</body>`,
+        "text/html",
+      );
+      return [...reader.parse(html.body).children];
+    },
+    write: (nodes) => serializer.serialize(editor.schema.topNodeType.create(null, nodes)),
+  });
+}
 
 export interface WysiwygEditorProps {
   /** Markdown body, excluding frontmatter. */
@@ -281,13 +285,30 @@ export function WysiwygEditor({
         link: false,
         // Replaced by the one that knows how to write itself to the file.
         underline: false,
+        // These three write themselves the way people do. See PlainMarkdown.
+        text: false,
+        hardBreak: false,
       }),
+      Text,
+      HardBreak,
+      MathsInline,
+      MathsBlock,
       Placeholder.configure({ placeholder }),
       Underline,
       ColouredHighlight.configure({ multicolor: true }),
       Typography,
-      TaskList,
+      // Written without a blank line between the tasks, like other lists.
+      TaskList.extend({
+        addAttributes: () => ({
+          tight: {
+            default: true,
+            parseHTML: (element) => !element.querySelector("p"),
+            renderHTML: () => ({}),
+          },
+        }),
+      }),
       TaskItem.configure({ nested: true }),
+      MixedTaskList,
       // `allowBase64` is on because a workspace with no repository behind it
       // has nowhere to commit a file to, and inlining the image is the only
       // way "paste a screenshot" can work there at all.
@@ -473,8 +494,19 @@ export function WysiwygEditor({
     }
   }, []);
 
+  /** What the note said in every block that has not been changed since. */
+  const keeper = useRef<{ editor: Editor; source: SourceKeeper } | null>(null);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  /** The text the editor was built from, which `value` may have moved on from. */
+  const builtFrom = useRef(value);
+
   const editor = useEditor({
     extensions,
+    onBeforeCreate: () => {
+      keeper.current = null;
+      builtFrom.current = valueRef.current;
+    },
     content: value,
     editable,
     autofocus: autoFocus,
@@ -561,11 +593,19 @@ export function WysiwygEditor({
     onUpdate: ({ editor: instance }) => {
       if (applyingExternal.current) return;
 
-      const markdown = markdownOf(instance);
+      const markdown = keeper.current?.source.write(instance.state.doc) ?? markdownOf(instance);
       remember(markdown);
       onChangeRef.current(markdown);
     },
   });
+
+  // Before anything else touches the document it was just read into.
+  useEffect(() => {
+    if (!editor || keeper.current?.editor === editor) return;
+    const source = sourceKeeperFor(editor);
+    source.load(builtFrom.current, editor.state.doc);
+    keeper.current = { editor, source };
+  }, [editor]);
 
   /**
    * Puts the caret in the note's body rather than in its title.
@@ -698,7 +738,8 @@ export function WysiwygEditor({
   useEffect(() => {
     if (!editor) return;
 
-    const current = markdownOf(editor);
+    const source = keeper.current?.source;
+    const current = source?.write(editor.state.doc) ?? markdownOf(editor);
     if (sameMarkdown(current, value)) return;
 
     // A value we produced ourselves, arriving late. The document is already
@@ -707,6 +748,7 @@ export function WysiwygEditor({
 
     applyingExternal.current = true;
     editor.commands.setContent(value, { emitUpdate: false });
+    source?.load(value, editor.state.doc);
     applyingExternal.current = false;
     // The history above describes a document that no longer exists.
     emitted.current = [];

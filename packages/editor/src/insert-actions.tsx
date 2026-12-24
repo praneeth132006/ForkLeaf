@@ -388,6 +388,15 @@ export const INSERT_DEFINITIONS: InsertDefinition[] = [
     },
   },
   {
+    id: "equation",
+    keywords: ["math", "maths", "formula", "latex", "tex", "katex", "physics", "chemistry"],
+    label: "Equation",
+    hint: "A formula in TeX, drawn in the note",
+    icon: <TextGlyph>√x</TextGlyph>,
+    rich: (editor) => editor.chain().focus().insertEquation().run(),
+    markdown: { text: "$$\n\n$$\n", cursor: 3 },
+  },
+  {
     id: "divider",
     keywords: ["hr", "separator", "line", "rule"],
     label: "Divider",
