@@ -44,10 +44,14 @@ export function AnalyticsConsent() {
         </Link>
       </p>
       <div className="mt-2.5 grid grid-cols-2 gap-2">
-        <button type="button" className="fl-btn" onClick={() => chooseAnalytics("no")}>
+        <button type="button" className="fl-btn fl-btn-ghost" onClick={() => chooseAnalytics("no")}>
           No, thanks
         </button>
-        <button type="button" className="fl-btn" onClick={() => chooseAnalytics("yes")}>
+        <button
+          type="button"
+          className="fl-btn fl-btn-ghost"
+          onClick={() => chooseAnalytics("yes")}
+        >
           Yes, that’s fine
         </button>
       </div>

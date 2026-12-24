@@ -107,6 +107,18 @@ import { PresentMode } from "@/components/PresentMode";
 import { mapOfContents, withMapOfContents } from "@/lib/map-of-contents";
 import { SCHEDULE_FIELDS, scheduledNote } from "@/lib/scheduled-notes";
 import { recordVisit } from "@/lib/note-memory";
+import {
+  mapRemotePictures,
+  mayLoad,
+  onRemoteChoice,
+  parseRemoteChoice,
+  readRemoteChoice,
+  remoteHost,
+  remotePictures,
+  waitingPicture,
+  writeRemoteChoice,
+} from "@/lib/remote-pictures";
+import { RemotePicturesBar } from "@/components/RemotePicturesBar";
 import { eraseLocalData } from "@/lib/erase-local";
 import { reversals, withReason, type Reversal } from "@/lib/changes-of-mind";
 import { ChangesOfMindDialog } from "@/components/ChangesOfMindDialog";
@@ -942,11 +954,17 @@ export function EditorWorkspace() {
    * screenful of base64 — unreadable in the source view, and useless to every
    * other tool that opens the file.
    */
+  const remoteRaw = useSyncExternalStore(onRemoteChoice, readRemoteChoice, () => "");
+  const remoteChoice = useMemo(() => parseRemoteChoice(remoteRaw), [remoteRaw]);
+
   const images = useMemo<ImageBridge>(
     () => ({
       canUpload: true,
       storesLocally: Boolean(workspace?.isLocal),
-      resolve: (src: string) => resolveImageSrc(workspace, notePath, src, notebook.assetUrls),
+      resolve: (src: string) =>
+        mayLoad(src, remoteChoice)
+          ? resolveImageSrc(workspace, notePath, src, notebook.assetUrls)
+          : waitingPicture(src),
       // So an image copied out of one note still shows when pasted into a note
       // in another folder, rather than keeping a path relative to the first.
       portable: (src: string) => portableAssetSrc(workspace, notePath, src),
@@ -979,8 +997,47 @@ export function EditorWorkspace() {
         return relativeSrc(notePath, repoPath);
       },
     }),
-    [workspace, notePath, takenPaths, notebook],
+    [workspace, notePath, takenPaths, notebook, remoteChoice],
   );
+
+  /** Pictures in the open note that another site would be asked for. */
+  const shownText = sealed ? (opened?.body ?? "") : (note?.content ?? "");
+  const waitingPictures = useMemo(
+    () => remotePictures(shownText).filter((src) => !mayLoad(src, remoteChoice)),
+    [shownText, remoteChoice],
+  );
+  const waitingHosts = [...new Set(waitingPictures.map((src) => remoteHost(src)!))];
+
+  const saveRemotePictures = useCallback(async () => {
+    const copies = new Map<string, string>();
+    for (const src of waitingPictures) {
+      try {
+        const address = src.startsWith("//") ? `https:${src}` : src;
+        const response = await fetch(`/api/link-image?url=${encodeURIComponent(address)}`);
+        if (!response.ok) continue;
+        const blob = await response.blob();
+        const name = new URL(address).pathname.split("/").pop() || "picture";
+        const file = new File([blob], name, { type: blob.type });
+        copies.set(src, await images.upload!(file));
+      } catch {
+        // Left as it was, and counted below.
+      }
+    }
+    if (copies.size > 0 && notePath) {
+      await notebook.rewriteNote(notePath, (text) =>
+        mapRemotePictures(text, (src) => copies.get(src) ?? src),
+      );
+    }
+    const missed = waitingPictures.length - copies.size;
+    setNotice(
+      [
+        copies.size > 0 && `Saved ${copies.size} ${copies.size === 1 ? "picture" : "pictures"}.`,
+        missed > 0 && `${missed} could not be fetched and still point at the other site.`,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+  }, [waitingPictures, images, notebook, notePath]);
 
   /**
    * The `[[wikilink]]` graph for this workspace.
@@ -6030,6 +6087,21 @@ export function EditorWorkspace() {
                   githubAvailable={notebook.session?.githubAvailable ?? false}
                   onSignIn={signIn}
                   onLearnMore={() => setDialog("help")}
+                />
+              )}
+
+              {note && waitingPictures.length > 0 && (
+                <RemotePicturesBar
+                  hosts={waitingHosts}
+                  count={waitingPictures.length}
+                  onShow={() =>
+                    writeRemoteChoice({
+                      ...remoteChoice,
+                      hosts: [...remoteChoice.hosts, ...waitingHosts],
+                    })
+                  }
+                  onAlways={() => writeRemoteChoice({ ...remoteChoice, always: true })}
+                  {...(user && !sealed && !noteLocked ? { onSaveCopies: saveRemotePictures } : {})}
                 />
               )}
 

@@ -9,6 +9,13 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Pictures from other sites wait for a yes
+
+Opening a note no longer fetches pictures from other websites on its own, which
+told those sites who was reading. A bar above the note offers to show them, to
+always show them, or, when signed in, to save copies in the notebook. Exporting
+can leave them out.
+
 ### Erase everything on this device
 
 ⌘K has a command that removes every note, picture, setting and study record kept

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { ExportFormat, Note, Workspace } from "@forkleaf/types";
 import {
   EXPORT_FORMATS,
@@ -11,6 +11,7 @@ import {
 } from "@forkleaf/exporter";
 import { deriveTitle, serializeDocument } from "@forkleaf/markdown-engine";
 import { Dialog } from "./Dialog";
+import { remotePictures } from "@/lib/remote-pictures";
 import { exportImageResolver } from "@/lib/export-images";
 import { track } from "@/lib/firebase/analytics";
 
@@ -50,6 +51,8 @@ export function ExportDialog({
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [asReadable, setAsReadable] = useState(readable !== null);
   const note = asReadable && readable ? readable : stored;
+  const elsewhere = useMemo(() => remotePictures(note.content).length > 0, [note.content]);
+  const [withRemote, setWithRemote] = useState(true);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +66,7 @@ export function ExportDialog({
     try {
       const options = { format, title, includeFrontmatter, renderDiagrams, theme };
       // Images are inlined as data URLs, so what leaves carries its pictures.
-      const images = exportImageResolver(workspace, note.path, assetUrls);
+      const images = exportImageResolver(workspace, note.path, assetUrls, withRemote);
 
       if (scope === "workspace") {
         // PDF and DOCX cannot be produced in bulk without a print dialog per
@@ -181,6 +184,15 @@ export function ExportDialog({
           label="Include properties"
           hint="Writes the YAML block at the top"
         />
+
+        {elsewhere && format !== "md" && format !== "json" && (
+          <Toggle
+            checked={withRemote}
+            onChange={setWithRemote}
+            label="Include pictures from other sites"
+            hint="They are fetched from those sites each time the file is opened"
+          />
+        )}
 
         {(format === "html" || format === "pdf") && (
           <label className="flex items-center gap-2 text-sm text-[var(--fl-text)]">
