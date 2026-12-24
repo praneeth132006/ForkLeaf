@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { countWords } from "./analyze";
 import { markdownToHtml } from "./render";
 
 /**
@@ -66,5 +67,19 @@ describe("coloured highlights", () => {
     const html = markdownToHtml('<mark class="fl-hl-green" onclick="alert(1)">x</mark>');
 
     expect(html).not.toContain("onclick");
+  });
+});
+
+describe("underlines", () => {
+  it("renders the tag the editor writes, formatting inside it included", () => {
+    expect(markdownToHtml("a <u>b **c**</u> d")).toContain("<u>b <strong>c</strong></u>");
+  });
+
+  it("is not counted as a word", () => {
+    expect(countWords("one <u>two</u> three")).toBe(3);
+  });
+
+  it("lets nothing in along with it", () => {
+    expect(markdownToHtml('<u onclick="alert(1)">x</u>')).not.toContain("<u");
   });
 });

@@ -284,6 +284,9 @@ importers:
       '@tiptap/extension-typography':
         specifier: ^3.35.1
         version: 3.35.1(@tiptap/core@3.35.1(@tiptap/pm@3.35.1))
+      '@tiptap/extension-underline':
+        specifier: ^3.35.1
+        version: 3.35.1(@tiptap/core@3.35.1(@tiptap/pm@3.35.1))
       '@tiptap/pm':
         specifier: ^3.35.1
         version: 3.35.1

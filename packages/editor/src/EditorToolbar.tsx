@@ -32,8 +32,8 @@ export interface InsertAction {
   insert?: string | (() => string);
 }
 
-/** Inline marks the bar can toggle. Every one of them is plain markdown. */
-export type FormatMark = "bold" | "italic" | "strike" | "code" | "highlight";
+/** Inline marks the bar can toggle. All of them survive being written to the file. */
+export type FormatMark = "bold" | "italic" | "underline" | "strike" | "code" | "highlight";
 
 /** The paragraph-level shapes a block can take. */
 export type BlockStyle = "paragraph" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "quote" | "code";
@@ -114,6 +114,12 @@ const MARKS: { mark: FormatMark; label: string; hint: string; render: React.Reac
     label: "Italic",
     hint: "⌘I",
     render: <span className="font-serif italic">I</span>,
+  },
+  {
+    mark: "underline",
+    label: "Underline",
+    hint: "⌘U",
+    render: <span className="underline underline-offset-2">U</span>,
   },
   {
     mark: "strike",
@@ -450,6 +456,7 @@ const BLOCK_ACTION_IDS = new Set([
   "quote",
   "bold",
   "italic",
+  "underline",
   "strike",
   "inline-code",
 ]);

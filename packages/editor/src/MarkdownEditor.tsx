@@ -735,6 +735,9 @@ function richSurface(editor: Editor): ToolbarSurface {
         case "strike":
           chain.toggleStrike().run();
           break;
+        case "underline":
+          chain.toggleUnderline().run();
+          break;
         case "code":
           chain.toggleCode().run();
           break;
@@ -817,10 +820,10 @@ function sourceSurface(
   const line = handle()?.currentLine() ?? "";
   const selection = handle()?.selection() ?? "";
 
-  const wrappedIn = (marker: string) =>
-    selection.length > marker.length * 2 &&
-    selection.startsWith(marker) &&
-    selection.endsWith(marker);
+  const wrappedIn = (open: string, close = open) =>
+    selection.length > open.length + close.length &&
+    selection.startsWith(open) &&
+    selection.endsWith(close);
 
   return {
     kind: "source",
@@ -830,6 +833,8 @@ function sourceSurface(
           return wrappedIn("**");
         case "italic":
           return wrappedIn("_");
+        case "underline":
+          return wrappedIn("<u>", "</u>");
         case "strike":
           return wrappedIn("~~");
         case "code":
@@ -839,7 +844,10 @@ function sourceSurface(
       }
     },
     toggleMark: (mark: FormatMark) => {
-      const markers: Record<FormatMark, string> = {
+      // The one mark whose two ends differ.
+      if (mark === "underline") return handle()?.wrapSelection("<u>", "</u>");
+
+      const markers: Record<Exclude<FormatMark, "underline">, string> = {
         bold: "**",
         italic: "_",
         strike: "~~",
@@ -906,7 +914,7 @@ function signatureOf(editor: Editor): string {
   // `link` is in here for the same reason as the rest: the toolbar reports
   // what is applied to the text under the caret, and a link is applied to text
   // as much as bold is.
-  const marks = ["bold", "italic", "strike", "code", "highlight", "link"]
+  const marks = ["bold", "italic", "underline", "strike", "code", "highlight", "link"]
     .map((mark) => (editor.isActive(mark) ? "1" : "0"))
     .join("");
   const lists = ["bulletList", "orderedList", "taskList"]

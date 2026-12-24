@@ -207,7 +207,7 @@ describe("source definitions", () => {
   });
 
   it("gives every inline mark one too", () => {
-    for (const id of ["bold", "italic", "strike", "inline-code"]) {
+    for (const id of ["bold", "italic", "underline", "strike", "inline-code"]) {
       const definition = INSERT_DEFINITIONS.find((item) => item.id === id);
       expect(definition?.source, `${id} has no source behaviour`).toBeTypeOf("function");
     }

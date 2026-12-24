@@ -128,12 +128,12 @@ export function HelpDialog({
             inserts the Markdown directly.
           </Item>
           <Item title="Everything Markdown can do, on the toolbar">
-            Undo and redo, a paragraph-style dropdown, bold, italic, strikethrough, inline code and
-            highlight, the three kinds of list with indent and outdent, links, images, tables,
-            dividers and diagrams. It drives whichever view you are in: in Split and Source the
-            buttons edit the Markdown itself, so selecting a word and pressing <strong>B</strong>{" "}
-            wraps it in <Mono>**</Mono>. There are no fonts or colours, because none of those
-            survive being saved as a <Mono>.md</Mono> file.
+            Undo and redo, a paragraph-style dropdown, bold, italic, underline, strikethrough,
+            inline code and highlight, the three kinds of list with indent and outdent, links,
+            images, tables, dividers and diagrams. It drives whichever view you are in: in Split and
+            Source the buttons edit the Markdown itself, so selecting a word and pressing{" "}
+            <strong>B</strong> wraps it in <Mono>**</Mono>. There are no fonts or colours, because
+            none of those survive being saved as a <Mono>.md</Mono> file.
           </Item>
           <Item title="Paste images straight in">
             Paste a screenshot, drop a file, or use the <strong>Image</strong> button. On a

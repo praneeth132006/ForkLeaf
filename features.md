@@ -75,7 +75,7 @@ to type.
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Three views of a note**  | The Rich / Split / Source switch in the header, or **⌘1 / ⌘2 / ⌘3**. Switching never rewrites the file.                                                                                  |
 | **Insert anything**        | Type **/** at the start of a line for headings, lists, to-dos, tables, code, images, YouTube videos, footnotes and diagrams. Works in all three views.                                   |
-| **Formatting toolbar**     | Bold, italic, strikethrough, code, highlight, lists, links, images, tables and dividers. In Split and Source it edits the markdown itself.                                               |
+| **Formatting toolbar**     | Bold, italic, underline, strikethrough, code, highlight, lists, links, images, tables and dividers. In Split and Source it edits the markdown itself.                                    |
 | **Paste images**           | Paste or drop a picture. On a connected repository it is committed to `assets/` and linked by a relative path.                                                                           |
 | **Properties**             | The Title and Tags fields in the right-hand panel are the note's YAML front matter, so notes open correctly in Obsidian, Jekyll and Hugo.                                                |
 | **Outline and statistics** | The right-hand panel shows headings, word count, reading time and to-do progress.                                                                                                        |

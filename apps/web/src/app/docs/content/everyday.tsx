@@ -39,7 +39,10 @@ export function SlashMenu() {
             "Version history, replay, who wrote what, deleted notes, the notebook on a date",
           ],
           ["Help", "All tools, connecting an AI assistant, the extension, help"],
-          ["Formatting", "Bold, italic, strikethrough, inline code, line break, headings 4–6"],
+          [
+            "Formatting",
+            "Bold, italic, underline, strikethrough, inline code, line break, headings 4–6",
+          ],
         ]}
       />
       <UL>

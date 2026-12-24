@@ -88,16 +88,16 @@ export interface DocumentStats {
 
 const WORD_RE = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
 /**
- * The markup a coloured highlight is written as.
+ * The markup a coloured highlight or an underline is written as.
  *
  * It is markup, not writing: counting `mark class fl hl blue` as five words
  * made the word count jump every time somebody highlighted a sentence, which
  * is the opposite of what a word count is for.
  */
-const HIGHLIGHT_TAG_RE = /<\/?mark(?: class="fl-hl-[a-z]+")?>/g;
+const FORMATTING_TAG_RE = /<\/?(?:mark(?: class="fl-hl-[a-z]+")?|u)>/g;
 
 /**
- * Words in a document, ignoring highlight markup.
+ * Words in a document, ignoring highlight and underline markup.
  *
  * Split out of `documentStats` because the history timeline needs this one
  * number for every revision of a note and nothing else it computes: parsing
@@ -105,12 +105,12 @@ const HIGHLIGHT_TAG_RE = /<\/?mark(?: class="fl-hl-[a-z]+")?>/g;
  * spent on a figure a regular expression already has.
  */
 export function countWords(markdown: string): number {
-  return markdown.replace(HIGHLIGHT_TAG_RE, "").match(WORD_RE)?.length ?? 0;
+  return markdown.replace(FORMATTING_TAG_RE, "").match(WORD_RE)?.length ?? 0;
 }
 
 /** Cheap document statistics for the properties panel. */
 export function documentStats(markdown: string): DocumentStats {
-  const prose = markdown.replace(HIGHLIGHT_TAG_RE, "");
+  const prose = markdown.replace(FORMATTING_TAG_RE, "");
   const words = countWords(markdown);
 
   let total = 0;

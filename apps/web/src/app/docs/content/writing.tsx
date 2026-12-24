@@ -160,10 +160,10 @@ export function Editor() {
 
       <H2 id="formatting">Inline formatting</H2>
       <P>
-        In Rich view, select text to get bold, italic, strikethrough, inline code and highlight — or
-        use the toolbar, or <Code>⌘B</Code> and <Code>⌘I</Code>. In Split and Source, the same
-        toolbar buttons wrap the selection in the equivalent Markdown, and you can of course type it
-        yourself.
+        In Rich view, select text to get bold, italic, underline, strikethrough, inline code and
+        highlight — or use the toolbar, or <Code>⌘B</Code> and <Code>⌘I</Code>. In Split and Source,
+        the same toolbar buttons wrap the selection in the equivalent Markdown, and you can of
+        course type it yourself.
       </P>
       <P>
         Highlighting writes <Code>==like this==</Code>, the convention Markdown note-taking tools
@@ -568,6 +568,7 @@ export function Shortcuts() {
         rows={[
           [<Code key="a">⌘B</Code>, "Bold"],
           [<Code key="b">⌘I</Code>, "Italic"],
+          [<Code key="u">⌘U</Code>, "Underline, or take it off"],
           [<Code key="c">⌘⇧X</Code>, "Strikethrough"],
           [<Code key="d">⌘E</Code>, "Inline code"],
           [<Code key="e">⌘Z / ⌘⇧Z</Code>, "Undo / redo"],
