@@ -32,6 +32,7 @@ export { NoteRepository, PathTakenError, type NoteRepositoryOptions } from "./no
 export {
   SearchIndex,
   tokenize,
+  foldText,
   parseQuery,
   bestSnippet,
   highlightRanges,

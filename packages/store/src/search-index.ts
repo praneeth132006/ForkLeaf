@@ -1,3 +1,5 @@
+import { foldForSearch } from "@forkleaf/markdown-engine";
+
 /**
  * Full-text search over note bodies.
  *
@@ -69,7 +71,26 @@ const K1 = 1.2;
 const B = 0.75;
 
 /** Matches the same word shape the word count uses, so the two agree. */
-const TOKEN_RE = /[\p{L}\p{N}][\p{L}\p{N}'’_-]*/gu;
+const TOKEN_RE = /[\p{L}\p{N}][\p{L}\p{M}\p{N}\u200c\u200d'’_-]*/gu;
+
+/** Scripts written without spaces, where a "word" is a whole sentence. */
+const UNSPACED_RE =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}ー]+/gu;
+
+/**
+ * The text as it is matched: lower case, Latin accents dropped.
+ *
+ * Letter by letter, and never changing the length, because snippets and
+ * highlights are cut from the original by offsets found in this.
+ */
+export function foldText(text: string): string {
+  const plain = text.toLowerCase();
+  const lower = plain.length === text.length ? plain : text;
+  return lower.replace(/[\u00c0-\u024f\u1e00-\u1eff]/g, (letter) => {
+    const folded = foldForSearch(letter);
+    return folded.length === 1 ? folded : letter;
+  });
+}
 
 /**
  * Words too common to be worth an index entry.
@@ -112,8 +133,25 @@ export function isStopword(term: string): boolean {
   return STOPWORDS.has(term);
 }
 
-export function tokenize(text: string): string[] {
-  return text.toLowerCase().match(TOKEN_RE) ?? [];
+/**
+ * The words of a text.
+ *
+ * Text written without spaces is cut into overlapping pairs of letters, so 学生
+ * is found in the middle of a Japanese sentence. A document also lists each
+ * letter, for a search of just one; a query of two or more does not need it.
+ */
+export function tokenize(text: string, query = false): string[] {
+  const tokens = foldText(text.normalize("NFC")).match(TOKEN_RE) ?? [];
+  return tokens.flatMap((token) => {
+    if (token.search(UNSPACED_RE) === -1) return [token];
+    const out: string[] = token.replace(UNSPACED_RE, " ").match(TOKEN_RE) ?? [];
+    for (const run of token.match(UNSPACED_RE) ?? []) {
+      const letters = [...run];
+      for (let i = 0; i + 1 < letters.length; i += 1) out.push(letters[i]! + letters[i + 1]!);
+      if (!query || letters.length === 1) out.push(...letters);
+    }
+    return out;
+  });
 }
 
 /** One indexed note: its term counts, and what is needed to show a result. */
@@ -185,7 +223,10 @@ export class SearchIndex {
     // hand-tuned multiplier deciding by how much.
     const tokens = [
       ...repeat(tokenize(doc.title), 4),
-      ...repeat(doc.tags.flatMap(tokenize), 3),
+      ...repeat(
+        doc.tags.flatMap((tag) => tokenize(tag)),
+        3,
+      ),
       ...repeat(tokenize(pathWords(doc.path)), 2),
       ...tokenize(doc.content),
     ];
@@ -213,7 +254,7 @@ export class SearchIndex {
       title: doc.title,
       length: tokens.length,
       text: doc.content,
-      folded: doc.content.toLowerCase(),
+      folded: foldText(doc.content),
     });
 
     this.totalLength += tokens.length;
@@ -314,7 +355,7 @@ export class SearchIndex {
             [...this.docs.values()]
               .filter((doc) => {
                 if (workspaceId && doc.workspaceId !== workspaceId) return false;
-                const haystack = `${doc.title.toLowerCase()} ${doc.folded}`;
+                const haystack = `${foldText(doc.title)} ${doc.folded}`;
                 return parsed.phrases.every((phrase) => haystack.includes(phrase));
               })
               .map((doc) => doc.id),
@@ -396,13 +437,13 @@ interface ParsedQuery {
 export function parseQuery(query: string): ParsedQuery {
   const phrases: string[] = [];
   const rest = query.replace(/"([^"]*)"?/g, (_, phrase: string) => {
-    const cleaned = phrase.trim().toLowerCase();
+    const cleaned = foldText(phrase.trim().normalize("NFC"));
     if (cleaned) phrases.push(cleaned);
     return " ";
   });
 
   return {
-    terms: tokenize(rest).filter((term) => !STOPWORDS.has(term)),
+    terms: tokenize(rest, true).filter((term) => !STOPWORDS.has(term)),
     phrases,
     quotedLast: /"\s*$/.test(query.trim()),
   };
@@ -432,7 +473,7 @@ function pathWords(path: string): string {
 export function bestSnippet(text: string, terms: string[], width = 180): SearchSnippet | null {
   if (terms.length === 0 || !text) return null;
 
-  const folded = text.toLowerCase();
+  const folded = foldText(text);
   let best: { offset: number; covered: number } | null = null;
 
   for (const term of terms) {
@@ -476,7 +517,7 @@ export function bestSnippet(text: string, terms: string[], width = 180): SearchS
 
 /** Where each term occurs in a snippet, merged so ranges never overlap. */
 export function highlightRanges(text: string, terms: string[]): [number, number][] {
-  const folded = text.toLowerCase();
+  const folded = foldText(text);
   const found: [number, number][] = [];
 
   for (const term of terms) {

@@ -24,6 +24,29 @@ describe("tokenize", () => {
   });
 });
 
+describe("other languages", () => {
+  it("finds a word inside text written without spaces", () => {
+    const index = indexOf(
+      doc("ja", { content: "明日は学生と会う。プログラミングの話。" }),
+      doc("ja2", { content: "会議は中止。" }),
+    );
+    expect(index.search("学生").map((hit) => hit.id)).toEqual(["ja"]);
+    expect(index.search("プログラ").map((hit) => hit.id)).toEqual(["ja"]);
+    expect(index.search("議").map((hit) => hit.id)).toEqual(["ja2"]);
+  });
+
+  it("finds an accented word typed without them, and marks it where it is", () => {
+    const index = indexOf(doc("fr", { content: "Un résumé court" }));
+    const [hit] = index.search("resume");
+    const [[start, end]] = hit!.snippet!.ranges as [[number, number]];
+    expect(hit!.snippet!.text.slice(start, end)).toBe("résumé");
+  });
+
+  it("keeps a Hindi word whole", () => {
+    expect(tokenize("हिन्दी में")).toEqual(["हिन्दी", "में"]);
+  });
+});
+
 describe("parseQuery", () => {
   it("pulls quoted phrases out of the terms", () => {
     const parsed = parseQuery('deploy "rolling release" notes');

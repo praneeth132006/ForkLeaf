@@ -173,6 +173,14 @@ describe("analysis", () => {
     expect(deriveTitle("# Heading", undefined, "file.md")).toBe("Heading");
     expect(deriveTitle("no heading", undefined, "notes/my-file.md")).toBe("my-file");
     expect(deriveTitle("", "   ", "a.md")).toBe("a");
+    // Found without parsing the whole note, so the awkward places are checked.
+    expect(deriveTitle("```sh\n# not this\n```\n\nText\n\n# This\n", undefined, "a.md")).toBe(
+      "This",
+    );
+    expect(deriveTitle("Under\nlined\n===\n", undefined, "a.md")).toContain("lined");
+    expect(deriveTitle("# [Name][n]\n\n[n]: x\n", undefined, "a.md")).toBe("Name");
+    expect(deriveTitle("> # Quoted", undefined, "a.md")).toBe("Quoted");
+    expect(deriveTitle("x = 1\n#tag\n", undefined, "a.md")).toBe("a");
   });
 
   it("merges frontmatter tags with inline hashtags but skips markdown headings", () => {

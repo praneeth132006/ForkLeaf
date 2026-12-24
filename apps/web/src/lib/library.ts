@@ -1,4 +1,4 @@
-import { deriveTitle, documentStats, extractTags } from "@forkleaf/markdown-engine";
+import { deriveTitle, documentStats, extractTags, foldForSearch } from "@forkleaf/markdown-engine";
 import { compareTreeNames, type Note, type TreeNode, type Workspace } from "@forkleaf/types";
 
 /**
@@ -147,6 +147,23 @@ export function entryFromPath(workspace: Workspace, path: string): IndexEntry {
   };
 }
 
+/**
+ * An entry with the names a note answers to, and no counts.
+ *
+ * For lists that show a title: the counts need the whole note parsed, which
+ * for a notebook of a thousand is a second nobody should wait for.
+ */
+export function entryForSearch(workspace: Workspace, note: Note): IndexEntry {
+  return {
+    ...entryFromPath(workspace, note.path),
+    title: deriveTitle(note.content, note.frontmatter.title, note.path),
+    tags: extractTags(note.content, note.frontmatter.tags),
+    updatedAt: note.updatedAt,
+    dirty: note.dirty,
+    indexed: true,
+  };
+}
+
 /** An index entry for a note whose content is in local storage. */
 export function entryFromNote(workspace: Workspace, note: Note): IndexEntry {
   const stats = documentStats(note.content);
@@ -281,17 +298,17 @@ export function scoreEntry(
 ): number {
   if (!needle) return 1;
 
-  const title = entry.title.toLowerCase();
-  const path = entry.path.toLowerCase();
+  const title = foldForSearch(entry.title);
+  const path = foldForSearch(entry.path);
   const near = nearness === undefined ? 0 : Math.max(0, NEAR_BONUS - (nearness - 1) * 4);
 
   if (title === needle) return 100 + near;
   if (title.startsWith(needle)) return 80 + near;
   if (title.includes(needle)) return 60 + near;
-  if (entry.tags.some((tag) => tag.toLowerCase().includes(needle))) return 50 + near;
+  if (entry.tags.some((tag) => foldForSearch(tag).includes(needle))) return 50 + near;
   if (textScore !== undefined) return 45 + Math.min(textScore, 9) / 10 + near;
   if (path.includes(needle)) return 40 + near;
-  if (entry.excerpt.toLowerCase().includes(needle)) return 20 + near;
+  if (foldForSearch(entry.excerpt).includes(needle)) return 20 + near;
 
   return 0;
 }
@@ -324,7 +341,7 @@ export interface QueryOptions {
 }
 
 export function queryIndex(entries: IndexEntry[], options: QueryOptions = {}): IndexEntry[] {
-  const needle = (options.query ?? "").trim().toLowerCase();
+  const needle = foldForSearch((options.query ?? "").trim());
   const { folder, tag, sort = "recent", textScores, nearby } = options;
 
   const scored = entries

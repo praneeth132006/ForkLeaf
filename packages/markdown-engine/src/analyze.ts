@@ -176,6 +176,31 @@ export function documentStats(source: string): DocumentStats {
   };
 }
 
+/** A line that could be, or could finish, a first-level heading. */
+const TITLE_LINE_RE = /^[ \t>*+\-\d.)]*(?:#(?:[ \t].*)?|=+[ \t]*)$/gm;
+
+/**
+ * The first H1 of a note, without parsing all of it.
+ *
+ * This is asked of every note in the notebook, several times over, and of the
+ * open note on every keystroke. What comes after a line cannot stop it being a
+ * heading, so parsing down to the first candidate is enough; most notes answer
+ * from their first line, or have no candidate and need no parsing at all.
+ */
+function firstTitle(markdown: string): string | null {
+  const h1 = (text: string) => extractOutline(text).find((entry) => entry.depth === 1)?.text;
+  let tries = 0;
+  for (const match of markdown.matchAll(TITLE_LINE_RE)) {
+    const end = match.index + match[0].length;
+    // A reference link takes its text from a definition further down, and code
+    // full of `# comments` is cheaper to parse once than line by line.
+    if (match[0].includes("[") || (tries += 1) > 3) return h1(markdown) ?? null;
+    const found = h1(markdown.slice(0, end));
+    if (found) return found;
+  }
+  return null;
+}
+
 /**
  * Works out a display title for a note, in priority order:
  * frontmatter title → first H1 → filename without extension.
@@ -185,8 +210,8 @@ export function deriveTitle(markdown: string, frontmatterTitle: unknown, path: s
     return frontmatterTitle.trim();
   }
 
-  const heading = extractOutline(markdown).find((h) => h.depth === 1);
-  if (heading) return heading.text;
+  const heading = firstTitle(markdown);
+  if (heading) return heading;
 
   const base = path.split("/").pop() ?? "Untitled";
   return base.replace(/\.mdx?$/i, "") || "Untitled";

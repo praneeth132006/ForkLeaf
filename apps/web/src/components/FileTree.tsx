@@ -1,6 +1,7 @@
 "use client";
 
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { foldForSearch } from "@forkleaf/markdown-engine";
 import type { TreeNode } from "@forkleaf/types";
 import { useRowWindow } from "@/hooks/useRowWindow";
 import { ContextMenu, useContextMenu, type MenuItem } from "./ContextMenu";
@@ -71,6 +72,8 @@ export interface FileTreeProps {
    * reader's own preference sends it. Absent when nothing can show one.
    */
   onOpenBeside?: (path: string) => void;
+  /** A note's title, so the filter finds it by what it is called inside. */
+  titleOf?: (path: string) => string | undefined;
   /** Pins a note to the top of the sidebar, or unpins one already there. */
   onTogglePin?: (path: string) => void;
   /** Paths currently pinned, so the menu can say which way it will go. */
@@ -106,6 +109,7 @@ export function FileTree({
   activePath,
   onOpen,
   onOpenBeside,
+  titleOf,
   onDelete,
   onRename,
   onCreateIn,
@@ -251,8 +255,8 @@ export function FileTree({
   const { menu, open: openMenu, close: closeMenu } = useContextMenu<TreeNode>();
 
   const visible = useMemo(
-    () => (filter ? filterTree(nodes, filter.toLowerCase()) : nodes),
-    [nodes, filter],
+    () => (filter ? filterTree(nodes, foldForSearch(filter), titleOf ?? noTitle) : nodes),
+    [nodes, filter, titleOf],
   );
 
   const toggle = useCallback(
@@ -1012,18 +1016,29 @@ function rootFolders(nodes: TreeNode[]): string[] {
   return nodes.filter((node) => node.kind === "folder").map((node) => node.path);
 }
 
-/** Keeps folders that contain a match, and files whose name matches. */
-function filterTree(nodes: TreeNode[], needle: string): TreeNode[] {
+const noTitle = () => undefined;
+
+/** Keeps folders that contain a match, and files whose name or title matches. */
+function filterTree(
+  nodes: TreeNode[],
+  needle: string,
+  titleOf: (path: string) => string | undefined,
+): TreeNode[] {
   const result: TreeNode[] = [];
 
   for (const node of nodes) {
     if (node.kind === "file") {
-      if (node.path.toLowerCase().includes(needle)) result.push(node);
+      if (
+        foldForSearch(node.path).includes(needle) ||
+        foldForSearch(titleOf(node.path) ?? "").includes(needle)
+      ) {
+        result.push(node);
+      }
       continue;
     }
 
-    const children = filterTree(node.children ?? [], needle);
-    if (children.length > 0 || node.name.toLowerCase().includes(needle)) {
+    const children = filterTree(node.children ?? [], needle, titleOf);
+    if (children.length > 0 || foldForSearch(node.name).includes(needle)) {
       result.push({ ...node, children });
     }
   }

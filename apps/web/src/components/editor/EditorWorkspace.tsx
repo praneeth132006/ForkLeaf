@@ -2441,6 +2441,12 @@ export function EditorWorkspace() {
         openRepoPdf(target.path, target.fragment);
         return true;
       },
+      notes: links.notes,
+      tags: links.tags,
+      headings: (target) => {
+        const path = target ? links.pathFor(target) : notePath;
+        return path ? links.headingsOf(path) : [];
+      },
     }),
     [links, notebook, createLinked, workspace, notePath, openRepoPdf],
   );
@@ -5347,6 +5353,7 @@ export function EditorWorkspace() {
                 // On a phone the drawer covers the note it just opened.
                 setDrawer(null);
               }}
+              titleOf={links.titleFor}
               {...(workspace && !workspace.isLocal
                 ? { onOpenPdfBeside: (path: string) => openRepoPdf(path, "", "beside") }
                 : {})}
@@ -6705,6 +6712,7 @@ export function EditorWorkspace() {
           tree={notebook.tree}
           openNotes={notebook.openNotes}
           workspace={workspace}
+          loadNotes={notebook.allNotes}
           onOpenNote={(path) =>
             isCanvasPath(path) ? setCanvasPath(path) : notebook.openNote(path)
           }

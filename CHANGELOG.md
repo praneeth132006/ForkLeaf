@@ -17,6 +17,14 @@ the end of its path, so `[[Archive/Index]]` survives an import into a folder.
 File names in Japanese, Hindi, Korean, Persian and other scripts keep their
 letters, and the word count reads them correctly.
 
+### Find things by what they say
+
+⌘K searches the text of every note on this device, opened or not, and shows the
+line it found. Titles, aliases and tags count, accents do not matter, and words
+inside Japanese, Chinese and Thai text are found. The sidebar filter matches
+titles as well as file names. Typing `[[` offers your notes, `[[Note#` their
+headings and `#` the tags you already use, in Rich view and in Source.
+
 ### Rich view leaves the rest of the note alone
 
 Typing in Rich view used to rewrite the whole file: footnotes, callouts, HTML,

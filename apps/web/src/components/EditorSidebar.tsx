@@ -33,6 +33,8 @@ export interface EditorSidebarProps {
   onOpenNote: (path: string) => void;
   /** Opens a PDF in the panel beside the note, rather than in its own tab. */
   onOpenPdfBeside?: (path: string) => void;
+  /** A note's title by path, for the filter. */
+  titleOf?: (path: string) => string | undefined;
   /** Opens a Markdown or text file from this computer, as a note. */
   onOpenMarkdownFile?: () => void;
   /** Opens a PDF from this computer. */
@@ -577,7 +579,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
           type="search"
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
-          placeholder="Filter by filename…"
+          placeholder="Filter notes…"
           aria-label="Filter notes by filename"
           className="fl-input w-full !pl-8 !pr-11"
         />
@@ -768,6 +770,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
             nodes={props.tree}
             activePath={props.activePath}
             onOpen={props.onOpenNote}
+            {...(props.titleOf ? { titleOf: props.titleOf } : {})}
             {...(props.onOpenPdfBeside ? { onOpenBeside: props.onOpenPdfBeside } : {})}
             onDelete={props.onDeleteNote}
             onRename={props.onRenameNote}

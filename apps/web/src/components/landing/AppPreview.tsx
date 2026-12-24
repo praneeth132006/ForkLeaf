@@ -293,7 +293,7 @@ function Sidebar({ scene }: { scene: SceneId }) {
           + New Note
         </div>
         <div className="mt-2 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-2.5 py-1.5 text-[11px] text-[var(--fl-muted)]">
-          Filter by filename…
+          Filter notes…
         </div>
       </div>
 
