@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TreeNode } from "@forkleaf/types";
 import type { RemoteGateway } from "./ports";
 import { MemoryDatabase } from "./memory-db";
-import { NoteRepository } from "./note-repository";
+import { NoteRepository, PathTakenError } from "./note-repository";
 import { SyncEngine } from "./sync-engine";
 
 /**
@@ -187,6 +187,74 @@ describe("renameNote", () => {
     const renamed = await notes.renameNote(opened, "a/better-name.md");
 
     expect(renamed.content).toContain("![shot](./assets/a.png)");
+  });
+
+  it("refuses the name of another note, and leaves both as they were", async () => {
+    const { notes, db, queued } = repository({ "one.md": "First.\n", "two.md": "Second.\n" });
+    const one = await notes.openNote(WS, "one.md");
+    await notes.openNote(WS, "two.md");
+
+    await expect(notes.renameNote(one, "Two.md")).rejects.toThrow(PathTakenError);
+
+    expect((await db.getNote(`${WS}::one.md`))?.content).toContain("First.");
+    expect((await db.getNote(`${WS}::two.md`))?.content).toContain("Second.");
+    expect(queued()).toEqual([]);
+  });
+
+  it("refuses the name of a note this device has only seen in the tree", async () => {
+    const { notes } = repository({ "one.md": "First.\n" });
+    const one = await notes.openNote(WS, "one.md");
+
+    await expect(
+      notes.renameNote(one, "never-opened.md", { taken: ["one.md", "never-opened.md"] }),
+    ).rejects.toThrow(/already a file/);
+  });
+
+  it("allows a rename that only changes capitals", async () => {
+    const { notes } = repository({ "one.md": "First.\n" });
+    const one = await notes.openNote(WS, "one.md");
+
+    expect((await notes.renameNote(one, "One.md", { taken: ["one.md"] })).path).toBe("One.md");
+  });
+
+  it("does nothing when the name has not changed", async () => {
+    const { notes, queued } = repository({ "one.md": "First.\n" });
+    await notes.renameNote(await notes.openNote(WS, "one.md"), "one.md");
+    expect(queued()).toEqual([]);
+  });
+});
+
+describe("moving a folder onto another", () => {
+  it("moves nothing when one file would be written over", async () => {
+    const { notes, db, queued } = repository({
+      "a/plan.md": "From a.\n",
+      "a/other.md": "Other.\n",
+      "b/plan.md": "From b.\n",
+    });
+    const known = ["a/plan.md", "a/other.md", "b/plan.md"];
+    for (const path of known) await notes.openNote(WS, path);
+
+    await expect(notes.moveFolderContents(WS, "a", "b", known)).rejects.toThrow(/b\/plan\.md/);
+
+    expect((await db.getNote(`${WS}::b/plan.md`))?.content).toContain("From b.");
+    expect(queued()).toEqual([]);
+  });
+
+  it("merges two folders that share no names, and changes a folder's capitals", async () => {
+    const { notes, db } = repository({ "a/one.md": "One.\n", "b/two.md": "Two.\n" });
+    await notes.moveFolderContents(WS, "a", "b", ["a/one.md", "b/two.md"]);
+    expect(await db.getNote(`${WS}::b/one.md`)).toBeDefined();
+
+    const other = repository({ "work/one.md": "One.\n" });
+    await other.notes.moveFolderContents(WS, "work", "Work", ["work/one.md"]);
+    expect(await other.db.getNote(`${WS}::Work/one.md`)).toBeDefined();
+  });
+
+  it("will not move a folder inside itself", async () => {
+    const { notes } = repository({ "a/one.md": "One.\n" });
+    await expect(notes.moveFolderContents(WS, "a", "a/b", ["a/one.md"])).rejects.toThrow(
+      /inside itself/,
+    );
   });
 });
 

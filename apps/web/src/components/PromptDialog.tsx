@@ -51,6 +51,7 @@ export function PromptDialog({ request, onClose }: PromptDialogProps) {
   const [value, setValue] = useState(request.initialValue ?? "");
   const [parent, setParent] = useState(request.parent?.initial ?? "");
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   // A ref, not `busy`, because `setBusy(true)` does not take effect until the
   // next render — two submits dispatched in the same tick would both read
@@ -88,6 +89,7 @@ export function PromptDialog({ request, onClose }: PromptDialogProps) {
 
     running.current = true;
     setBusy(true);
+    setProblem(null);
     try {
       // Execute the confirmation callback with the trimmed input value
       await request.onConfirm(value.trim(), parent);
@@ -96,6 +98,7 @@ export function PromptDialog({ request, onClose }: PromptDialogProps) {
     } catch (error: unknown) {
       // Surface the error so the user knows the action failed
       console.error("[forkleaf] Prompt action failed:", error);
+      setProblem(error instanceof Error ? error.message : "That did not work. Try again.");
     } finally {
       // Always re-enable the form regardless of success or failure
       running.current = false;
@@ -157,6 +160,12 @@ export function PromptDialog({ request, onClose }: PromptDialogProps) {
               </span>
             )}
           </label>
+        )}
+
+        {problem && (
+          <p role="alert" className="mb-3 text-[13px] text-[var(--fl-danger)]">
+            {problem}
+          </p>
         )}
 
         <div className="flex justify-end gap-2">

@@ -74,17 +74,20 @@ export function slugifyFilename(title: string): string {
 /**
  * Finds a path that does not collide with an existing one by appending `-2`,
  * `-3`, … before the extension.
+ *
+ * Case is ignored: `Plan.md` and `plan.md` are one file on a Mac or a Windows
+ * machine, so a repository holding both loses one of them on checkout.
  */
 export function uniquePath(desired: string, taken: Iterable<string>): string {
-  const existing = new Set(taken);
-  if (!existing.has(desired)) return desired;
+  const existing = new Set([...taken].map((path) => path.toLowerCase()));
+  if (!existing.has(desired.toLowerCase())) return desired;
 
   const ext = extname(desired);
   const stem = stripExtension(desired);
 
   for (let n = 2; n < 1000; n += 1) {
     const candidate = `${stem}-${n}${ext}`;
-    if (!existing.has(candidate)) return candidate;
+    if (!existing.has(candidate.toLowerCase())) return candidate;
   }
 
   return `${stem}-${Date.now()}${ext}`;

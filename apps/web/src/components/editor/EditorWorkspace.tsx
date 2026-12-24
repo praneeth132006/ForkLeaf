@@ -45,6 +45,7 @@ import {
   parseDocument,
   dirname,
   documentStats,
+  extname,
   joinPath,
   neighbourhood,
   parseRepoTarget,
@@ -2917,7 +2918,7 @@ export function EditorWorkspace() {
 
           await notebook.renameNote(
             target,
-            joinPath(dirname(path), `${slugifyFilename(value)}.md`),
+            joinPath(dirname(path), `${slugifyFilename(value)}${extname(path) || ".md"}`),
           );
         },
       });
@@ -2939,14 +2940,29 @@ export function EditorWorkspace() {
       const name = path.split("/").pop();
       if (!name) return;
 
-      const target = joinPath(toFolder, name);
-      if (target === path) return;
+      const wanted = joinPath(toFolder, name);
+      if (wanted === path) return;
+
+      // A drag has no field to correct, so a name that is taken gets a number
+      // rather than a refusal — and the reader is told, because the note is
+      // not called what it was a moment ago.
+      const target = uniquePath(
+        wanted,
+        collectFilePaths(notebook.tree).filter((candidate) => candidate !== path),
+      );
 
       const note =
         notebook.note?.path === path ? notebook.note : await notebook.openNoteAndReturn(path);
       if (!note) return;
 
-      await notebook.renameNote(note, target);
+      try {
+        await notebook.renameNote(note, target);
+        if (target !== wanted) {
+          setNotice(`There was already a ${name} there, so this one is now ${target}.`);
+        }
+      } catch (error: unknown) {
+        notebook.reportError(error instanceof Error ? error.message : "The note was not moved.");
+      }
     },
     [notebook],
   );
@@ -3009,7 +3025,11 @@ export function EditorWorkspace() {
       const target = toFolder ? `${toFolder}/${name}` : name;
       if (target === path) return;
 
-      await notebook.renameFolder(path, target);
+      try {
+        await notebook.renameFolder(path, target);
+      } catch (error: unknown) {
+        notebook.reportError(error instanceof Error ? error.message : "The folder was not moved.");
+      }
     },
     [notebook],
   );

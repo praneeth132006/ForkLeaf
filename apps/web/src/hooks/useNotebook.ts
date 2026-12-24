@@ -1247,7 +1247,8 @@ export function useNotebook(request: NotebookRequest = {}) {
       const notes = repoRef.current;
       if (!notes) return;
 
-      const renamed = await notes.renameNote(note, toPath);
+      // Throws when another note has that name, which the caller says out loud.
+      const renamed = await notes.renameNote(note, toPath, { taken: collectPaths(state.tree) });
 
       // Renaming a note is not unlocking it. Without this the lock falls off
       // silently, and the reader finds out by typing into a note they had

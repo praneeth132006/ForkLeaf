@@ -239,6 +239,8 @@ describe("paths", () => {
   it("finds a non-colliding path", () => {
     expect(uniquePath("note.md", ["note.md", "note-2.md"])).toBe("note-3.md");
     expect(uniquePath("free.md", ["note.md"])).toBe("free.md");
+    // One file on a Mac or on Windows, so not a free name.
+    expect(uniquePath("Note.md", ["note.md"])).toBe("Note-2.md");
   });
 
   it("strips a workspace directory prefix", () => {

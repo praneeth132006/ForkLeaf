@@ -27,7 +27,7 @@ export {
   type LocalDatabaseStatus,
   type OpenedLocalDatabase,
 } from "./idb-db";
-export { NoteRepository, type NoteRepositoryOptions } from "./note-repository";
+export { NoteRepository, PathTakenError, type NoteRepositoryOptions } from "./note-repository";
 export {
   SearchIndex,
   tokenize,

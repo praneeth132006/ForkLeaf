@@ -348,7 +348,12 @@ export class NoteRepository {
     existingPaths: string[];
   }): Promise<Note> {
     const filename = `${slugifyFilename(options.title)}.md`;
-    const path = uniquePath(joinPath(options.folder, filename), options.existingPaths);
+    // The stored notes as well as the caller's list: another tab may have made
+    // a note of this name since this one last read the tree.
+    const path = uniquePath(joinPath(options.folder, filename), [
+      ...options.existingPaths,
+      ...(await this.storedPaths(options.workspaceId)),
+    ]);
     const timestamp = this.now().toISOString();
 
     // Title and creation date first, then the maintained fields, so the table
@@ -563,7 +568,10 @@ export class NoteRepository {
   ): Promise<void> {
     const markdown = (path: string) => path.toLowerCase().endsWith(".md");
 
-    for (const path of await this.pathsUnder(workspaceId, from, known)) {
+    const moving = await this.pathsUnder(workspaceId, from, known);
+    await this.refuseCollisions(workspaceId, from, to, moving, known);
+
+    for (const path of moving) {
       const target = `${to}${path.slice(from.length)}`;
 
       if (markdown(path)) {
@@ -600,12 +608,31 @@ export class NoteRepository {
    * rewrite is part of the move rather than a follow-up commit: a note that is
    * moved but not repointed is a broken note, and there is no moment at which
    * anyone would want to see one.
+   *
+   * Refuses a name another note already has. Writing over it would replace
+   * that note here and on GitHub without a word, and it would look like an
+   * ordinary rename. `taken` is what the caller knows to exist — the sidebar's
+   * tree, which holds notes this device has never opened.
    */
   async renameNote(
     note: Note,
     toPath: string,
-    options: { movedFolder?: { from: string; to: string } } = {},
+    options: {
+      movedFolder?: { from: string; to: string };
+      taken?: readonly string[];
+    } = {},
   ): Promise<Note> {
+    if (toPath === note.path) return note;
+
+    // A folder's files were all checked before the first of them moved.
+    if (!options.movedFolder) {
+      const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+      const others = [...(options.taken ?? []), ...(await this.storedPaths(note.workspaceId))];
+      // Changing only the capitals of a name is not a collision with itself.
+      const holder = others.find((path) => same(path, toPath) && !same(path, note.path));
+      if (holder) throw new PathTakenError(holder);
+    }
+
     const current = await this.db.getNote(note.id);
     const stored = current ?? note;
     const freshNote: Note = {
@@ -618,6 +645,40 @@ export class NoteRepository {
       : stored.content;
     await this.sync.recordRename(freshNote, toPath, content);
     return { ...freshNote, id: noteId(freshNote.workspaceId, toPath), path: toPath };
+  }
+
+  /** The path of every note held on this device for a workspace. */
+  private async storedPaths(workspaceId: string): Promise<string[]> {
+    return (await this.db.listNotes(workspaceId)).map((note) => note.path);
+  }
+
+  /**
+   * Stops a folder move that would write over something, before any of it runs.
+   *
+   * All or nothing, because half a folder moved is worse than either: the
+   * person is told which file is in the way while everything is where it was.
+   */
+  private async refuseCollisions(
+    workspaceId: string,
+    from: string,
+    to: string,
+    moving: readonly string[],
+    known: readonly string[],
+  ): Promise<void> {
+    if (to.startsWith(`${from}/`)) throw new Error("A folder cannot be moved inside itself.");
+
+    const remote = await this.gateway.listAllPaths(workspaceId).catch(() => [] as string[]);
+    const leaving = new Set(moving);
+    const staying = new Map(
+      [...known, ...remote, ...(await this.storedPaths(workspaceId))]
+        .filter((path) => !leaving.has(path))
+        .map((path) => [path.toLowerCase(), path] as const),
+    );
+
+    for (const path of moving) {
+      const holder = staying.get(`${to}${path.slice(from.length)}`.toLowerCase());
+      if (holder) throw new PathTakenError(holder);
+    }
   }
 
   /** Persists the per-note editor mode without queueing a GitHub commit. */
@@ -633,6 +694,14 @@ export class NoteRepository {
 
   title(note: Note): string {
     return deriveTitle(note.content, note.frontmatter.title, note.path);
+  }
+}
+
+/** A rename or a move that would have written over another file. */
+export class PathTakenError extends Error {
+  constructor(readonly path: string) {
+    super(`There is already a file at “${path}”. Choose another name, or move that one first.`);
+    this.name = "PathTakenError";
   }
 }
 
