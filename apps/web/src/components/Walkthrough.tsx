@@ -3,6 +3,13 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { WalkthroughStep } from "@/lib/walkthrough";
 
+/** How far somebody got: `finished` is false when the tour was skipped. */
+export interface WalkthroughResult {
+  step: number;
+  steps: number;
+  finished: boolean;
+}
+
 const CARD = 330;
 const GAP = 14;
 const EDGE = 12;
@@ -21,7 +28,7 @@ export function Walkthrough({
   onClose,
 }: {
   steps: readonly WalkthroughStep[];
-  onClose: () => void;
+  onClose: (result: WalkthroughResult) => void;
 }) {
   // Decided once, on opening, so the count does not change halfway through.
   const [shown] = useState(() =>
@@ -36,13 +43,18 @@ export function Walkthrough({
   const step = shown[index];
   const last = index === shown.length - 1;
 
+  const close = useCallback(
+    (finished: boolean) => onClose({ step: index + 1, steps: shown.length, finished }),
+    [index, shown.length, onClose],
+  );
+
   const go = useCallback(
     (by: number) => {
       const to = index + by;
-      if (to >= shown.length) onClose();
+      if (to >= shown.length) close(true);
       else setIndex(Math.max(0, to));
     },
-    [index, shown.length, onClose],
+    [index, shown.length, close],
   );
 
   useLayoutEffect(() => {
@@ -65,7 +77,7 @@ export function Walkthrough({
   useEffect(() => {
     // Capture, so the editor's own shortcuts do not run behind the tour.
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") close(false);
       else if (event.key === "ArrowRight") go(1);
       else if (event.key === "ArrowLeft") go(-1);
       else if (event.key === "Tab") {
@@ -79,7 +91,7 @@ export function Walkthrough({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [go, onClose]);
+  }, [go, close]);
 
   const place = useMemo(() => placeCard(spot, height), [spot, height]);
   if (!step) return null;
@@ -130,7 +142,7 @@ export function Walkthrough({
           {!last && (
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => close(false)}
               className="rounded-lg px-2.5 py-1.5 text-[13px] text-[var(--fl-muted)] transition-colors hover:text-[var(--fl-text)]"
             >
               Skip

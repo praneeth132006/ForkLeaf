@@ -25,12 +25,14 @@ let started = false;
  * turned off.
  *
  * The defaults are built for marketing sites. This one is a text editor that
- * holds people's private notes, and three of those defaults would quietly
+ * holds people's private notes, and four of those defaults would quietly
  * exfiltrate them:
  *
  *   - `autocapture` records clicks and the text of what was clicked, which
  *     here is the contents of somebody's notes.
  *   - session recording replays the screen, which is worse.
+ *   - dead-click capture records clicks that did nothing. It follows a switch
+ *     in the PostHog project unless told otherwise here, and that switch was on.
  *   - `capture_pageview` would double-count, because this app already reports
  *     its own page views on route change.
  *
@@ -49,6 +51,7 @@ export function startPostHog(): void {
     posthog.init(key, {
       api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST || DEFAULT_HOST,
       autocapture: false,
+      capture_dead_clicks: false,
       capture_pageview: false,
       capture_pageleave: true,
       disable_session_recording: true,

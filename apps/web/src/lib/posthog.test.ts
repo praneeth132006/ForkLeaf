@@ -60,7 +60,7 @@ describe("PostHog — what it collects", () => {
     expect(ph.postHogReady()).toBe(true);
   });
 
-  it("never turns on the three defaults that would read people's notes", async () => {
+  it("never turns on the defaults that would read people's notes", async () => {
     const ph = await load("phc_test");
     ph.startPostHog();
 
@@ -69,6 +69,8 @@ describe("PostHog — what it collects", () => {
     // contents of somebody's note. Session recording is worse.
     expect(config.autocapture).toBe(false);
     expect(config.disable_session_recording).toBe(true);
+    // Off here, because left out it follows a switch in the PostHog project.
+    expect(config.capture_dead_clicks).toBe(false);
     // The app sends its own page views on route change.
     expect(config.capture_pageview).toBe(false);
   });

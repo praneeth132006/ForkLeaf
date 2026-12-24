@@ -75,8 +75,8 @@ export default function PrivacyPage() {
         <P>
           <strong>Usage analytics.</strong> Through Google Firebase Analytics and PostHog we record
           which screens are opened and which features are used — for example that a note was
-          created, a diagram was inserted, or an export was run. These events contain <em>no</em>{" "}
-          note content, note titles, filenames or repository names.
+          created, a sign-in was started and finished, or the desktop app was downloaded. These
+          events contain <em>no</em> note content, note titles, filenames or repository names.
         </P>
 
         <P>
@@ -151,8 +151,8 @@ export default function PrivacyPage() {
           network, and blocking all of them leaves the app working exactly as it does now.
         </P>
         <P>
-          Session recording and autocapture — which would read the contents of your notes — are
-          switched off in the code rather than left to a setting.
+          Session recording, autocapture and dead-click capture — which could read the contents of
+          your notes — are switched off in the code rather than left to a setting.
         </P>
         <P>
           Preferences such as your theme choice are kept in <Code>localStorage</Code> on your device
