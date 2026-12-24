@@ -6,7 +6,7 @@ import type {
   TreeNode,
   Workspace,
 } from "@forkleaf/types";
-import type { LocalDatabase } from "./ports";
+import type { LocalDatabase, TreeRecord } from "./ports";
 
 /**
  * In-memory LocalDatabase.
@@ -23,6 +23,7 @@ export class MemoryDatabase implements LocalDatabase {
   private workspaces = new Map<string, Workspace>();
   private queue = new Map<string, PendingChange>();
   private trees = new Map<string, TreeNode[]>();
+  private treeVersions = new Map<string, string>();
   private assets = new Map<string, LocalAsset>();
   private pdfText = new Map<string, PdfTextEntry>();
   private meta = new Map<string, unknown>();
@@ -85,8 +86,17 @@ export class MemoryDatabase implements LocalDatabase {
     return clone(this.trees.get(workspaceId));
   }
 
-  async putTreeCache(workspaceId: string, tree: TreeNode[]): Promise<void> {
+  async getTreeRecord(workspaceId: string): Promise<TreeRecord | undefined> {
+    const tree = await this.getTreeCache(workspaceId);
+    if (!tree) return undefined;
+    const version = this.treeVersions.get(workspaceId);
+    return { tree, ...(version ? { version } : {}) };
+  }
+
+  async putTreeCache(workspaceId: string, tree: TreeNode[], version?: string): Promise<void> {
     this.trees.set(workspaceId, clone(tree)!);
+    if (version) this.treeVersions.set(workspaceId, version);
+    else this.treeVersions.delete(workspaceId);
   }
 
   async getAsset(id: string): Promise<LocalAsset | undefined> {

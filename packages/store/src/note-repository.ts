@@ -16,7 +16,8 @@ import {
   rewriteRelativeLinks,
   referencedPaths,
 } from "@forkleaf/markdown-engine";
-import type { LocalDatabase, RemoteGateway } from "./ports";
+import type { LocalDatabase, RemoteGateway, TreeRecord } from "./ports";
+import { refreshTree } from "./refresh-tree";
 import type { SyncEngine } from "./sync-engine";
 
 export interface NoteRepositoryOptions {
@@ -75,6 +76,14 @@ export class NoteRepository {
   private readonly sync: SyncEngine;
   private readonly now: () => Date;
   private readonly author: () => string | null;
+  /**
+   * The last tree of each workspace, as GitHub described it.
+   *
+   * The same object while the repository has not changed, so everything
+   * derived from it — the sorted sidebar, the list of folders — is derived
+   * once rather than on every check for news.
+   */
+  private readonly trees = new Map<string, TreeRecord>();
 
   constructor(options: NoteRepositoryOptions) {
     this.db = options.db;
@@ -121,6 +130,7 @@ export class NoteRepository {
     // Only disconnects locally. The GitHub repository is never touched —
     // deleting somebody's repo is not a thing this app should ever do.
     await this.db.deleteWorkspace(id);
+    this.trees.delete(id);
   }
 
   /**
@@ -159,31 +169,30 @@ export class NoteRepository {
    * repaints when the network answers.
    */
   async getTree(workspaceId: string, onUpdate?: (tree: TreeNode[]) => void): Promise<TreeNode[]> {
-    const cached = (await this.db.getTreeCache(workspaceId)) ?? [];
+    const held = this.trees.get(workspaceId) ?? (await this.db.getTreeRecord(workspaceId));
 
-    const refresh = async () => {
-      try {
-        const fresh = await this.gateway.listTree(workspaceId);
-        await this.db.putTreeCache(workspaceId, fresh);
-        onUpdate?.(this.withPending(workspaceId, fresh));
-      } catch {
-        // Offline or rate limited: the cached tree stays on screen.
-      }
+    const refresh = async (): Promise<TreeRecord> => {
+      const { record, saved } = await refreshTree(this.db, this.gateway, workspaceId, held);
+      this.trees.set(workspaceId, record);
+      // On screen first. Storing thirty thousand entries takes a moment, and
+      // failing to store them only costs the next visit its head start.
+      saved.catch(() => {});
+      return record;
     };
 
-    if (cached.length === 0) {
+    if (!held || held.tree.length === 0) {
       // Nothing cached, so there is nothing to show until the network answers.
-      try {
-        const fresh = await this.gateway.listTree(workspaceId);
-        await this.db.putTreeCache(workspaceId, fresh);
-        return this.withPending(workspaceId, fresh);
-      } catch {
-        return this.withPending(workspaceId, cached);
-      }
+      const record = await refresh().catch(() => held);
+      return this.withPending(workspaceId, record?.tree ?? []);
     }
 
-    void refresh();
-    return this.withPending(workspaceId, cached);
+    this.trees.set(workspaceId, held);
+    void refresh().then(
+      ({ tree }) => onUpdate?.(this.withPending(workspaceId, tree)),
+      // Offline or rate limited: the cached tree stays on screen.
+      () => {},
+    );
+    return this.withPending(workspaceId, held.tree);
   }
 
   /**

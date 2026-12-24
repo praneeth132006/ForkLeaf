@@ -15,7 +15,9 @@
  * Set FORKLEAF_URL to point the app at another deployment, or at
  * http://localhost:3000 while developing (`pnpm start:local`).
  */
-import { app, BrowserWindow, Menu, dialog, nativeTheme, session, shell } from "electron";
+import { app, BrowserWindow, Menu, dialog, nativeTheme, screen, session, shell } from "electron";
+import { execFile } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -28,10 +30,10 @@ const OFFLINE_PAGE = join(HERE, "offline.html");
 /**
  * Hosts allowed to load inside the window, besides ForkLeaf itself.
  *
- * Signing in goes ForkLeaf → github.com → back to ForkLeaf, and the session
- * cookie it ends with has to land in *this* window's storage, so GitHub's
- * sign-in and authorisation pages stay in the app. Every other link opens in
- * the user's browser, where they expect a web page to be.
+ * Signing in normally happens in the user's own browser (see `startSignIn`).
+ * Where the system cannot hand the answer back to the app, it happens here
+ * instead, so GitHub's pages are allowed to load. Every other link opens in
+ * the browser, where people expect a web page to be.
  */
 const SIGN_IN_HOSTS = new Set(["github.com"]);
 
@@ -53,14 +55,21 @@ const ALLOWED_PERMISSIONS = new Set([
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
-    const [window] = BrowserWindow.getAllWindows();
-    if (!window) return;
-    if (window.isMinimized()) window.restore();
-    window.focus();
+  // Windows and Linux hand a forkleaf:// link to a second launch; macOS sends
+  // it as an event, which can arrive before the app is ready.
+  app.on("second-instance", (_event, argv) => {
+    bringForward();
+    const link = argv.find((value) => value.startsWith(`${SCHEME}://`));
+    if (link) void finishSignIn(link);
+  });
+  app.on("open-url", (event, url) => {
+    event.preventDefault();
+    void app.whenReady().then(() => finishSignIn(url));
   });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    if (await moveToApplications()) return;
+    if (app.isPackaged) app.setAsDefaultProtocolClient(SCHEME);
     Menu.setApplicationMenu(buildMenu());
     limitPermissions();
     createWindow();
@@ -88,7 +97,17 @@ function limitPermissions() {
   );
 }
 
-function createWindow() {
+/** The window, in front. Opens one if there is none, as macOS allows. */
+function bringForward() {
+  const [window] = BrowserWindow.getAllWindows();
+  if (!window) return createWindow();
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+  return window;
+}
+
+function createWindow(path = START_PATH) {
   const bounds = readBounds();
   const window = new BrowserWindow({
     width: bounds?.width ?? 1440,
@@ -111,8 +130,49 @@ function createWindow() {
   });
 
   if (bounds?.maximized) window.maximize();
-  window.once("ready-to-show", () => window.show());
-  window.on("close", () => saveBounds(window));
+  // Shown when the first page is drawn, or after a moment regardless: on a
+  // slow connection, waiting looked like the app had not opened at all.
+  const showNow = () => {
+    clearTimeout(waiting);
+    if (!window.isDestroyed() && !window.isVisible()) window.show();
+  };
+  const waiting = setTimeout(showNow, 700);
+  window.once("ready-to-show", showNow);
+
+  let closing = false;
+  window.on("close", () => {
+    closing = true;
+    saveBounds(window);
+  });
+  window.on("closed", () => clearTimeout(waiting));
+
+  // The editor objects to being left while edits are waiting for GitHub. A
+  // browser turns that into a question; Electron silently refuses, so the
+  // window could not be closed, reloaded or quit and nothing said why. The
+  // edits are already saved on this computer, so only closing is worth asking
+  // about.
+  window.webContents.on("will-prevent-unload", (event) => {
+    if (!closing) return event.preventDefault();
+    const choice = dialog.showMessageBoxSync(window, {
+      type: "question",
+      buttons: ["Close", "Keep Open"],
+      defaultId: 0,
+      cancelId: 1,
+      message: "Some changes have not reached GitHub yet",
+      detail: "They are saved on this computer and will be sent the next time ForkLeaf is open.",
+    });
+    if (choice === 0) event.preventDefault();
+    else closing = false;
+  });
+
+  // A crashed page leaves an empty window. Load it again, but not for ever.
+  let crashes = 0;
+  window.webContents.on("render-process-gone", (_event, { reason }) => {
+    if (reason === "clean-exit" || window.isDestroyed() || ++crashes > 3) return;
+    window.webContents.reload();
+  });
+
+  window.webContents.on("context-menu", (_event, params) => showContextMenu(window, params));
 
   // Links that would open a new window: ForkLeaf pages stay here, the rest go
   // to the browser.
@@ -127,6 +187,11 @@ function createWindow() {
 
   // Navigation in place: the same rule.
   window.webContents.on("will-navigate", (event, url) => {
+    if (isSignInStart(url) && signsInThroughBrowser()) {
+      event.preventDefault();
+      startSignIn(url);
+      return;
+    }
     if (isAppUrl(url) || isSignInUrl(url) || isOfflinePage(url)) return;
     event.preventDefault();
     openExternally(url);
@@ -142,8 +207,144 @@ function createWindow() {
     });
   });
 
-  void window.loadURL(new URL(START_PATH, APP_URL).toString());
+  void window.loadURL(new URL(path, APP_URL).toString());
   return window;
+}
+
+/**
+ * The right-click menu. Electron has none of its own, so there was no way to
+ * copy, paste or take a spelling suggestion with the mouse. Pages that draw
+ * their own menu, like the file list, still do.
+ */
+function showContextMenu(window, { editFlags, isEditable, selectionText, ...params }) {
+  const contents = window.webContents;
+  const items = [];
+
+  if (params.misspelledWord) {
+    for (const word of params.dictionarySuggestions.slice(0, 5)) {
+      items.push({ label: word, click: () => contents.replaceMisspelling(word) });
+    }
+    items.push(
+      {
+        label: "Add to Dictionary",
+        click: () => contents.session.addWordToSpellCheckerDictionary(params.misspelledWord),
+      },
+      { type: "separator" },
+    );
+  }
+  if (/^https?:/.test(params.linkURL)) {
+    items.push(
+      { label: "Open Link in Browser", click: () => openExternally(params.linkURL) },
+      { type: "separator" },
+    );
+  }
+  if (isEditable) items.push({ role: "cut", enabled: editFlags.canCut });
+  if (isEditable || selectionText.trim()) items.push({ role: "copy", enabled: editFlags.canCopy });
+  if (isEditable) items.push({ role: "paste", enabled: editFlags.canPaste });
+  if (items.length > 0) Menu.buildFromTemplate(items).popup({ window });
+}
+
+/**
+ * macOS: offers to move the app out of Downloads or its disk image, once.
+ *
+ * Run from there, macOS starts a hidden read-only copy instead of the app
+ * itself, and links back to it, updates and the Dock icon all stop working.
+ */
+async function moveToApplications() {
+  if (process.platform !== "darwin" || !app.isPackaged || app.isInApplicationsFolder()) {
+    return false;
+  }
+  const asked = join(app.getPath("userData"), "asked-to-move");
+  if (existsSync(asked)) return false;
+
+  const { response } = await dialog.showMessageBox({
+    type: "question",
+    buttons: ["Move to Applications", "Not Now"],
+    defaultId: 0,
+    cancelId: 1,
+    message: "Move ForkLeaf to your Applications folder?",
+    detail: "Signing in and updating work reliably from there.",
+  });
+  try {
+    if (response === 0) return app.moveToApplicationsFolder();
+    writeFileSync(asked, "");
+  } catch {
+    // It runs from where it is, as before.
+  }
+  return false;
+}
+
+// ── Signing in ───────────────────────────────────────────────────────────────
+
+/** The address the browser uses to hand a finished sign-in back to the app. */
+const SCHEME = "forkleaf";
+
+/**
+ * A sign-in waiting for the browser: its secret, and where to go afterwards.
+ * Kept in memory only. Without it, a forkleaf:// link does nothing.
+ */
+let pendingSignIn = null;
+
+function isSignInStart(url) {
+  return isAppUrl(url) && new URL(url).pathname === "/api/auth/github";
+}
+
+/** Only where the system really will send forkleaf:// links here. */
+function signsInThroughBrowser() {
+  return (
+    process.env.FORKLEAF_BROWSER_SIGN_IN === "1" ||
+    (app.isPackaged && app.isDefaultProtocolClient(SCHEME))
+  );
+}
+
+/**
+ * Signs in through the user's own browser.
+ *
+ * An app window cannot use passkeys, and Google refuses to sign anybody in
+ * inside one, so people who reach GitHub that way could not sign in at all.
+ * Their browser can do both and is usually signed in to GitHub already.
+ *
+ * The app keeps a random secret and sends only its hash. What comes back in
+ * the forkleaf:// link is useless without the secret, so another program that
+ * sees the link gains nothing, and a link this app did not ask for is ignored.
+ */
+function startSignIn(url) {
+  const verifier = randomBytes(32).toString("base64url");
+  const start = new URL(url);
+  pendingSignIn = { verifier, next: start.searchParams.get("next") };
+  start.searchParams.set("desktop", createHash("sha256").update(verifier).digest("base64url"));
+  openExternally(start.toString());
+}
+
+async function finishSignIn(link) {
+  const waiting = pendingSignIn;
+  const code = new URL(link).searchParams.get("code");
+  const window = bringForward();
+  if (!waiting || !code) return;
+  pendingSignIn = null;
+
+  try {
+    // Through the window's own session, so the cookie lands where the page
+    // will look for it.
+    const response = await session.defaultSession.fetch(
+      new URL("/api/auth/desktop", APP_URL).toString(),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, verifier: waiting.verifier }),
+      },
+    );
+    if (!response.ok) throw new Error(`The server answered ${response.status}.`);
+
+    const next = new URL(waiting.next || "/dashboard", APP_URL);
+    await window.loadURL((isAppUrl(next) ? next : new URL("/dashboard", APP_URL)).toString());
+  } catch (error) {
+    void dialog.showMessageBox(window, {
+      type: "warning",
+      message: "Signing in did not finish",
+      detail: `Please try again. ${error instanceof Error ? error.message : ""}`.trim(),
+    });
+  }
 }
 
 function isAppUrl(url) {
@@ -187,7 +388,16 @@ const BOUNDS_FILE = () => join(app.getPath("userData"), "window.json");
 function readBounds() {
   try {
     if (!existsSync(BOUNDS_FILE())) return null;
-    return JSON.parse(readFileSync(BOUNDS_FILE(), "utf8"));
+    const bounds = JSON.parse(readFileSync(BOUNDS_FILE(), "utf8"));
+    // A position on a monitor that has since been unplugged would open the
+    // window where nobody can see it. Keep the size and let the system place it.
+    const { x, y, width, height } = bounds;
+    const visible = screen.getAllDisplays().some(({ workArea: area }) => {
+      const across = Math.min(x + width, area.x + area.width) - Math.max(x, area.x);
+      const down = Math.min(y + height, area.y + area.height) - Math.max(y, area.y);
+      return across >= 120 && down >= 80;
+    });
+    return visible ? bounds : { width, height, maximized: bounds.maximized };
   } catch {
     return null;
   }
@@ -208,14 +418,33 @@ function saveBounds(window) {
 function buildMenu() {
   const isMac = process.platform === "darwin";
   const focused = () => BrowserWindow.getFocusedWindow();
-  const go = (path) => () => void focused()?.loadURL(new URL(path, APP_URL).toString());
+  // On macOS the app outlives its last window, and the menu has to still work.
+  const go = (path) => () => {
+    const [window] = BrowserWindow.getAllWindows();
+    if (!window) return void createWindow(path);
+    bringForward();
+    void window.loadURL(new URL(path, APP_URL).toString());
+  };
+  const newNote = () => {
+    const [window] = BrowserWindow.getAllWindows();
+    const url = window?.webContents.getURL() ?? "";
+    // Already in the editor: ask it, rather than loading it all over again.
+    if (isAppUrl(url) && new URL(url).pathname === START_PATH) {
+      bringForward();
+      void window.webContents
+        .executeJavaScript('void window.dispatchEvent(new Event("forkleaf:new-note"))')
+        .catch(() => {});
+    } else {
+      go("/editor?new=1")();
+    }
+  };
 
   return Menu.buildFromTemplate([
     ...(isMac ? [{ role: "appMenu" }] : []),
     {
       label: "File",
       submenu: [
-        { label: "New Note", accelerator: "CmdOrCtrl+N", click: go("/editor?new=1") },
+        { label: "New Note", accelerator: "CmdOrCtrl+N", click: newNote },
         { label: "Dashboard", click: go("/dashboard") },
         { type: "separator" },
         isMac ? { role: "close" } : { role: "quit" },
@@ -287,20 +516,37 @@ async function checkForUpdates({ manual = false } = {}) {
   try {
     const { default: updater } = await import("electron-updater");
     const { autoUpdater } = updater;
-    autoUpdater.autoDownload = true;
-    autoUpdater.autoInstallOnAppQuit = true;
+    const installsItself = await canInstallUpdates();
+    autoUpdater.autoDownload = installsItself;
+    autoUpdater.autoInstallOnAppQuit = installsItself;
+    // Checking again from the menu must not ask twice.
+    autoUpdater.removeAllListeners("update-downloaded");
     autoUpdater.once("update-downloaded", async (info) => {
       const { response } = await dialog.showMessageBox({
         type: "info",
         buttons: ["Restart now", "Later"],
         defaultId: 0,
+        cancelId: 1,
         message: `ForkLeaf ${info.version} is ready`,
         detail: "Restart to finish updating. Your notes are saved, so nothing is lost.",
       });
       if (response === 0) autoUpdater.quitAndInstall();
     });
+
     const result = await autoUpdater.checkForUpdates();
-    if (manual && !result?.isUpdateAvailable) {
+    if (result?.isUpdateAvailable && !installsItself) {
+      const { response } = await dialog.showMessageBox({
+        type: "info",
+        buttons: ["Download", "Later"],
+        defaultId: 0,
+        cancelId: 1,
+        message: `ForkLeaf ${result.updateInfo.version} is available`,
+        detail: "Download it, then drag it into Applications to replace this version.",
+      });
+      if (response === 0) {
+        openExternally(new URL(`/download/mac-${process.arch}`, APP_URL).toString());
+      }
+    } else if (manual && !result?.isUpdateAvailable) {
       void dialog.showMessageBox({
         message: `You have the latest ForkLeaf (${app.getVersion()}).`,
       });
@@ -314,4 +560,22 @@ async function checkForUpdates({ manual = false } = {}) {
       });
     }
   }
+}
+
+/**
+ * Whether this copy can replace itself.
+ *
+ * macOS installs an update only over an app signed with an Apple Developer ID.
+ * Without one the update downloaded, promised a restart, and failed, so those
+ * copies are offered the download instead.
+ */
+function canInstallUpdates() {
+  if (process.platform !== "darwin") return Promise.resolve(true);
+  return new Promise((resolve) => {
+    execFile(
+      "/usr/bin/codesign",
+      ["-dv", "--verbose=2", app.getPath("exe")],
+      (error, _stdout, stderr) => resolve(!error && /Authority=Developer ID/.test(stderr)),
+    );
+  });
 }

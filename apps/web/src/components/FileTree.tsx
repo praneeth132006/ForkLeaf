@@ -2,7 +2,13 @@
 
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TreeNode } from "@forkleaf/types";
+import { useRowWindow } from "@/hooks/useRowWindow";
 import { ContextMenu, useContextMenu, type MenuItem } from "./ContextMenu";
+
+/** Every row's height, in pixels. What lets a long tree draw only what shows. */
+const ROW = 30;
+/** The gap above the first row and below the last. */
+const EDGE = 4;
 
 /** What a drag in the tree is carrying. */
 export interface DragPayload {
@@ -430,6 +436,33 @@ export function FileTree({
     pinnedPaths,
   ]);
 
+  /** The tree as the list of rows it is drawn as, folders opened out. */
+  const rows = useMemo(
+    // A search should reveal matches inside collapsed folders.
+    () => rowsOf(visible, expanded, filter.length > 0),
+    [visible, expanded, filter],
+  );
+  const { listRef, range, reveal: scrollToRow } = useRowWindow(rows.length, ROW);
+
+  /**
+   * Brings the selected row into view.
+   *
+   * Opening its folders is only half of "show me where it is": in a repository
+   * of any size the row it just revealed is as likely as not below the fold,
+   * and a sidebar that has scrolled somewhere else entirely still looks like
+   * nothing happened. The scroll is left alone when the row is already on
+   * screen, so selecting a visible note does not jump the tree, and it happens
+   * once per selection, so scrolling away afterwards sticks.
+   */
+  const shownFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (shownFor.current === activePath) return;
+    const index = activePath ? rows.findIndex((row) => row.node.path === activePath) : -1;
+    if (index === -1) return;
+    shownFor.current = activePath;
+    scrollToRow(index);
+  }, [activePath, rows, scrollToRow]);
+
   if (visible.length === 0) {
     return (
       <p className="px-3 py-6 text-center text-xs text-[var(--fl-muted)]">
@@ -441,15 +474,17 @@ export function FileTree({
   return (
     <>
       <ul
+        ref={listRef}
         role="tree"
         aria-label="Notes"
+        style={range ? { height: rows.length * ROW + EDGE * 2 } : undefined}
         // Dropping on the empty space below the tree moves the dragged thing
         // to the root, which is otherwise only reachable by dragging onto a
         // folder that happens to be at the top level. It grows a ring while a
         // drag is in flight, because an invisible drop target is one nobody
         // finds — the space below the tree looks like padding, not a
         // destination.
-        className={`min-h-full py-1 ${
+        className={`relative min-h-full py-1 ${
           dragging && dropTarget === "" && canDropOn("")
             ? "rounded-lg bg-[var(--fl-elevated)]/40 ring-1 ring-inset ring-[var(--fl-accent)]"
             : ""
@@ -473,30 +508,47 @@ export function FileTree({
           drop("");
         }}
       >
-        {visible.map((node) => (
-          <TreeItem
-            key={node.path}
-            node={node}
-            depth={0}
-            activePath={activePath}
-            expanded={expanded}
-            onToggle={toggle}
-            onOpen={onOpen}
-            onContextMenu={openMenu}
-            dragging={dragging}
-            onDragging={setDragging}
-            canDropOn={canDropOn}
-            onDrop={drop}
-            dropTarget={dropTarget}
-            onDropTarget={setDropTarget}
-            canReorderWith={canReorderWith}
-            reorderTarget={reorderTarget}
-            onReorderTarget={setReorderTarget}
-            onDropBeside={dropBeside}
-            // A search should reveal matches inside collapsed folders.
-            forceOpen={filter.length > 0}
-          />
-        ))}
+        {rows.map((row, index) => {
+          const { node } = row;
+          // The row in flight stays, however far the list scrolls under it: a
+          // browser drops a drag whose element has gone.
+          if (range && (index < range.start || index >= range.end) && node.path !== dragging?.path)
+            return null;
+
+          const isFolder = node.kind === "folder";
+          return (
+            <TreeRow
+              key={row.empty ? `${node.path}/` : node.path}
+              node={node}
+              depth={row.depth}
+              position={row.position}
+              siblings={row.siblings}
+              open={row.open}
+              empty={row.empty}
+              top={range ? index * ROW + EDGE : null}
+              active={!isFolder && node.path === activePath}
+              dropping={isFolder && dropTarget === node.path && canDropOn(node.path)}
+              // Dimmed while it is the thing in flight, so a drag over a deep
+              // tree still says which row left. A folder dims along with
+              // everything inside it.
+              lifted={
+                dragging !== null &&
+                (dragging.path === node.path || node.path.startsWith(`${dragging.path}/`))
+              }
+              insertion={reorderTarget?.path === node.path ? reorderTarget.position : null}
+              onToggle={toggle}
+              onOpen={onOpen}
+              onContextMenu={openMenu}
+              onDragging={setDragging}
+              canDropOn={canDropOn}
+              onDrop={drop}
+              onDropTarget={setDropTarget}
+              canReorderWith={canReorderWith}
+              onReorderTarget={setReorderTarget}
+              onDropBeside={dropBeside}
+            />
+          );
+        })}
       </ul>
 
       {menu && <ContextMenu position={menu.position} items={menuItems} onClose={closeMenu} />}
@@ -506,68 +558,69 @@ export function FileTree({
 
 // ─── One row ────────────────────────────────────────────────────────────────
 
-interface TreeItemProps {
+interface TreeRowProps {
   node: TreeNode;
   depth: number;
-  activePath: string | null;
-  expanded: Set<string>;
+  /** Its place among its siblings, from 1, and how many there are. */
+  position: number;
+  siblings: number;
+  open: boolean;
+  /** The line saying a folder has nothing in it, rather than a file or folder. */
+  empty: boolean;
+  /** Where a windowed tree puts it; null when rows simply follow each other. */
+  top: number | null;
+  active: boolean;
+  dropping: boolean;
+  lifted: boolean;
+  /** Which side of this row a drop would land on, while one is hovering. */
+  insertion: "before" | "after" | null;
   onToggle: (path: string) => void;
   onOpen: (path: string) => void;
   onContextMenu: (
     event: { clientX: number; clientY: number; preventDefault: () => void },
     node: TreeNode,
   ) => void;
-  dragging: DragPayload | null;
   onDragging: (payload: DragPayload | null) => void;
   canDropOn: (folder: string) => boolean;
   onDrop: (folder: string) => void;
-  dropTarget: string | null;
   onDropTarget: (path: string | null) => void;
   /** Whether a drag hovering this row could be reordered against it. */
   canReorderWith: (path: string) => boolean;
-  reorderTarget: { path: string; position: "before" | "after" } | null;
   onReorderTarget: (target: { path: string; position: "before" | "after" } | null) => void;
   onDropBeside: (target: string, position: "before" | "after") => void;
-  forceOpen: boolean;
 }
 
 /**
- * Memoised on the node.
+ * Memoised, and told only about itself.
  *
- * A tree of a few hundred files re-rendered every row whenever anything in the
- * editor changed — the sync status ticking over was enough. Only the rows whose
- * node, selection or open state actually changed redraw now.
+ * Whether it is open, selected or under a drag arrives as a yes or no rather
+ * than as the whole tree's state, so opening one folder redraws one row.
  */
-const TreeItem = memo(function TreeItem({
+const TreeRow = memo(function TreeRow({
   node,
   depth,
-  activePath,
-  expanded,
+  position,
+  siblings,
+  open,
+  empty,
+  top,
+  active,
+  dropping,
+  lifted,
+  insertion,
   onToggle,
   onOpen,
   onContextMenu,
-  dragging,
   onDragging,
   canDropOn,
   onDrop,
-  dropTarget,
   onDropTarget,
   canReorderWith,
-  reorderTarget,
   onReorderTarget,
   onDropBeside,
-  forceOpen,
-}: TreeItemProps) {
-  const open = forceOpen || expanded.has(node.path);
+}: TreeRowProps) {
   const isFolder = node.kind === "folder";
-  const active = !isFolder && node.path === activePath;
-  const dropping = isFolder && dropTarget === node.path && canDropOn(node.path);
-  // Dimmed while it is the thing in flight, so a drag over a deep tree still
-  // says which row left. A folder dims along with everything inside it.
-  const lifted =
-    dragging !== null && (dragging.path === node.path || node.path.startsWith(`${dragging.path}/`));
   const dropFolder = isFolder ? node.path : dirnameOf(node.path);
-  const insertion = reorderTarget?.path === node.path ? reorderTarget.position : null;
 
   /**
    * Which of the two things a drop on this row means.
@@ -602,22 +655,6 @@ const TreeItem = memo(function TreeItem({
     [canReorderWith, node.path, isFolder],
   );
 
-  /**
-   * Brings the selected row into view.
-   *
-   * Opening its folders is only half of "show me where it is": in a repository
-   * of any size the row it just revealed is as likely as not below the fold,
-   * and a sidebar that has scrolled somewhere else entirely still looks like
-   * nothing happened. `nearest` leaves the scroll alone when the row is
-   * already on screen, so selecting a visible note does not jump the tree.
-   * The call itself is optional because jsdom, where the tests run, has no
-   * layout and so does not implement it.
-   */
-  const rowRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (active) rowRef.current?.scrollIntoView?.({ block: "nearest" });
-  }, [active]);
-
   // The whole row is one indent step deeper than its parent. Every row reserves
   // the triangle's width whether or not it has one, so names line up in a
   // column instead of stepping raggedly in and out.
@@ -627,10 +664,33 @@ const TreeItem = memo(function TreeItem({
   // inferred from the chevrons rather than seen.
   const indent = 0.375 + depth * 0.85;
 
+  const place: React.CSSProperties =
+    top === null ? { height: ROW } : { height: ROW, position: "absolute", insetInline: 0, top };
+
+  if (empty) {
+    return (
+      <li role="none" style={place}>
+        <p
+          style={{ paddingLeft: `${indent + 1.5}rem` }}
+          className="py-[5px] text-[12.5px] italic text-[var(--fl-muted)]"
+        >
+          Empty
+        </p>
+      </li>
+    );
+  }
+
   return (
-    <li role="treeitem" aria-expanded={isFolder ? open : undefined} aria-selected={active}>
+    <li
+      role="treeitem"
+      aria-level={depth + 1}
+      aria-posinset={position}
+      aria-setsize={siblings}
+      aria-expanded={isFolder ? open : undefined}
+      aria-selected={active}
+      style={place}
+    >
       <div
-        ref={rowRef}
         className={`relative flex items-center rounded-md pr-1.5 transition-colors ${
           lifted ? "opacity-40" : ""
         } ${
@@ -787,43 +847,6 @@ const TreeItem = memo(function TreeItem({
           </span>
         </button>
       </div>
-
-      {isFolder && open && (node.children?.length ?? 0) === 0 && (
-        <p
-          style={{ paddingLeft: `${indent + 1.5}rem` }}
-          className="py-[5px] text-[12.5px] italic text-[var(--fl-muted)]"
-        >
-          Empty
-        </p>
-      )}
-
-      {isFolder && open && node.children && node.children.length > 0 && (
-        <ul role="group">
-          {node.children.map((child) => (
-            <TreeItem
-              key={child.path}
-              node={child}
-              depth={depth + 1}
-              activePath={activePath}
-              expanded={expanded}
-              onToggle={onToggle}
-              onOpen={onOpen}
-              onContextMenu={onContextMenu}
-              dragging={dragging}
-              onDragging={onDragging}
-              canDropOn={canDropOn}
-              onDrop={onDrop}
-              dropTarget={dropTarget}
-              onDropTarget={onDropTarget}
-              canReorderWith={canReorderWith}
-              reorderTarget={reorderTarget}
-              onReorderTarget={onReorderTarget}
-              onDropBeside={onDropBeside}
-              forceOpen={forceOpen}
-            />
-          ))}
-        </ul>
-      )}
     </li>
   );
 });
@@ -912,6 +935,34 @@ function FileGlyph() {
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
+
+interface Row {
+  node: TreeNode;
+  depth: number;
+  position: number;
+  siblings: number;
+  open: boolean;
+  empty: boolean;
+}
+
+/** The tree, folders opened out, as the flat list it is drawn as. */
+function rowsOf(nodes: readonly TreeNode[], expanded: Set<string>, openAll: boolean): Row[] {
+  const rows: Row[] = [];
+
+  const walk = (list: readonly TreeNode[], depth: number) => {
+    list.forEach((node, index) => {
+      const open = node.kind === "folder" && (openAll || expanded.has(node.path));
+      const row = { node, depth, position: index + 1, siblings: list.length, open, empty: false };
+      rows.push(row);
+      if (!open) return;
+      if (node.children?.length) walk(node.children, depth + 1);
+      else rows.push({ ...row, empty: true });
+    });
+  };
+
+  walk(nodes, 0);
+  return rows;
+}
 
 /** The folder a path sits in. `""` for anything at the repository root. */
 function dirnameOf(path: string): string {

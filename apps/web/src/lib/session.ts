@@ -723,6 +723,64 @@ export async function openValue<T>(
   }
 }
 
+// ─── Signing in to the desktop app ──────────────────────────────────────────
+
+const DESKTOP_PENDING_COOKIE = `${HOST_PREFIX}forkleaf_desktop_pending`;
+const DESKTOP_CODE_COOKIE = `${HOST_PREFIX}forkleaf_desktop_code`;
+const DESKTOP_PURPOSE = "desktop-sign-in";
+/** Long enough to answer "Open ForkLeaf?", and no longer. */
+const DESKTOP_CODE_TTL_SECONDS = 180;
+
+/**
+ * Remembers that a sign-in was started by the desktop app.
+ *
+ * `challenge` is the SHA-256 of a secret only that app holds. It is kept
+ * beside the OAuth state it belongs to, so an attempt abandoned in this
+ * browser can never claim a later, ordinary sign-in.
+ */
+export async function setDesktopPending(state: string, challenge: string): Promise<void> {
+  const store = await cookies();
+  store.set(DESKTOP_PENDING_COOKIE, `${state}.${challenge}`, {
+    ...cookieOptions,
+    maxAge: STATE_TTL_SECONDS,
+  });
+}
+
+/** The challenge waiting on this state, or null. Single use. */
+export async function consumeDesktopPending(state: string | null): Promise<string | null> {
+  const store = await cookies();
+  const [pendingState, challenge] = (store.get(DESKTOP_PENDING_COOKIE)?.value ?? "").split(".");
+  if (!state || !challenge || pendingState !== state) return null;
+  store.delete(DESKTOP_PENDING_COOKIE);
+  return challenge;
+}
+
+/** Holds a finished sign-in for the app that asked, sealed to its challenge. */
+export async function setDesktopCode(session: SessionPayload, challenge: string): Promise<void> {
+  const store = await cookies();
+  const code = await sealValue({ session, challenge }, DESKTOP_PURPOSE, DESKTOP_CODE_TTL_SECONDS);
+  store.set(DESKTOP_CODE_COOKIE, code, { ...cookieOptions, maxAge: DESKTOP_CODE_TTL_SECONDS });
+}
+
+export async function readDesktopCode(): Promise<string | null> {
+  return (await cookies()).get(DESKTOP_CODE_COOKIE)?.value ?? null;
+}
+
+/** The session inside a code, for whoever holds the secret behind it. */
+export async function openDesktopCode(
+  code: string,
+  verifier: string,
+): Promise<SessionPayload | null> {
+  const sealed = await openValue<{ session: SessionPayload; challenge: string }>(
+    code,
+    DESKTOP_PURPOSE,
+  );
+  if (!sealed) return null;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  const challenge = Buffer.from(digest).toString("base64url");
+  return timingSafeEqual(challenge, sealed.challenge) ? sealed.session : null;
+}
+
 const MCP_PENDING_COOKIE = `${HOST_PREFIX}forkleaf_mcp_pending`;
 
 /** Keeps an assistant's authorisation request across the round trip to GitHub. */

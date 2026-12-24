@@ -22,6 +22,14 @@ const CHUNKS = /\d+|\D+/g;
 const ALL_DIGITS = /^\d+$/;
 
 /**
+ * One collator, kept.
+ *
+ * `localeCompare` with options builds a new one on every call, and sorting a
+ * repository of thirty thousand notes makes several hundred thousand calls.
+ */
+const LETTERS = new Intl.Collator(undefined, { sensitivity: "base" });
+
+/**
  * A leading serial number, when a name starts with one — `7` for
  * `7. Capstone Projects`, `null` for `Reconnaissance`.
  *
@@ -53,7 +61,7 @@ export function compareTreeNames(a: string, b: string): number {
     const difference =
       ALL_DIGITS.test(one) && ALL_DIGITS.test(two)
         ? compareNumeric(one, two)
-        : one.localeCompare(two, undefined, { sensitivity: "base" });
+        : LETTERS.compare(one, two);
 
     if (difference !== 0) return difference;
   }

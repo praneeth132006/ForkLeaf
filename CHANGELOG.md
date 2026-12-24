@@ -9,6 +9,27 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Large repositories open quickly
+
+The file list is now kept with the version it was read from, so opening a
+repository that has not changed asks GitHub one small question instead of
+downloading every file name again. The sidebar draws only the rows on screen,
+which makes opening folders and filtering immediate with tens of thousands of
+notes.
+
+### A tour for newcomers
+
+The first time somebody opens the editor, a short tour points out where things
+are. It can be skipped, and taken again from Help or the ⌘K menu.
+
+### A more dependable desktop app
+
+The Mac app is signed properly, so macOS no longer calls it damaged. Signing in
+happens in your own browser, where passkeys and Google work. The window can be
+closed while changes are waiting for GitHub, the menu works with no window open,
+right-click has cut, copy, paste and spelling, and New Note makes a note. Voice
+notes can use the microphone again, in the app and on the site.
+
 ### A security review
 
 ForkLeaf was tested end to end and what turned up was fixed. The site's

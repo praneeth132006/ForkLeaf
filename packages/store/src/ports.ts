@@ -41,7 +41,9 @@ export interface LocalDatabase {
   deleteQueueItem(id: string): Promise<void>;
 
   getTreeCache(workspaceId: string): Promise<TreeNode[] | undefined>;
-  putTreeCache(workspaceId: string, tree: TreeNode[]): Promise<void>;
+  /** The cached tree with the version of the repository it was read from. */
+  getTreeRecord(workspaceId: string): Promise<TreeRecord | undefined>;
+  putTreeCache(workspaceId: string, tree: TreeNode[], version?: string): Promise<void>;
 
   getAsset(id: string): Promise<LocalAsset | undefined>;
   putAsset(asset: LocalAsset): Promise<void>;
@@ -55,6 +57,13 @@ export interface LocalDatabase {
 
   getMeta<T>(key: string): Promise<T | undefined>;
   putMeta<T>(key: string, value: T): Promise<void>;
+}
+
+/** A repository's file tree as it was last read. */
+export interface TreeRecord {
+  tree: TreeNode[];
+  /** The commit it was read at. Absent on trees cached before this was kept. */
+  version?: string;
 }
 
 export interface RemoteCommitInput {
@@ -85,6 +94,15 @@ export interface RemoteCommitResult {
  */
 export interface RemoteGateway {
   listTree(workspaceId: string): Promise<TreeNode[]>;
+  /**
+   * The tree, or only the news that it has not changed since `known`.
+   *
+   * Optional: without it every refresh is a full `listTree`.
+   */
+  listTreeSince?(
+    workspaceId: string,
+    known: string | null,
+  ): Promise<{ version: string; tree: TreeNode[] } | { version: string; unchanged: true }>;
   /**
    * Every file in the repository, notes and images alike.
    *

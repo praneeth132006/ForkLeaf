@@ -6,7 +6,7 @@ name: Desktop release
 # To ship a version: set "version" in apps/desktop/package.json, then push a
 # tag with that number, for example
 #
-#   git tag desktop-v1.0.0 && git push origin desktop-v1.0.0
+#   git tag desktop-v1.0.1 && git push origin desktop-v1.0.1
 #
 # Each tag makes a draft release; check it, then press Publish on GitHub.
 # Running the workflow by hand builds the installers without releasing them,
@@ -66,11 +66,27 @@ jobs:
           WIN_CSC_LINK: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
         run: |
-          # No certificate configured: build unsigned rather than fail.
-          if [ -z "$CSC_LINK" ]; then export CSC_IDENTITY_AUTO_DISCOVERY=false; unset CSC_LINK CSC_KEY_PASSWORD; fi
+          # No certificate configured: sign the Mac app without an identity.
+          # Skipping signing altogether left Electron's own signature on a
+          # changed app, which macOS reports as "damaged" with no way past it.
+          extra=()
+          if [ -z "$CSC_LINK" ]; then
+            export CSC_IDENTITY_AUTO_DISCOVERY=false; unset CSC_LINK CSC_KEY_PASSWORD
+            if [ "$RUNNER_OS" = "macOS" ]; then extra=(-c.mac.identity=- -c.mac.hardenedRuntime=false); fi
+          fi
           if [ -z "$WIN_CSC_LINK" ]; then unset WIN_CSC_LINK WIN_CSC_KEY_PASSWORD; fi
           if [ "${{ github.event_name }}" = "push" ]; then publish=always; else publish=never; fi
-          npx electron-builder ${{ matrix.flag }} --publish "$publish"
+          npx electron-builder ${{ matrix.flag }} ${extra[@]+"${extra[@]}"} --publish "$publish"
+
+      # The release is still a draft here, so a bad build is never published.
+      - name: Check that macOS will accept the app
+        if: runner.os == 'macOS'
+        working-directory: apps/desktop
+        run: |
+          for app in release/mac*/ForkLeaf.app; do
+            echo "$app"
+            codesign --verify --deep --strict --verbose=2 "$app"
+          done
 
       - name: Keep the installers on the run
         if: github.event_name == 'workflow_dispatch'

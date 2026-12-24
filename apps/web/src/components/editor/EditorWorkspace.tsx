@@ -231,6 +231,9 @@ import { useColumnWidth } from "@/hooks/useColumnWidth";
 import { EditorSidebar } from "@/components/EditorSidebar";
 import { EditorRightPanel } from "@/components/EditorRightPanel";
 import { AssistantPanel } from "@/components/AssistantPanel";
+import { Walkthrough } from "@/components/Walkthrough";
+import { useWalkthrough } from "@/hooks/useWalkthrough";
+import { walkthroughSteps } from "@/lib/walkthrough";
 import { ConversationPanel } from "@/components/ConversationPanel";
 import { SidePanelTabs, type SideView } from "@/components/SidePanelTabs";
 import { useNoteConversation, type ConversationTarget } from "@/hooks/useNoteConversation";
@@ -2870,6 +2873,33 @@ export function EditorWorkspace() {
     [notebook, topLevelName],
   );
 
+  /**
+   * "New note" from outside the page: the desktop app's menu sends an event,
+   * and the installed app's icon shortcut opens `?new=1`.
+   */
+  const createHere = useRef(() => {});
+  useEffect(() => {
+    createHere.current = () => handleCreate(currentFolder);
+  });
+  useEffect(() => {
+    const onNew = () => createHere.current();
+    window.addEventListener("forkleaf:new-note", onNew);
+    return () => window.removeEventListener("forkleaf:new-note", onNew);
+  }, []);
+  const askedForNew = searchParams.get("new") === "1";
+  useEffect(() => {
+    if (!askedForNew || notebookLoading) return;
+    createHere.current();
+    // Answered, so a reload does not ask again.
+    router.replace("/editor");
+  }, [askedForNew, notebookLoading, router]);
+
+  const { touring, startTour, closeTour } = useWalkthrough({
+    quiet: notebookLoading || saveKey !== "",
+    workspaces: notebook.workspaces,
+    loadNotes: loadNotesForSave,
+  });
+
   const handleRename = useCallback(
     (path: string) => {
       const currentName = (path.split("/").pop() ?? path).replace(/\.mdx?$/i, "");
@@ -3926,6 +3956,13 @@ export function EditorWorkspace() {
         hint: "⌘⇧?",
         run: () => setDialog("help"),
       },
+      {
+        id: "walkthrough",
+        label: "Take the tour",
+        group: "View",
+        keywords: "walkthrough guide intro onboarding getting started new",
+        run: startTour,
+      },
     ];
 
     // Actions that need a note to act on are absent rather than disabled: a
@@ -4702,6 +4739,7 @@ export function EditorWorkspace() {
 
     return list;
   }, [
+    startTour,
     claimsOn,
     toggleClaims,
     spellingOn,
@@ -5326,6 +5364,7 @@ export function EditorWorkspace() {
                 type="button"
                 onClick={() => setDrawer((open) => (open === "files" ? null : "files"))}
                 aria-expanded={drawer === "files"}
+                data-tour="files"
                 aria-label="Notes and folders"
                 className="shrink-0 rounded-lg p-1.5 text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)] md:hidden"
               >
@@ -5352,6 +5391,7 @@ export function EditorWorkspace() {
 
               {note ? (
                 <div
+                  data-tour="modes"
                   role="tablist"
                   aria-label="Editor mode"
                   className="flex shrink-0 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] p-0.5"
@@ -5386,6 +5426,7 @@ export function EditorWorkspace() {
                 {/* Search reads as the way into everything, which it is: notes
                   first, then every command in the editor. */}
                 <button
+                  data-tour="search"
                   type="button"
                   onClick={() => setPaletteOpen(true)}
                   title="Search notes and commands (⌘K)"
@@ -5458,6 +5499,7 @@ export function EditorWorkspace() {
                 )}
 
                 <button
+                  data-tour="tools"
                   type="button"
                   onClick={() => setDialog("tools")}
                   title="Every tool in the editor, as buttons"
@@ -5509,7 +5551,7 @@ export function EditorWorkspace() {
                   </IconButton>
                 )}
 
-                <IconButton onClick={() => setDialog("help")} label="Help (⌘⇧?)">
+                <IconButton tour="help" onClick={() => setDialog("help")} label="Help (⌘⇧?)">
                   <svg
                     viewBox="0 0 16 16"
                     className="h-4 w-4"
@@ -5569,6 +5611,7 @@ export function EditorWorkspace() {
 
                 <IconButton
                   onClick={() => toggleSide("assistant")}
+                  tour="assistant"
                   label="Assistant (⌥⌘A)"
                   className={sidePanelShowing ? "lg:hidden" : ""}
                 >
@@ -5792,6 +5835,7 @@ export function EditorWorkspace() {
 
             {/* ── Canvas ───────────────────────────────────────────────── */}
             <div
+              data-tour="writing"
               ref={(element) => {
                 canvasRef.current = element;
                 setCanvasElement(element);
@@ -6204,9 +6248,20 @@ export function EditorWorkspace() {
         />
       )}
 
+      {touring && !dialog && !prompt && (
+        <Walkthrough
+          steps={walkthroughSteps({ local: workspace?.isLocal ?? true })}
+          onClose={closeTour}
+        />
+      )}
+
       {openDialog === "help" && (
         <HelpDialog
           onClose={() => setDialog(null)}
+          onTakeTour={() => {
+            setDialog(null);
+            startTour();
+          }}
           user={user}
           workspace={workspace}
           githubAvailable={notebook.session?.githubAvailable ?? false}
@@ -7235,6 +7290,7 @@ function IconButton({
   label,
   children,
   className = "",
+  tour,
 }: {
   as?: "button" | "a";
   href?: string;
@@ -7242,6 +7298,8 @@ function IconButton({
   label: string;
   children: React.ReactNode;
   className?: string;
+  /** The name the walkthrough knows this button by. */
+  tour?: string;
 }) {
   // The caller's display utility has to win. Tailwind resolves a conflict by
   // which class comes later in the generated stylesheet, not by the order they
@@ -7270,7 +7328,14 @@ function IconButton({
   }
 
   return (
-    <button type="button" onClick={onClick} title={label} aria-label={label} className={shared}>
+    <button
+      type="button"
+      data-tour={tour}
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className={shared}
+    >
       {children}
     </button>
   );
@@ -7296,7 +7361,12 @@ function EmptyState({
           : "Create your first note. It saves to this device instantly, and to your GitHub repository once you connect one."}
       </p>
       <div className="flex flex-wrap items-center justify-center gap-2">
-        <button type="button" onClick={onCreate} className="fl-btn fl-btn-primary !py-2.5">
+        <button
+          type="button"
+          data-tour="new-note"
+          onClick={onCreate}
+          className="fl-btn fl-btn-primary !py-2.5"
+        >
           New note
         </button>
         <button type="button" onClick={onHelp} className="fl-btn fl-btn-ghost !py-2.5">

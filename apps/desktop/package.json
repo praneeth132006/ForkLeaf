@@ -1,7 +1,7 @@
 {
   "name": "@forkleaf/desktop",
   "productName": "ForkLeaf",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "ForkLeaf for macOS, Windows and Linux: the notes editor in its own window.",
   "author": "ForkLeaf",
@@ -16,7 +16,8 @@
     "dist": "electron-builder",
     "dist:mac": "electron-builder --mac",
     "dist:win": "electron-builder --win",
-    "dist:linux": "electron-builder --linux"
+    "dist:linux": "electron-builder --linux",
+    "dist:mac:unsigned": "electron-builder --mac -c.mac.identity=- -c.mac.hardenedRuntime=false"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
@@ -72,7 +73,12 @@
           ]
         }
       ],
-      "artifactName": "ForkLeaf-${version}-mac-${arch}.${ext}"
+      "artifactName": "ForkLeaf-${version}-mac-${arch}.${ext}",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "ForkLeaf uses the microphone when you record a voice note."
+      },
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist"
     },
     "dmg": {
       "title": "ForkLeaf ${version}"
@@ -108,7 +114,15 @@
       "maintainer": "ForkLeaf <support@forkleaf.in>",
       "synopsis": "Markdown notes in your own GitHub repositories",
       "artifactName": "ForkLeaf-${version}-linux-${arch}.${ext}"
-    }
+    },
+    "protocols": [
+      {
+        "name": "ForkLeaf",
+        "schemes": [
+          "forkleaf"
+        ]
+      }
+    ]
   },
   "desktopName": "forkleaf.desktop"
 }

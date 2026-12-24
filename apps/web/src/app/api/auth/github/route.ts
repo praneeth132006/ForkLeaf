@@ -2,7 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 import { appUrl, safeReturnPath } from "@/lib/app-url";
 import { clientKey } from "@/lib/rate-limit";
 import { sharedStore } from "@/lib/shared-store";
-import { createOAuthState, githubOAuthConfigured, setReturnPath } from "@/lib/session";
+import {
+  createOAuthState,
+  githubOAuthConfigured,
+  setDesktopPending,
+  setReturnPath,
+} from "@/lib/session";
 
 /**
  * Starts the GitHub OAuth flow.
@@ -58,6 +63,11 @@ export async function GET(request: NextRequest) {
   // note nowhere in sight reads as though the sign-in went somewhere else.
   // Validated here, so nothing but a path on this deployment can be stored.
   await setReturnPath(safeReturnPath(new URL(request.url).searchParams.get("next")));
+
+  // The desktop app signs in through this browser and sends the hash of a
+  // secret it kept. See `openDesktopCode`.
+  const desktop = new URL(request.url).searchParams.get("desktop");
+  if (desktop && /^[A-Za-z0-9_-]{43}$/.test(desktop)) await setDesktopPending(state, desktop);
 
   const authorize = new URL("https://github.com/login/oauth/authorize");
   authorize.searchParams.set("client_id", process.env.GITHUB_OAUTH_CLIENT_ID!);

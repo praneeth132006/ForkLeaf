@@ -89,6 +89,12 @@ export function DesktopDownload({ className = "" }: { className?: string }) {
           </a>
         </span>
       ))}
+      {platform === "mac" && (
+        <span className="basis-full text-[12px]">
+          If macOS will not open it the first time, go to System Settings, then Privacy &amp;
+          Security, and choose Open Anyway.
+        </span>
+      )}
     </p>
   );
 }

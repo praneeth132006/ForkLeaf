@@ -7,7 +7,7 @@ import type {
   TreeNode,
   Workspace,
 } from "@forkleaf/types";
-import type { LocalDatabase } from "./ports";
+import type { LocalDatabase, TreeRecord } from "./ports";
 import { tabChannel, type TabChannel } from "./tab-channel";
 
 /**
@@ -34,7 +34,7 @@ interface ForkLeafSchema extends DBSchema {
   };
   trees: {
     key: string;
-    value: { workspaceId: string; tree: TreeNode[] };
+    value: { workspaceId: string; tree: TreeNode[]; version?: string };
   };
   assets: {
     key: string;
@@ -395,8 +395,13 @@ export class IndexedDbDatabase implements LocalDatabase {
     return row?.tree;
   }
 
-  async putTreeCache(workspaceId: string, tree: TreeNode[]): Promise<void> {
-    await (await this.db).put("trees", { workspaceId, tree });
+  async getTreeRecord(workspaceId: string): Promise<TreeRecord | undefined> {
+    const row = await (await this.db).get("trees", workspaceId);
+    return row && { tree: row.tree, ...(row.version ? { version: row.version } : {}) };
+  }
+
+  async putTreeCache(workspaceId: string, tree: TreeNode[], version?: string): Promise<void> {
+    await (await this.db).put("trees", { workspaceId, tree, ...(version ? { version } : {}) });
   }
 
   async getAsset(id: string): Promise<LocalAsset | undefined> {

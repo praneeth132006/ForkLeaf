@@ -979,6 +979,47 @@ describe("listTree at a ref", () => {
   });
 });
 
+describe("listTreeSince", () => {
+  const listing = (sha: string) => ({
+    sha,
+    truncated: false,
+    tree: [{ path: "a.md", type: "blob", sha: "b1", size: 10 }],
+  });
+
+  it("reads a branch by name, once, when nothing is known", async () => {
+    const { calls, fetchImpl } = fakeGitHub({
+      "GET /repos/octo/notes/git/trees/heads%2Fmain?recursive=1": listing("head-sha"),
+    });
+    const answer = await new GitHubClient({ token: "t", fetch: fetchImpl }).listTreeSince(
+      repo,
+      null,
+    );
+    expect(answer).toMatchObject({ version: "head-sha", tree: [{ path: "a.md" }] });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("does not list the files again when the branch has not moved", async () => {
+    const { calls, fetchImpl } = fakeGitHub({});
+    const answer = await new GitHubClient({ token: "t", fetch: fetchImpl }).listTreeSince(
+      repo,
+      "head-sha",
+    );
+    expect(answer).toEqual({ version: "head-sha", unchanged: true });
+    expect(calls.some((call) => call.url.includes("git/trees"))).toBe(false);
+  });
+
+  it("lists the new head when it has", async () => {
+    const { fetchImpl } = fakeGitHub({
+      "GET /repos/octo/notes/git/trees/head-sha?recursive=1": listing("head-sha"),
+    });
+    const answer = await new GitHubClient({ token: "t", fetch: fetchImpl }).listTreeSince(
+      repo,
+      "older-sha",
+    );
+    expect(answer).toMatchObject({ version: "head-sha", tree: [{ path: "a.md" }] });
+  });
+});
+
 /**
  * The author's side of "suggest an edit": a reader has opened one of these
  * from a fork, and until now the only place to find out was github.com.

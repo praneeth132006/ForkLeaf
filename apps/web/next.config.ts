@@ -54,8 +54,10 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           {
             key: "Permissions-Policy",
+            // The microphone is for voice notes, on ForkLeaf's own pages. The
+            // browser still asks before the first recording.
             value:
-              "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+              "camera=(), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()",
           },
         ],
       },

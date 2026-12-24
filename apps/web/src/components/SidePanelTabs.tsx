@@ -82,6 +82,7 @@ export function SidePanelTabs({
         return (
           <button
             key={item.id}
+            data-tour={item.id === "assistant" ? "assistant" : undefined}
             ref={(element) => {
               tabs.current[index] = element;
             }}

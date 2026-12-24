@@ -15,6 +15,8 @@ export interface HelpDialogProps {
   githubAvailable: boolean;
   onSignIn: () => void;
   onConnectRepo: () => void;
+  /** Starts the tour of the editor. */
+  onTakeTour?: () => void;
   /** Opens the setup for Claude Code, Cursor and VS Code. */
   onConnectAssistant?: () => void;
   /** The tab to open on. */
@@ -50,6 +52,7 @@ export function HelpDialog({
   githubAvailable,
   onSignIn,
   onConnectRepo,
+  onTakeTour,
   onConnectAssistant,
   initialTab = "start",
 }: HelpDialogProps) {
@@ -82,6 +85,11 @@ export function HelpDialog({
 
       {tab === "start" && (
         <Section>
+          {onTakeTour && (
+            <button type="button" onClick={onTakeTour} className="fl-btn fl-btn-ghost mb-4">
+              Take the tour
+            </button>
+          )}
           <Step n={1} title="Write something">
             You do not need an account. Notes are saved to this browser immediately — the status bar
             at the bottom says <Mono>Saved on this device</Mono> when that has happened.

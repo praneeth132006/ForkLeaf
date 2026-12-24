@@ -46,6 +46,7 @@ process.env.SESSION_SECRET = "a-test-secret-that-is-certainly-long-enough";
 import { TokenRefused } from "@/lib/github-oauth";
 import {
   clearSessionCookie,
+  consumeDesktopPending,
   consumeOAuthState,
   createOAuthState,
   decryptSession,
@@ -54,8 +55,12 @@ import {
   getLiveSession,
   getSession,
   listSessions,
+  openDesktopCode,
+  readDesktopCode,
   sealValue,
   setActiveAccount,
+  setDesktopCode,
+  setDesktopPending,
   setSessionCookie,
 } from "./session";
 import { EncryptJWT } from "jose";
@@ -516,5 +521,37 @@ describe("cookies a neighbouring host could have written", () => {
     // forty envelopes to find that out.
     expect(await listSessions()).toHaveLength(0);
     expect((await getSession())?.token).toBe("old-token");
+  });
+});
+
+describe("signing in to the desktop app", () => {
+  const session = {
+    token: "gho_x",
+    scope: "repo",
+    user: { id: 7, login: "octo", name: null, avatarUrl: "" },
+  } as unknown as Parameters<typeof setDesktopCode>[0];
+  const challengeOf = async (verifier: string) =>
+    Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))).toString(
+      "base64url",
+    );
+
+  beforeEach(() => store.clear());
+
+  it("opens the code only for whoever holds the secret", async () => {
+    await setDesktopCode(session, await challengeOf("the-secret"));
+    const code = (await readDesktopCode())!;
+    expect(await openDesktopCode(code, "a-guess")).toBeNull();
+    expect((await openDesktopCode(code, "the-secret"))?.token).toBe("gho_x");
+  });
+
+  it("does not take any other sealed value for a code", async () => {
+    expect(await openDesktopCode(await encryptSession(session), "the-secret")).toBeNull();
+  });
+
+  it("belongs to one sign-in attempt, once", async () => {
+    await setDesktopPending("state-1", "challenge");
+    expect(await consumeDesktopPending("state-2")).toBeNull();
+    expect(await consumeDesktopPending("state-1")).toBe("challenge");
+    expect(await consumeDesktopPending("state-1")).toBeNull();
   });
 });

@@ -134,7 +134,10 @@ export function EditorStatusBar({
   // sideways only: the sync panel and the menus open upward out of this bar,
   // and `overflow-hidden` cut them off entirely, so clicking did nothing visible.
   return (
-    <footer className="flex h-8 min-w-0 shrink-0 items-center gap-3 overflow-x-clip overflow-y-visible whitespace-nowrap px-4 text-[0.7rem] text-[var(--fl-muted)]">
+    <footer
+      data-tour="sync"
+      className="flex h-8 min-w-0 shrink-0 items-center gap-3 overflow-x-clip overflow-y-visible whitespace-nowrap px-4 text-[0.7rem] text-[var(--fl-muted)]"
+    >
       {failing ? (
         <SyncProblem
           sync={sync}
