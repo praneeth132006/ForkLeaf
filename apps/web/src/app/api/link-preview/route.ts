@@ -2,6 +2,7 @@ import { type NextRequest } from "next/server";
 import { handle, ApiError } from "@/lib/api-helpers";
 import { getSession } from "@/lib/session";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { metaTags, readHtmlHead, titleText } from "@/lib/html-head";
 import { assertPublicUrl, UnsafeUrlError, fetchPublic } from "@/lib/safe-fetch";
 
 /**
@@ -76,33 +77,6 @@ async function fetchChecked(start: URL, signal: AbortSignal): Promise<Response |
   return null;
 }
 
-/** The head of an HTML document, and no more of it than that. */
-async function readHead(response: Response): Promise<string | null> {
-  const type = response.headers.get("content-type") ?? "";
-  if (!type.includes("html")) return null;
-
-  const reader = response.body?.getReader();
-  if (!reader) return null;
-
-  const decoder = new TextDecoder();
-  let html = "";
-
-  try {
-    while (html.length < MAX_HTML_BYTES) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      html += decoder.decode(value, { stream: true });
-      // The body can be megabytes and holds nothing this route wants.
-      if (/<\/head>/i.test(html)) break;
-    }
-  } finally {
-    await reader.cancel().catch(() => {});
-  }
-
-  return html;
-}
-
 /** Entities that appear in real titles. Not a parser, and does not need to be. */
 function decodeEntities(text: string): string {
   return text
@@ -131,7 +105,7 @@ function tidy(text: string, limit: number): string | null {
 function metaContent(head: string, keys: string[]): string | null {
   const wanted = new Set(keys.map((key) => key.toLowerCase()));
 
-  for (const tag of head.match(/<meta\b[^>]*>/gi) ?? []) {
+  for (const tag of metaTags(head)) {
     const key = /\b(?:property|name)\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1]?.toLowerCase();
     if (!key || !wanted.has(key)) continue;
 
@@ -212,7 +186,9 @@ export async function GET(request: NextRequest) {
 
     try {
       const head = await fetchChecked(url, controller.signal)
-        .then((response) => (response && response.ok ? readHead(response) : null))
+        .then((response) =>
+          response && response.ok ? readHtmlHead(response, MAX_HTML_BYTES) : null,
+        )
         .catch(() => null);
 
       // A page that could not be read is still worth a card: the host and the
@@ -222,8 +198,7 @@ export async function GET(request: NextRequest) {
       const preview: LinkPreview = {
         url: url.toString(),
         title: head
-          ? (metaContent(head, ["og:title", "twitter:title"]) ??
-            tidy(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(head)?.[1] ?? "", 200))
+          ? (metaContent(head, ["og:title", "twitter:title"]) ?? tidy(titleText(head) ?? "", 200))
           : null,
         description: head
           ? metaContent(head, ["description", "og:description", "twitter:description"])

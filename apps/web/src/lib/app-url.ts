@@ -72,6 +72,9 @@ export function safeReturnPath(value: string | null | undefined): string | null 
     // a path once escapes are resolved.
     const url = new URL(value, "https://forkleaf.invalid");
     if (url.origin !== "https://forkleaf.invalid") return null;
+    // Checked again after parsing: `/.//evil.com` is one slash going in and
+    // `//evil.com`, another site, once the dot segment is resolved away.
+    if (url.pathname.startsWith("//")) return null;
     return `${url.pathname}${url.search}`;
   } catch {
     return null;

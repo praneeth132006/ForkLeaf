@@ -23,6 +23,16 @@ describe("safeReturnPath", () => {
     expect(safeReturnPath("javascript:alert(1)")).toBeNull();
   });
 
+  it("refuses another site that only appears once dot segments are resolved", () => {
+    for (const path of [
+      "/.//evil.example",
+      "/%2e//evil.example",
+      "/x/..//evil.example",
+      "/./\\evil.example",
+    ])
+      expect(safeReturnPath(path)).toBeNull();
+  });
+
   it("refuses anything that could split a header", () => {
     expect(safeReturnPath("/editor\r\nSet-Cookie: a=b")).toBeNull();
   });

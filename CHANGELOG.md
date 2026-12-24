@@ -9,6 +9,15 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### A security review
+
+ForkLeaf was tested end to end and what turned up was fixed. The site's
+protective headers now apply to every request, signing in can only ever return
+you to ForkLeaf, and a page or a public notebook written to stall the server is
+given up on instead. Pictures in the assistant's answers are no longer fetched,
+because an address could be made to carry a note's words away. The desktop app
+grants permissions such as the microphone to ForkLeaf's own pages only.
+
 ### Underline, on and off
 
 Text pasted from a web page could arrive underlined with no button to take the

@@ -22,16 +22,16 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       # 22, not 20: GitHub is retiring the Node 20 runtime, and every action
       # pinned to it now runs on 24 with a deprecation warning regardless of
       # what this says. 22 is the current LTS and satisfies the `engines`
       # floor in package.json, so what CI runs is a version somebody could
       # actually be developing on.
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: pnpm

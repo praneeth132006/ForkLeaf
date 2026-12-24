@@ -179,7 +179,10 @@ export async function POST(request: NextRequest) {
     } catch (error) {
       // A run that could not happen is reported as a result with a reason
       // rather than as a failed request: the note should record the attempt.
+      // The reason itself is for the log: it can name this server's own
+      // account, and the note it would be written into may be public.
       const reason = error instanceof Error ? error.message : "the sandbox failed";
+      console.error("[forkleaf] A code block could not be run:", reason);
 
       return {
         stdout: "",
@@ -190,7 +193,7 @@ export async function POST(request: NextRequest) {
         ranAt: new Date().toISOString(),
         failure: /timed?.?out/i.test(reason)
           ? `timed out after ${RUN_TIMEOUT_MS / 1000}s`
-          : `could not run — ${reason}`,
+          : "could not run — the sandbox could not be used",
       };
     } finally {
       // The VM bills for as long as it lives, so it is never left behind.

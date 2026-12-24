@@ -15,14 +15,15 @@
  * Set FORKLEAF_URL to point the app at another deployment, or at
  * http://localhost:3000 while developing (`pnpm start:local`).
  */
-import { app, BrowserWindow, Menu, dialog, nativeTheme, shell } from "electron";
+import { app, BrowserWindow, Menu, dialog, nativeTheme, session, shell } from "electron";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP_URL = new URL(process.env.FORKLEAF_URL || "https://www.forkleaf.in");
 const START_PATH = "/editor";
+const OFFLINE_PAGE = join(HERE, "offline.html");
 
 /**
  * Hosts allowed to load inside the window, besides ForkLeaf itself.
@@ -33,6 +34,20 @@ const START_PATH = "/editor";
  * the user's browser, where they expect a web page to be.
  */
 const SIGN_IN_HOSTS = new Set(["github.com"]);
+
+/**
+ * What a page in the window may ask this computer for, and only ForkLeaf's own
+ * pages. Electron says yes to every request from every page unless told
+ * otherwise, and GitHub's sign-in pages load in this window too.
+ */
+const ALLOWED_PERMISSIONS = new Set([
+  "clipboard-read",
+  "clipboard-sanitized-write",
+  "fileSystem",
+  "fullscreen",
+  "media", // voice notes: the microphone, never the camera
+  "notifications",
+]);
 
 /** Only one ForkLeaf at a time: a second launch brings the first one forward. */
 if (!app.requestSingleInstanceLock()) {
@@ -47,6 +62,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     Menu.setApplicationMenu(buildMenu());
+    limitPermissions();
     createWindow();
     checkForUpdates();
 
@@ -59,6 +75,17 @@ if (!app.requestSingleInstanceLock()) {
   app.on("window-all-closed", () => {
     if (process.platform !== "darwin") app.quit();
   });
+}
+
+function limitPermissions() {
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, answer, details) => {
+    const camera = permission === "media" && details.mediaTypes?.includes("video");
+    answer(!camera && ALLOWED_PERMISSIONS.has(permission) && isAppUrl(details.requestingUrl));
+  });
+  session.defaultSession.setPermissionCheckHandler(
+    (_contents, permission, origin, details) =>
+      ALLOWED_PERMISSIONS.has(permission) && details.mediaType !== "video" && isAppUrl(origin),
+  );
 }
 
 function createWindow() {
@@ -100,7 +127,7 @@ function createWindow() {
 
   // Navigation in place: the same rule.
   window.webContents.on("will-navigate", (event, url) => {
-    if (isAppUrl(url) || isSignInUrl(url) || url.startsWith("file:")) return;
+    if (isAppUrl(url) || isSignInUrl(url) || isOfflinePage(url)) return;
     event.preventDefault();
     openExternally(url);
   });
@@ -110,7 +137,7 @@ function createWindow() {
   window.webContents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
     if (!isMainFrame || code === -3 /* ERR_ABORTED: a redirect, not a failure */) return;
     const retry = isAppUrl(url) ? url : new URL(START_PATH, APP_URL).toString();
-    void window.loadFile(join(HERE, "offline.html"), {
+    void window.loadFile(OFFLINE_PAGE, {
       query: { retry, reason: description },
     });
   });
@@ -125,6 +152,11 @@ function isAppUrl(url) {
   } catch {
     return false;
   }
+}
+
+/** The one file the window ever shows. Any other file on the disk is refused. */
+function isOfflinePage(url) {
+  return url.split(/[?#]/)[0] === pathToFileURL(OFFLINE_PAGE).href;
 }
 
 function isSignInUrl(url) {
