@@ -1,6 +1,6 @@
 import { visit } from "unist-util-visit";
 import type { Root as MdastRoot, Text as MdastText, PhrasingContent, Parent } from "mdast";
-import { basename, isMarkdownPath, stripExtension } from "./paths";
+import { basename, foldAccents, isMarkdownPath, stripExtension } from "./paths";
 
 /**
  * `[[wikilink]]` support — the syntax that turns a folder of markdown files
@@ -41,6 +41,15 @@ export interface WikiLink {
 export interface LinkCandidate {
   path: string;
   title: string;
+  /** Other names the note answers to: `aliases:` in its properties. */
+  aliases?: readonly string[];
+}
+
+/** The `aliases` (or `alias`) property, as Obsidian writes it: a list or one line. */
+export function aliasesOf(frontmatter: Record<string, unknown>): string[] {
+  const value = frontmatter.aliases ?? frontmatter.alias;
+  const list = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
+  return list.map((alias) => String(alias ?? "").trim()).filter(Boolean);
 }
 
 /**
@@ -123,9 +132,7 @@ export function wikilinkTargets(markdown: string): string[] {
  * common way a wikilink implementation feels broken.
  */
 function fold(value: string): string {
-  return value
-    .normalize("NFKD")
-    .replace(/\p{Diacritic}/gu, "")
+  return foldAccents(value)
     .toLowerCase()
     .replace(/[\s_]+/g, "-")
     .replace(/-{2,}/g, "-")
@@ -141,7 +148,10 @@ function fold(value: string): string {
  *   1. the literal path, with or without its extension
  *   2. the same, ignoring case and separator style
  *   3. the filename alone — `[[roadmap]]` finding `projects/roadmap.md`
- *   4. the note's title
+ *   4. the end of a path — `[[Archive/Index]]` finding `old/Archive/Index.md`,
+ *      which is where a notebook imported into a folder ends up
+ *   5. the note's title
+ *   6. one of its aliases
  *
  * Ambiguity resolves to the shortest path, which is the one nearest the root
  * and, in practice, the one someone typing a bare name meant.
@@ -171,6 +181,7 @@ export function createLinkResolver(
   const byFoldedPath = new Map<string, LinkCandidate[]>();
   const byFilename = new Map<string, LinkCandidate[]>();
   const byTitle = new Map<string, LinkCandidate[]>();
+  const byAlias = new Map<string, LinkCandidate[]>();
   const foldedTitles = new Map<LinkCandidate, string>();
 
   const add = (table: Map<string, LinkCandidate[]>, key: string, candidate: LinkCandidate) => {
@@ -188,6 +199,7 @@ export function createLinkResolver(
     add(byFoldedPath, fold(stripped), candidate);
     add(byFilename, fold(stripExtension(basename(candidate.path))), candidate);
     add(byTitle, foldedTitle, candidate);
+    for (const alias of candidate.aliases ?? []) add(byAlias, fold(alias), candidate);
   }
 
   return (target) => {
@@ -198,7 +210,13 @@ export function createLinkResolver(
       byPath.get(stripExtension(wanted)),
       byFoldedPath.get(foldedTarget),
       byFilename.get(foldedTarget),
+      foldedTarget.includes("/")
+        ? byFilename
+            .get(foldedTarget.slice(foldedTarget.lastIndexOf("/") + 1))
+            ?.filter(({ path }) => fold(stripExtension(path)).endsWith(`/${foldedTarget}`))
+        : undefined,
       byTitle.get(foldedTarget),
+      byAlias.get(foldedTarget),
     ];
 
     for (const hits of tiers) {

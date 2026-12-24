@@ -1,4 +1,4 @@
-import { parseCardLine } from "@forkleaf/markdown-engine";
+import { foldForSearch, parseCardLine } from "@forkleaf/markdown-engine";
 import { dateStamp } from "@/lib/templates";
 import { diagramCards } from "@/lib/diagram-cards";
 import { memoryFromSm2, nextInterval, remember, type FsrsGrade } from "@/lib/fsrs";
@@ -486,11 +486,7 @@ export function formatSchedule(schedule: Schedule): string {
 
 /** Letters and digits only, lower case, accents dropped. */
 function letters(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, "");
+  return foldForSearch(text).replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
 }
 
 /** Edit distance, giving up once it is past `limit`. */

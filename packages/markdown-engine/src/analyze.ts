@@ -87,7 +87,7 @@ export interface DocumentStats {
   readingMinutes: number;
 }
 
-const WORD_RE = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
+const WORD_RE = /[\p{L}\p{N}][\p{L}\p{M}\p{N}\u200c\u200d'’-]*/gu;
 /**
  * The markup a coloured highlight or an underline is written as.
  *

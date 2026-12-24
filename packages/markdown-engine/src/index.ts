@@ -38,6 +38,7 @@ export {
 
 export {
   extractWikilinks,
+  aliasesOf,
   wikilinkTargets,
   resolveWikilink,
   createLinkResolver,
@@ -54,6 +55,7 @@ export {
   type WikilinkResolver,
 } from "./wikilinks";
 
+export { retargetLinks } from "./retarget";
 export { referencedPaths, removeReferencesTo } from "./references";
 
 export {
@@ -65,6 +67,8 @@ export {
   stripExtension,
   isMarkdownPath,
   slugifyFilename,
+  foldAccents,
+  foldForSearch,
   uniquePath,
   isInsideFolder,
   relativeToDirectory,

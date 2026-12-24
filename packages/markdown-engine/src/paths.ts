@@ -52,6 +52,26 @@ export function isMarkdownPath(path: string): boolean {
 }
 
 /**
+ * Drops the accents from Latin letters, and only from those.
+ *
+ * "Café" and "Cafe" are one word to anybody typing a filename. In other scripts
+ * the same marks are part of the letter: without them プログラミング becomes
+ * フロクラミンク and हिन्दी loses its vowels, which are different words. The text is
+ * put back together (NFC) at the end, the form filesystems and git compare.
+ */
+export function foldAccents(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/(\p{Script=Latin})\p{M}+/gu, "$1")
+    .normalize("NFC");
+}
+
+/** For matching what somebody typed: case, accents and joiners make no difference. */
+export function foldForSearch(text: string): string {
+  return foldAccents(text).toLowerCase();
+}
+
+/**
  * Turns a free-text note title into a safe filename segment.
  *
  * Uses an allowlist rather than a denylist: a denylist of "illegal on Windows"
@@ -59,11 +79,10 @@ export function isMarkdownPath(path: string): boolean {
  * thing in this app that has to survive being cloned onto any OS.
  */
 export function slugifyFilename(title: string): string {
-  const cleaned = title
-    // Decompose accents so "Café" becomes "Cafe" instead of being stripped.
-    .normalize("NFKD")
-    .replace(/\p{Diacritic}/gu, "")
-    .replace(/[^\p{L}\p{N}._-]+/gu, "-")
+  const cleaned = foldAccents(title)
+    // Vowel signs (\p{M}) and the two joiners spell words in Indic scripts,
+    // Arabic and Persian; they are not separators.
+    .replace(/[^\p{L}\p{M}\p{N}\u200c\u200d._-]+/gu, "-")
     .replace(/-{2,}/g, "-")
     .replace(/^[-._]+|[-._]+$/g, "")
     .toLowerCase();

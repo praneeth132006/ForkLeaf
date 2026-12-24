@@ -184,6 +184,20 @@ export function rewriteRelativeLinks(
       : repoPath;
   };
 
+  return mapRelativeTargets(markdown, (path) => {
+    const repoPath = resolveFromNote(fromPath, path);
+    return repoPath ? relativeFromNote(toPath, after(repoPath)) : null;
+  });
+}
+
+/**
+ * Runs every relative link and image in a note through `change`, which gets the
+ * path without its `#fragment` and answers with a new one, or null to leave it.
+ */
+export function mapRelativeTargets(
+  markdown: string,
+  change: (path: string) => string | null,
+): string {
   const fenced = fencedRanges(markdown);
   const inFence = (index: number) => fenced.some(([start, end]) => index >= start && index < end);
 
@@ -197,10 +211,8 @@ export function rewriteRelativeLinks(
     const fragment = hash === -1 ? "" : bare.slice(hash);
     if (!path) return null;
 
-    const repoPath = resolveFromNote(fromPath, path);
-    if (!repoPath) return null;
-
-    return encodeDestination(`${relativeFromNote(toPath, after(repoPath))}${fragment}`);
+    const next = change(path);
+    return next === null ? null : encodeDestination(`${next}${fragment}`);
   };
 
   let result = markdown.replace(

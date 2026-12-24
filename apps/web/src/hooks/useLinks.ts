@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  aliasesOf,
   buildLinkGraph,
   createLinkResolver,
   deriveTitle,
@@ -168,6 +169,7 @@ export function useLinks({
       byPath.set(note.path, {
         path: note.path,
         title: deriveTitle(note.content, note.frontmatter.title, note.path),
+        aliases: aliasesOf(note.frontmatter),
         content: note.content,
       });
     }

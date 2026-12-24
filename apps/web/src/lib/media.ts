@@ -1,3 +1,4 @@
+import { foldAccents } from "@forkleaf/markdown-engine";
 /**
  * The image formats ForkLeaf will store in a repository and serve back.
  *
@@ -172,13 +173,9 @@ export function extensionForFile(file: { name?: string; type?: string }): string
 export function safeAssetName(name: string, extension: string): string {
   const base = (name.split("/").pop() ?? name).replace(/\.[^.]*$/, "");
 
-  const slug = base
-    // Decompose accents so "Café" becomes "cafe" rather than "caf" — dropping
-    // the letters outright turns a perfectly good name into initials.
-    .normalize("NFKD")
-    .replace(/\p{Diacritic}/gu, "")
+  const slug = foldAccents(base)
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/[^\p{L}\p{M}\p{N}\u200c\u200d]+/gu, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
 
