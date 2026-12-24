@@ -105,6 +105,7 @@ export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
               <>
                 <a
                   href={GITHUB_SIGN_IN_URL}
+                  data-place="hero"
                   className="fl-btn fl-btn-primary !rounded-full !px-6 !py-3.5"
                 >
                   <GitHubGlyph />

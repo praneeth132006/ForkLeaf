@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { trackSignInStarted } from "@/lib/funnel";
 import { redirectWith } from "@/lib/mcp-oauth";
 
 /**
@@ -124,6 +125,7 @@ export function McpConsent({
     }
     // A full page load on purpose: sign-in is a route handler that redirects to
     // GitHub, which client-side navigation cannot follow.
+    trackSignInStarted("connect_assistant");
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign(
       `/api/auth/github?next=${encodeURIComponent("/mcp/authorize?resume=1")}`,

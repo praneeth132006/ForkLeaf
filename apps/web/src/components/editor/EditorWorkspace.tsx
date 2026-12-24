@@ -32,6 +32,7 @@ import type { GlossaryBridge, LiveCodeBridge } from "@forkleaf/editor";
 import { setSpellingEnabled, spellingEnabled, useSpelling } from "@/lib/spelling";
 import { useCourseBridge } from "@/lib/course-bridge";
 import { GITHUB_SIGN_IN_URL } from "@/lib/constants";
+import { trackSignInStarted } from "@/lib/funnel";
 import { mapNote, noteMapMarkdown } from "@/lib/note-map";
 import { argumentCanvas, argumentStats, readArgument } from "@/lib/argument-map";
 import { buildSupportIndex, checkClaim, type SupportIndex } from "@/lib/claims";
@@ -1550,6 +1551,7 @@ export function EditorWorkspace() {
       setReaderLayout(readerLayout);
       return;
     }
+    track("note_created", { source: "pdf" });
 
     const filled = paperNote({
       metadata: reader.info.metadata,
@@ -1882,7 +1884,9 @@ export function EditorWorkspace() {
   const createLinked = useCallback(
     (target: string) => {
       const folder = dirname(links.createPathFor(target, notePath ?? ""));
-      void notebook.createNote(target, folder);
+      void notebook.createNote(target, folder).then((created) => {
+        if (created) track("note_created", { source: "link" });
+      });
     },
     [links, notePath, notebook],
   );
@@ -2004,6 +2008,7 @@ export function EditorWorkspace() {
         made.frontmatter,
       );
       if (!created) return "The note could not be created. Is a notebook open?";
+      track("note_created", { source: "conversation" });
       setSavingThread(null);
       setNotice(`Saved the conversation to ${created.path}.`);
       return null;
@@ -2548,6 +2553,7 @@ export function EditorWorkspace() {
           onConfirm: async (value, chosenParent) => {
             const { folder, title } = notePlacement(chosenParent, value);
             const created = await notebook.createNote(title || "Untitled", folder, file.text);
+            if (created) track("note_created", { source: "file" });
             resolve(created?.path ?? null);
           },
           onCancel: () => resolve(null),
@@ -2632,7 +2638,7 @@ export function EditorWorkspace() {
   }, [notebook.ready, user]);
 
   const signIn = useCallback(() => {
-    track("github_sign_in_started");
+    trackSignInStarted("editor");
     /**
      * Straight to GitHub, and back to this note afterwards.
      *
@@ -2656,9 +2662,10 @@ export function EditorWorkspace() {
    * a 401. So it says so on the sign-in page, and it comes back here rather
    * than to the dashboard — being bounced to a repository picker after fixing
    * a sign-in reads as having lost the note you were writing.
+   *
+   * Counted by the button on that page, not here, or it would count twice.
    */
   const signInAgain = useCallback(() => {
-    track("github_sign_in_started");
     const here = `${window.location.pathname}${window.location.search}`;
     router.push(`/sign-in?expired=1&next=${encodeURIComponent(here)}`);
   }, [router]);
@@ -2849,8 +2856,8 @@ export function EditorWorkspace() {
             placement.title || "Untitled note",
             placement.folder,
           );
-          track("note_created");
           if (!created) return;
+          track("note_created", { source: "new" });
 
           /**
            * Where it went, said out loud and pointed at.
@@ -3388,7 +3395,7 @@ export function EditorWorkspace() {
       made.frontmatter,
     );
     if (!created) return;
-    track("note_created");
+    track("note_created", { source: "daily" });
     setNotice(`Started today's note, ${created.path}`);
   }, [notebook, takenPaths]);
 
@@ -3501,7 +3508,7 @@ export function EditorWorkspace() {
       formatWeeklyReview(summariseWeek(notes, now, deleted, stale)),
     );
     if (!created) return;
-    track("note_created");
+    track("note_created", { source: "weekly" });
     setNotice(`Wrote this week's review, ${created.path}`);
   }, [notebook, takenPaths, workspace, knownFiles]);
 
@@ -3540,7 +3547,7 @@ export function EditorWorkspace() {
       formatMonthlyPage(summariseMonth(notes, schedule, now)),
     );
     if (!created) return;
-    track("note_created");
+    track("note_created", { source: "monthly" });
     setNotice(`Wrote what you learned this month, ${created.path}`);
   }, [notebook, takenPaths]);
 
@@ -3606,7 +3613,7 @@ export function EditorWorkspace() {
           const made = noteFromTemplate(raw, { title, now: new Date() });
           const created = await notebook.createNote(title, folder, made.content, made.frontmatter);
           if (!created) return;
-          track("note_created");
+          track("note_created", { source: "template" });
           setNotice(`Created ${created.path} from ${template.name}`);
         },
       });
@@ -4262,8 +4269,9 @@ export function EditorWorkspace() {
         run: async () => {
           const made = meetingNote("Meeting", new Date());
           const created = await notebook.createNote(made.title, MEETING_FOLDER, made.content);
-          if (created)
-            setNotice(`Started ${created.path} — rename it to what the meeting is about.`);
+          if (!created) return;
+          track("note_created", { source: "meeting" });
+          setNotice(`Started ${created.path} — rename it to what the meeting is about.`);
         },
       });
       if (note && !sealed) {
@@ -6809,7 +6817,7 @@ export function EditorWorkspace() {
               made.frontmatter,
             );
             if (!created) throw new Error("There is no notebook open to save into.");
-            track("note_created");
+            track("note_created", { source: "web_clip" });
             setNotice(`Saved to ${created.path}`);
             answerSave();
           }}
@@ -7004,7 +7012,7 @@ export function EditorWorkspace() {
               withQuote(bookNote(name, author), { text, page, date: today }).content,
             );
             if (!created) throw new Error("The book's note could not be created.");
-            track("note_created");
+            track("note_created", { source: "book" });
             return created.path;
           }}
         />
@@ -7030,7 +7038,7 @@ export function EditorWorkspace() {
           onSave={async (examName, content) => {
             const created = await notebook.createNote(examName, EXAM_FOLDER, content);
             if (!created) return null;
-            track("note_created");
+            track("note_created", { source: "exam" });
             return created.path;
           }}
           onOpen={(path, line) => {
