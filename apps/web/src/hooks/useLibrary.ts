@@ -233,7 +233,7 @@ export function useLibrary() {
         let sessionKnown = true;
         const session = await fetchSession().catch((): SessionResponse => {
           sessionKnown = false;
-          return { mode: "local", user: null, githubAvailable: false };
+          return { mode: "local", user: null, githubAvailable: true };
         });
         if (cancelled) return;
 

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { EditorWorkspace } from "@/components/editor/EditorWorkspace";
+import { OfflineReady } from "@/components/OfflineReady";
 import { BootScreen } from "@/components/BootScreen";
 
 export const metadata = {
@@ -46,8 +47,11 @@ export const viewport = {
  */
 export default function EditorPage() {
   return (
-    <Suspense fallback={<BootScreen />}>
-      <EditorWorkspace />
-    </Suspense>
+    <>
+      <Suspense fallback={<BootScreen />}>
+        <EditorWorkspace />
+      </Suspense>
+      <OfflineReady />
+    </>
   );
 }

@@ -9,6 +9,11 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Opens without a connection
+
+After one visit, the editor and the dashboard open with no internet at all. The
+newest version is still used whenever there is a connection.
+
 ### Pictures from other sites wait for a yes
 
 Opening a note no longer fetches pictures from other websites on its own, which

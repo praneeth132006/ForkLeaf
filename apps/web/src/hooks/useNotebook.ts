@@ -524,7 +524,7 @@ export function useNotebook(request: NotebookRequest = {}) {
         let sessionKnown = true;
         const session = await fetchSession().catch((): SessionResponse => {
           sessionKnown = false;
-          return { mode: "local", user: null, githubAvailable: false };
+          return { mode: "local", user: null, githubAvailable: true };
         });
         if (cancelled) return;
         sessionRef.current = session;
@@ -696,6 +696,20 @@ export function useNotebook(request: NotebookRequest = {}) {
             : workspaces;
 
         if (cancelled) return;
+
+        // Opened without a connection by somebody who syncs with GitHub: the
+        // sign-in could not be checked, so nothing can push until it is.
+        if (!sessionKnown && claimedAt != null) {
+          window.addEventListener(
+            "online",
+            () => {
+              if (!cancelled) {
+                patch({ error: "You are back online. Reload the page to sync with GitHub again." });
+              }
+            },
+            { once: true },
+          );
+        }
 
         patch({
           session,

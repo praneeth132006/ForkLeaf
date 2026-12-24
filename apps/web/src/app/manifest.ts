@@ -11,11 +11,9 @@ import type { MetadataRoute } from "next";
  * file, which `useLocalFiles` picks up from `window.launchQueue` — so saving
  * writes back to the file on disk rather than to a copy of it.
  *
- * There is deliberately no service worker behind this. ForkLeaf is already
- * offline-capable because every note is written to IndexedDB before anything
- * else happens; a service worker would add a second, staler cache of the app
- * shell and a class of "why am I running last week's build" bugs, in exchange
- * for a cold start that is already fast. Installability does not require one.
+ * Notes are in IndexedDB before anything else happens; `public/sw.js` keeps the
+ * app itself, so it also opens with no connection. It asks the network first
+ * every time, so a new build is never held back by the copy.
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -115,8 +113,7 @@ export default function manifest(): MetadataRoute.Manifest {
      * Once installed, "Share → ForkLeaf" from any app opens the editor with
      * what was shared in the address, where a dialog asks before anything is
      * saved to `inbox/`. GET rather than POST: nothing but text is shared, and
-     * a GET needs no service worker to receive it — this app deliberately has
-     * none. The parameter names are read by `lib/inbox`.
+     * a GET needs no service worker to receive it. The parameter names are read by `lib/inbox`.
      */
     share_target: {
       action: "/save",
