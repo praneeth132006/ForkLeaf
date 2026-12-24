@@ -5701,6 +5701,39 @@ export function EditorWorkspace() {
             </header>
 
             {/* ── Banners ──────────────────────────────────────────────── */}
+            {/* No way to dismiss it: it goes when the text is really stored. */}
+            {notebook.unsaved.map(({ path, reason }) => (
+              <div
+                key={path}
+                role="alert"
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--fl-danger)]/30 bg-[var(--fl-danger)]/8 px-4 py-2 text-sm text-[var(--fl-text)]"
+              >
+                <span className="min-w-0 flex-1">
+                  <strong className="font-semibold">“{path}” is not saved:</strong> {reason}. Keep
+                  this tab open — it is tried again every few seconds.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void notebook.retryUnsaved()}
+                  className="fl-btn !py-1"
+                >
+                  Try now
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const unsaved = notebook.openNotes.find((open) => open.path === path);
+                    if (unsaved) {
+                      void navigator.clipboard?.writeText(unsaved.content);
+                      setNotice("Copied. Paste it somewhere safe until this is sorted out.");
+                    }
+                  }}
+                  className="fl-btn !py-1"
+                >
+                  Copy the text
+                </button>
+              </div>
+            ))}
             {notice && (
               <div
                 role="status"
@@ -6253,6 +6286,7 @@ export function EditorWorkspace() {
           onSwitchBranch={notebook.switchBranch}
           onPropose={() => setDialog("propose")}
           sync={notebook.sync}
+          unsaved={notebook.unsaved.length}
           sessionExpired={notebook.sessionExpired}
           workspace={workspace}
           notePath={note?.path ?? null}

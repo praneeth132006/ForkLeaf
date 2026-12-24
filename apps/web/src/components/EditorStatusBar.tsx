@@ -18,6 +18,8 @@ export interface EditorStatusBarProps {
    * second was the thing worth knowing.
    */
   sessionExpired?: boolean;
+  /** How many notes this browser has refused to store. Nothing may say "saved". */
+  unsaved?: number;
   workspace: Workspace | null;
   notePath: string | null;
   /**
@@ -105,6 +107,7 @@ export function EditorStatusBar({
   onShrinkChange,
   onLocateChange,
   sessionExpired = false,
+  unsaved = 0,
   dueCards = null,
   onStudy,
 }: EditorStatusBarProps) {
@@ -127,7 +130,17 @@ export function EditorStatusBar({
     sync.status === "error" ||
     sync.status === "blocked" ||
     (expired && sync.pendingCount > 0);
-  const status = describe(sync, expired, failing);
+  const status =
+    unsaved > 0
+      ? {
+          label: `${unsaved === 1 ? "1 note is" : `${unsaved} notes are`} not saved — trying again`,
+          className: "text-[var(--fl-danger)] font-medium",
+          dot: "bg-[var(--fl-danger)] animate-pulse",
+        }
+      : workspace?.isLocal && !failing
+        ? // Nothing here is ever pushed, so no word about pushing.
+          { label: "Saved on this device", className: "", dot: "bg-[var(--fl-ok,#2f9e6e)]" }
+        : describe(sync, expired, failing);
 
   // A fixed height and nothing allowed to wrap: a long path used to push the
   // bar onto two lines and squeeze every label beside it into a column. Clipped
@@ -158,7 +171,7 @@ export function EditorStatusBar({
         <button
           type="button"
           onClick={onSyncNow}
-          title="Sync now"
+          title={workspace?.isLocal ? "Kept in this browser, on this device" : "Sync now"}
           className="flex shrink-0 items-center gap-1.5 rounded px-1.5 py-0.5 hover:bg-[var(--fl-elevated)]"
         >
           <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />

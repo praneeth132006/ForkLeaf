@@ -5,7 +5,9 @@ import { track } from "@/lib/firebase/analytics";
 import {
   SyncEngine,
   NoteRepository,
+  acrossTabs,
   openLocalDatabase,
+  tabChannel,
   type LocalDatabase,
   type LocalDatabaseStatus,
   type RemoteGateway,
@@ -71,7 +73,7 @@ import {
   type TreeOrder,
   type TreeSortMode,
 } from "@/lib/tree-order";
-import { withFreshCopy, withRestoredTab, withTab } from "@/lib/open-notes";
+import { withFreshCopy, withOtherTabCopy, withRestoredTab, withTab } from "@/lib/open-notes";
 
 /**
  * The application's single source of truth.
@@ -215,6 +217,14 @@ export interface NotebookState {
    * alarming even when it is exactly what was asked for.
    */
   remoteChange: { paths: string[]; at: number } | null;
+  /**
+   * Notes whose latest text this browser refused to store, and why.
+   *
+   * What was typed is still on screen and is tried again every few seconds,
+   * but until it lands it exists nowhere else, so everything that says "saved"
+   * has to stop saying it.
+   */
+  unsaved: { path: string; reason: string }[];
 }
 
 /** Keys the open set is remembered under, so a reload reopens the same tabs. */
@@ -269,6 +279,23 @@ const MAX_OPEN_NOTES = 12;
  * 5,000. Tabs in the background ask for nothing at all.
  */
 const REMOTE_POLL_MS = 60_000;
+
+/** How often to try again to store text the browser refused. */
+const UNSAVED_RETRY_MS = 5_000;
+
+interface UnsavedText {
+  note: Note;
+  content: string;
+  frontmatter?: Note["frontmatter"];
+}
+
+/** Why the browser would not store something, in words that suggest what to do. */
+function whyNotStored(error: unknown): string {
+  const name = error instanceof Error ? error.name : "";
+  return name === "QuotaExceededError"
+    ? "this browser has run out of storage. Free some disk space, or remove large files from the notebook"
+    : "this browser refused to store it";
+}
 
 /** What the URL asked for: a specific workspace, and a note inside it. */
 export interface NotebookRequest {
@@ -328,6 +355,7 @@ export function useNotebook(request: NotebookRequest = {}) {
     createdAt: {},
     needsRepoChoice: false,
     remoteChange: null,
+    unsaved: [],
   });
 
   // Long-lived singletons. Refs rather than state: replacing the sync engine
@@ -347,6 +375,8 @@ export function useNotebook(request: NotebookRequest = {}) {
    * that is replaced every second never fires.
    */
   const pullRef = useRef<(() => Promise<void>) | null>(null);
+  /** The current `refreshTree`, for messages from other tabs to call. */
+  const refreshTreeRef = useRef<(() => Promise<void>) | null>(null);
 
   /** The latest state, for work that outlives the render that started it. */
   const stateRef = useRef(state);
@@ -365,6 +395,105 @@ export function useNotebook(request: NotebookRequest = {}) {
   const patch = useCallback((updates: Partial<NotebookState>) => {
     setState((current) => ({ ...current, ...updates }));
   }, []);
+
+  /** Text that could not be stored, waiting to be tried again. */
+  const unsavedRef = useRef(new Map<string, UnsavedText>());
+
+  /**
+   * Stores a note, and never lets a failure pass for a save.
+   *
+   * A full disk or a browser clearing its storage makes the write reject. That
+   * used to go nowhere at all, under a status bar still reading "Saved
+   * locally". Now the text is held and retried, and the failure is on screen.
+   */
+  const persist = useCallback(
+    async (
+      notes: NoteRepository,
+      note: Note,
+      content: string,
+      frontmatter?: Note["frontmatter"],
+    ): Promise<Note> => {
+      const waiting = unsavedRef.current;
+      const entry: UnsavedText = { note, content, ...(frontmatter ? { frontmatter } : {}) };
+      const report = (path: string, reason: string | null) =>
+        setState((current) => {
+          const others = current.unsaved.filter((item) => item.path !== path);
+          if (!reason && others.length === current.unsaved.length) return current;
+          return { ...current, unsaved: reason ? [...others, { path, reason }] : others };
+        });
+
+      // Newer text for the same note replaces whatever was waiting.
+      waiting.delete(note.id);
+      try {
+        const saved = await notes.saveNote(note, content, frontmatter);
+        if (!waiting.has(note.id)) report(note.path, null);
+        return saved;
+      } catch (error) {
+        console.error("[forkleaf] A note could not be stored:", error);
+        waiting.set(note.id, entry);
+        report(note.path, whyNotStored(error));
+        return { ...note, content, frontmatter: frontmatter ?? note.frontmatter, dirty: true };
+      }
+    },
+    [],
+  );
+
+  const retryUnsaved = useCallback(async () => {
+    const notes = repoRef.current;
+    if (!notes) return;
+    for (const { note, content, frontmatter } of [...unsavedRef.current.values()]) {
+      await persist(notes, note, content, frontmatter);
+    }
+  }, [persist]);
+
+  useEffect(() => {
+    if (state.unsaved.length === 0) return;
+    const timer = setInterval(() => void retryUnsaved(), UNSAVED_RETRY_MS);
+    return () => clearInterval(timer);
+  }, [state.unsaved.length, retryUnsaved]);
+
+  // ── Other tabs ──────────────────────────────────────────────────────────
+  useEffect(
+    () =>
+      tabChannel().on((message) => {
+        if (message.type !== "notes-changed") return;
+        const notes = repoRef.current;
+        const { activeWorkspace, openNotes } = stateRef.current;
+        if (!notes || activeWorkspace?.id !== message.workspaceId) return;
+
+        void (async () => {
+          const changed = new Set(message.paths);
+          for (const shown of openNotes.filter((note) => changed.has(note.path))) {
+            const stored = await notes.cachedNote(shown.workspaceId, shown.path);
+            // A save of our own is on its way and is newer than this answer.
+            if (notes.isSaving(shown.id) || unsavedRef.current.has(shown.id)) continue;
+            setState((previous) => ({
+              ...previous,
+              ...(stored
+                ? { openNotes: withOtherTabCopy(previous.openNotes, shown, stored) }
+                : {
+                    // Deleted or moved over there. Left open, the next key
+                    // pressed here would bring the old file back.
+                    openNotes: previous.openNotes.filter((note) => note.path !== shown.path),
+                    activePath:
+                      previous.activePath === shown.path
+                        ? (previous.openNotes.find((note) => note.path !== shown.path)?.path ??
+                          null)
+                        : previous.activePath,
+                    error: `“${shown.path}” was deleted or moved in another tab.`,
+                  }),
+            }));
+          }
+          if (message.structure) {
+            await syncRef.current?.reloadQueue();
+            await refreshTreeRef.current?.();
+          }
+        })().catch(() => {
+          // The next message, or the next refresh, brings it up to date.
+        });
+      }),
+    [],
+  );
 
   /** Remembers the tab set so a reload comes back to the same desks. */
   const rememberTabs = useCallback((workspace: string, notes: Note[], active: string | null) => {
@@ -430,7 +559,12 @@ export function useNotebook(request: NotebookRequest = {}) {
           };
         }
 
-        const sync = new SyncEngine({ db, gateway });
+        const sync = new SyncEngine({
+          db,
+          gateway,
+          channel: tabChannel(),
+          exclusively: acrossTabs,
+        });
         // Read through a ref rather than captured: signing in or out mid-
         // session must change who the next save is credited to, and a login
         // captured here would keep naming whoever opened the tab.
@@ -439,6 +573,14 @@ export function useNotebook(request: NotebookRequest = {}) {
           gateway,
           sync,
           author: () => sessionRef.current?.user?.login ?? null,
+          onKeptCopy: (path, copyPath) => {
+            if (cancelled) return;
+            setState((current) => ({
+              ...current,
+              tree: insertIntoTree(current.tree, copyPath),
+              error: `“${path}” was also changed in another tab. That version is kept as “${copyPath}”.`,
+            }));
+          },
         });
 
         dbRef.current = db;
@@ -873,15 +1015,17 @@ export function useNotebook(request: NotebookRequest = {}) {
   // ── Warn before closing with unsaved work ───────────────────────────────
   useEffect(() => {
     const handler = (event: BeforeUnloadEvent) => {
-      if (state.sync.pendingCount === 0) return;
-      // Changes are safe in IndexedDB either way; this just tells the user
-      // their latest edits have not reached GitHub yet.
-      event.preventDefault();
+      // Not stored anywhere: closing now really does lose it.
+      const unstored = state.unsaved.length > 0;
+      // Safe on this device, but not on GitHub yet. A notebook that only lives
+      // here has nowhere else to go, so there is nothing to warn about.
+      const unpushed = state.sync.pendingCount > 0 && !state.activeWorkspace?.isLocal;
+      if (unstored || unpushed) event.preventDefault();
     };
 
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [state.sync.pendingCount]);
+  }, [state.sync.pendingCount, state.unsaved.length, state.activeWorkspace?.isLocal]);
 
   // ── Actions ─────────────────────────────────────────────────────────────
 
@@ -1062,9 +1206,9 @@ export function useNotebook(request: NotebookRequest = {}) {
 
       // Optimistic: show the new content immediately, persist in the background.
       patchOpenNote(activeNote.path, { content, dirty: true });
-      await notes.saveNote(activeNote, content);
+      await persist(notes, activeNote, content);
     },
-    [activeNote, patchOpenNote, isLocked],
+    [activeNote, patchOpenNote, persist, isLocked],
   );
 
   /**
@@ -1083,9 +1227,9 @@ export function useNotebook(request: NotebookRequest = {}) {
       if (isLocked(path)) return;
 
       patchOpenNote(path, { content, dirty: true });
-      await notes.saveNote(target, content);
+      await persist(notes, target, content);
     },
-    [state.openNotes, patchOpenNote, isLocked],
+    [state.openNotes, patchOpenNote, persist, isLocked],
   );
 
   const updateFrontmatter = useCallback(
@@ -1097,9 +1241,9 @@ export function useNotebook(request: NotebookRequest = {}) {
       if (isLocked(activeNote.path)) return;
 
       patchOpenNote(activeNote.path, { frontmatter, dirty: true });
-      await notes.saveNote(activeNote, activeNote.content, frontmatter);
+      await persist(notes, activeNote, activeNote.content, frontmatter);
     },
-    [activeNote, patchOpenNote, isLocked],
+    [activeNote, patchOpenNote, persist, isLocked],
   );
 
   /**
@@ -1311,6 +1455,10 @@ export function useNotebook(request: NotebookRequest = {}) {
 
     patch({ tree: await notes.getTree(workspace.id) });
   }, [state.activeWorkspace, patch]);
+
+  useEffect(() => {
+    refreshTreeRef.current = refreshTree;
+  }, [refreshTree]);
 
   /** Persists the pinned list and reflects it in state in one step. */
   const putPinned = useCallback(
@@ -1880,11 +2028,11 @@ export function useNotebook(request: NotebookRequest = {}) {
         const next = removeReferencesTo(note.path, note.content, path);
         if (next === note.content) continue;
 
-        await notes.saveNote(note, next);
+        await persist(notes, note, next);
         patchOpenNote(note.path, { content: next, dirty: true });
       }
     },
-    [patchOpenNote],
+    [patchOpenNote, persist],
   );
 
   /**
@@ -1908,11 +2056,11 @@ export function useNotebook(request: NotebookRequest = {}) {
       const next = change(note.content);
       if (next === note.content) return false;
 
-      await notes.saveNote(note, next);
+      await persist(notes, note, next);
       patchOpenNote(path, { content: next, dirty: true });
       return true;
     },
-    [state.activeWorkspace, state.openNotes, patchOpenNote],
+    [state.activeWorkspace, state.openNotes, patchOpenNote, persist],
   );
 
   /**
@@ -1946,7 +2094,7 @@ export function useNotebook(request: NotebookRequest = {}) {
       const next = change(note.content);
       if (next === note.content) return note.content;
 
-      await notes.saveNote(note, next);
+      await persist(notes, note, next);
       patchOpenNote(path, { content: next, dirty: true });
 
       // A file made this way is a file in the notebook, so the sidebar has to
@@ -1956,7 +2104,7 @@ export function useNotebook(request: NotebookRequest = {}) {
 
       return next;
     },
-    [state.activeWorkspace, state.tree, patch, patchOpenNote],
+    [state.activeWorkspace, state.tree, patch, patchOpenNote, persist],
   );
 
   /**
@@ -2023,11 +2171,11 @@ export function useNotebook(request: NotebookRequest = {}) {
       if (!note) return false;
 
       const frontmatter = mergeFrontmatter(note.frontmatter, changes);
-      await notes.saveNote(note, note.content, frontmatter);
+      await persist(notes, note, note.content, frontmatter);
       patchOpenNote(path, { frontmatter, dirty: true });
       return true;
     },
-    [state.activeWorkspace, state.openNotes, patchOpenNote, isLocked],
+    [state.activeWorkspace, state.openNotes, patchOpenNote, persist, isLocked],
   );
 
   /**
@@ -2049,11 +2197,11 @@ export function useNotebook(request: NotebookRequest = {}) {
       const note = open ?? (await notes.openNote(workspace.id, path).catch(() => null));
       if (!note) return false;
 
-      const saved = await notes.saveNote(note, content, frontmatter);
+      const saved = await persist(notes, note, content, frontmatter);
       patchOpenNote(path, { content, frontmatter: saved.frontmatter, dirty: true });
       return true;
     },
-    [state.activeWorkspace, state.openNotes, patchOpenNote, isLocked],
+    [state.activeWorkspace, state.openNotes, patchOpenNote, persist, isLocked],
   );
 
   /**
@@ -2082,11 +2230,11 @@ export function useNotebook(request: NotebookRequest = {}) {
         dirty: true,
       };
 
-      await notes.saveNote(blank, parsed.content, parsed.frontmatter);
+      await persist(notes, blank, parsed.content, parsed.frontmatter);
       patch({ tree: insertIntoTree(state.tree, target) });
       return target;
     },
-    [state.activeWorkspace, state.tree, patch],
+    [state.activeWorkspace, state.tree, patch, persist],
   );
 
   /**
@@ -2499,6 +2647,7 @@ export function useNotebook(request: NotebookRequest = {}) {
        * saved on this device but never reaches GitHub has to say so, or
        * somebody closes the tab believing it was committed.
        */
+      retryUnsaved,
       reportError: (message: string) => patch({ error: message }),
       /** The tree as the sidebar should draw it. See `displayTree`. */
       tree: displayTree,
