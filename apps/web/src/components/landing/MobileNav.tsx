@@ -188,6 +188,7 @@ export function MobileNav({
                   githubAvailable && (
                     <a
                       href={GITHUB_SIGN_IN_URL}
+                      data-place="menu"
                       className="fl-btn fl-btn-primary !min-h-[44px] !w-full"
                     >
                       <GitHubGlyph />

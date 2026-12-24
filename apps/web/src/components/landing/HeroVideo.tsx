@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { track } from "@/lib/firebase/analytics";
 
 /**
  * The walkthrough, as a facade.
@@ -37,7 +38,10 @@ export function HeroVideo({ videoId, title }: { videoId: string; title: string }
         ) : (
           <button
             type="button"
-            onClick={() => setPlaying(true)}
+            onClick={() => {
+              track("walkthrough_video_played");
+              setPlaying(true);
+            }}
             aria-label={`Play: ${title}`}
             className="group absolute inset-0 flex h-full w-full flex-col items-center justify-center gap-5"
           >

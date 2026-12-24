@@ -47,7 +47,7 @@ describe("Walkthrough", () => {
     expect(screen.getByText("Last")).toBeTruthy();
     expect(screen.queryByText("Skip")).toBeNull();
     fireEvent.click(screen.getByText("Start writing"));
-    expect(onClose).toHaveBeenCalledOnce();
+    expect(onClose.mock.calls).toEqual([[{ step: 4, steps: 4, finished: true }]]);
   });
 
   it("works from the keyboard", () => {
@@ -58,6 +58,13 @@ describe("Walkthrough", () => {
     fireEvent.keyDown(window, { key: "ArrowLeft" });
     expect(screen.getByText("Welcome")).toBeTruthy();
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(onClose).toHaveBeenCalledOnce();
+    expect(onClose.mock.calls).toEqual([[{ step: 1, steps: 4, finished: false }]]);
+  });
+
+  it("says where it was skipped", () => {
+    const onClose = show();
+    fireEvent.click(screen.getByText("Show me"));
+    fireEvent.click(screen.getByText("Skip"));
+    expect(onClose.mock.calls).toEqual([[{ step: 2, steps: 4, finished: false }]]);
   });
 });
