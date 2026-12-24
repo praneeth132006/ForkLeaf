@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { SealedNotice } from "@/components/SealedNotice";
 import { Dialog } from "@/components/Dialog";
 import {
   findContradictions,
@@ -83,6 +84,7 @@ export function ContradictionsDialog({
       onClose={onClose}
       wide
     >
+      <SealedNotice left="compared" />
       {state.kind === "reading" && (
         <p role="status" className="text-[13px] text-[var(--fl-muted)]">
           Comparing every sentence in your notebook…

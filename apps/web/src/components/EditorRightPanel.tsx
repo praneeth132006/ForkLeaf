@@ -447,23 +447,33 @@ export function EditorRightPanel({
             {/* ── Actions ───────────────────────────────────────────────── */}
             <Section title="Actions">
               <div className="space-y-1.5">
-                <PanelButton onClick={() => void copyMarkdown()} icon={<CopyGlyph />}>
-                  {copied ? "Copied" : "Copy Markdown"}
-                </PanelButton>
-                <PanelButton
-                  onClick={() => void runExport("html")}
-                  icon={<FileGlyph />}
-                  busy={busy === "html"}
-                >
-                  Export HTML
-                </PanelButton>
-                <PanelButton
-                  onClick={() => void runExport("pdf")}
-                  icon={<FileGlyph />}
-                  busy={busy === "pdf"}
-                >
-                  Export PDF
-                </PanelButton>
+                {/* Encrypted: the dialog asks whether the words or the sealed
+                    text should leave, which a single click here could not. */}
+                {encrypted ? (
+                  <PanelButton onClick={onExport} icon={<FileGlyph />}>
+                    Copy or export…
+                  </PanelButton>
+                ) : (
+                  <>
+                    <PanelButton onClick={() => void copyMarkdown()} icon={<CopyGlyph />}>
+                      {copied ? "Copied" : "Copy Markdown"}
+                    </PanelButton>
+                    <PanelButton
+                      onClick={() => void runExport("html")}
+                      icon={<FileGlyph />}
+                      busy={busy === "html"}
+                    >
+                      Export HTML
+                    </PanelButton>
+                    <PanelButton
+                      onClick={() => void runExport("pdf")}
+                      icon={<FileGlyph />}
+                      busy={busy === "pdf"}
+                    >
+                      Export PDF
+                    </PanelButton>
+                  </>
+                )}
                 {hasHistory && onPublish && (
                   <PanelButton onClick={onPublish} icon={<ShareGlyph />}>
                     {published ? "Published as a page" : "Publish as a page"}

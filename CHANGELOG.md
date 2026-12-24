@@ -9,6 +9,15 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Safer encrypted notes
+
+A passphrase needs at least 12 characters. It can be changed without the note
+ever being saved unsealed. Open notes lock themselves after 15 minutes with
+nobody at the keyboard, and **Lock now** does it at once. Encrypting can also
+swap the filename for one that says nothing. Exporting asks whether the words or
+the sealed text should leave, and Ask, to-dos and contradictions say how many
+encrypted notes they left out.
+
 ### Nothing is counted until you say so
 
 Usage statistics are off until you agree to them, Do Not Track counts as a no,

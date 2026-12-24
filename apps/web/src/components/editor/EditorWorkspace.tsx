@@ -196,6 +196,8 @@ import { isSavedOnGitHub, mindItemsFromSaves, type SavesListing } from "@/lib/sa
 import { voiceNoteMarkdown } from "@/lib/voice";
 import { UnlockPanel } from "@/components/UnlockPanel";
 import { isEncrypted } from "@/lib/encryption";
+import { AUTO_LOCK_MINUTES, useAutoLock } from "@/hooks/useAutoLock";
+import { SealedNotesContext } from "@/components/SealedNotice";
 import { useEncryptedNotes } from "@/hooks/useEncryptedNotes";
 import {
   INBOX_FOLDER,
@@ -744,6 +746,7 @@ export function EditorWorkspace() {
     | "lineage"
     | "switch"
     | "encrypt-for-people"
+    | "change-passphrase"
     | "lounge"
     | "contradictions"
     | "glossary"
@@ -816,6 +819,25 @@ export function EditorWorkspace() {
   const [encryptedFolders, setEncryptedFolders] = useState<Record<string, string[]>>({});
   const sealed = note ? isEncrypted(note.content) : false;
   const opened = encrypted.openedFor(note);
+
+  // Left alone, open notes lock themselves, and so does this person's key.
+  const { lockAll } = encrypted;
+  const lockUnattended = useCallback(() => {
+    setIdentity(null);
+    void lockAll();
+    setNotice(
+      `Locked your encrypted notes after ${AUTO_LOCK_MINUTES} minutes with nobody at the keyboard.`,
+    );
+  }, [lockAll]);
+  useAutoLock(encrypted.anyOpen || identity !== null, lockUnattended);
+
+  const countSealed = useCallback(
+    async () =>
+      (await notebook.allNotes()).filter(
+        (entry) => isMarkdown(entry.path) && isEncrypted(entry.content),
+      ).length,
+    [notebook],
+  );
 
   /**
    * The note's stored mode, and the mode actually rendered.
@@ -3616,21 +3638,21 @@ export function EditorWorkspace() {
   }, [notebook, takenPaths]);
 
   const encryptCurrent = useCallback(
-    async (passphrase: string) => {
+    async (passphrase: string, neutralName: boolean) => {
       if (!note) return;
-      const written = await encrypted.encrypt(
-        note.path,
-        note.content,
-        note.frontmatter,
-        passphrase,
-      );
+      let path = note.path;
+      if (neutralName) {
+        path = uniquePath(joinPath(dirname(path), "private-note.md"), takenPaths);
+        await notebook.renameNote(note, path);
+      }
+      const written = await encrypted.encrypt(path, note.content, note.frontmatter, passphrase);
       if (!written) {
         throw new Error("The note could not be written. It may be locked on this device.");
       }
       setDialog(null);
-      setNotice(`Encrypted ${note.path}. Its passphrase is the only way back in.`);
+      setNotice(`Encrypted ${path}. Its passphrase is the only way back in.`);
     },
-    [note, encrypted],
+    [note, notebook, takenPaths, encrypted],
   );
 
   const removeEncryption = useCallback(() => {
@@ -4649,7 +4671,7 @@ export function EditorWorkspace() {
           run: () => setDialog("encrypt"),
         });
       }
-      if (note && (!sealed || opened)) {
+      if (note && (!sealed || opened) && workspace && !workspace.isLocal) {
         list.push({
           id: "encrypt-for-people",
           label: "Encrypt for people…",
@@ -4669,6 +4691,18 @@ export function EditorWorkspace() {
             keywords: "encrypt lock close hide passphrase forget",
             run: () => void encrypted.lock(note.path),
           },
+          ...(isShared(note.content)
+            ? []
+            : [
+                {
+                  id: "change-passphrase",
+                  label: "Change passphrase…",
+                  group: "Notes",
+                  hint: "Seals this note again without ever saving it unsealed",
+                  keywords: "encrypt passphrase password change new replace",
+                  run: () => setDialog("change-passphrase"),
+                },
+              ]),
           {
             id: "decrypt",
             label: "Remove encryption from this note",
@@ -5097,6 +5131,8 @@ export function EditorWorkspace() {
       ...tool("focus", "See", TOOL_ICONS.grid, "Hide everything but the note (⌘⇧F)"),
       ...tool("encrypt", "Protect", TOOL_ICONS.lock),
       ...tool("lock-encrypted", "Protect", TOOL_ICONS.lock),
+      ...tool("change-passphrase", "Protect", TOOL_ICONS.lock),
+      ...tool("encrypt-for-people", "Protect", TOOL_ICONS.lock),
       ...tool("decrypt", "Protect", TOOL_ICONS.lock),
       ...tool("lock", "Protect", TOOL_ICONS.lock, "Stop edits without stopping reading (⌘⇧L)"),
       ...tool("history", "History", TOOL_ICONS.clock),
@@ -5307,256 +5343,306 @@ export function EditorWorkspace() {
   const readingBeside = reader.status !== "idle" && readerLayout === "beside";
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[var(--fl-bg)] font-sans text-[var(--fl-text)]">
-      {/* The gap and the padding are what make the three panels read as
+    <SealedNotesContext.Provider value={countSealed}>
+      <div className="flex h-screen flex-col overflow-hidden bg-[var(--fl-bg)] font-sans text-[var(--fl-text)]">
+        {/* The gap and the padding are what make the three panels read as
           separate surfaces rather than as one slab divided by hairlines. */}
-      {drawer && (
-        <button
-          type="button"
-          aria-label="Close panel"
-          onClick={() => setDrawer(null)}
-          className="fixed inset-0 z-30 bg-black/40 md:hidden"
-        />
-      )}
-
-      <div className="flex min-h-0 flex-1 gap-2 p-2 pb-0">
-        {/* Beside the document from `md` up; a drawer over it below that.
-            One component either way — a second, cut-down mobile file tree
-            would be a second set of bugs. */}
-        {!focusMode && (
-          <div
-            className={`fl-panel ${
-              drawer === "files"
-                ? "fixed inset-y-2 left-2 z-40 flex w-[min(19rem,85vw)] shadow-[var(--fl-shadow-lg)] md:static md:z-auto md:shadow-none"
-                : "hidden md:flex"
-            } ${sidebarCollapsed ? "md:w-auto" : "md:w-[var(--fl-col)]"}`}
-            style={{ "--fl-col": `${sidebarWidth}px` } as React.CSSProperties}
-          >
-            <EditorSidebar
-              collapsed={sidebarCollapsed}
-              onToggle={() => setSidebarCollapsed((value) => !value)}
-              workspaces={notebook.workspaces}
-              activeWorkspace={workspace}
-              onSwitchWorkspace={notebook.switchWorkspace}
-              onConnectRepo={() => setDialog("connect")}
-              onDisconnectRepo={handleDisconnectRepo}
-              tree={notebook.tree}
-              loading={notebookLoading}
-              activePath={notebook.opening ?? note?.path ?? null}
-              onOpenNote={(path) => {
-                // A PDF in the tree opens in the reader. It is in the tree
-                // because ForkLeaf can open it; handing it to the notebook would
-                // make a note whose body is the raw bytes of a PDF.
-                if (isPdfPath(path)) openRepoPdf(path, "");
-                else if (isCanvasPath(path)) setCanvasPath(path);
-                else notebook.openNote(path);
-                // On a phone the drawer covers the note it just opened.
-                setDrawer(null);
-              }}
-              titleOf={links.titleFor}
-              {...(workspace && !workspace.isLocal
-                ? { onOpenPdfBeside: (path: string) => openRepoPdf(path, "", "beside") }
-                : {})}
-              onOpenMarkdownFile={() => void localFiles.openFile()}
-              onOpenPdfFile={() => void localFiles.openPdf()}
-              onImportFiles={() => setDialog("import")}
-              onCreateNote={handleCreate}
-              currentFolder={currentFolder}
-              onDeleteNote={handleDelete}
-              onRenameNote={handleRename}
-              onCreateFolder={handleCreateFolder}
-              onRenameFolder={handleRenameFolder}
-              onDeleteFolder={handleDeleteFolder}
-              {...(workspace && !workspace.isLocal
-                ? {
-                    onPublishFolder: (path: string, asCourse?: boolean) =>
-                      void handlePublishFolder(path, asCourse),
-                  }
-                : {})}
-              onMoveNote={handleMoveNote}
-              onMoveFolder={handleMoveFolder}
-              pinnedPaths={notebook.pinnedPaths}
-              {...(notebook.expandedFolders ? { openFolders: notebook.expandedFolders } : {})}
-              onOpenFoldersChange={notebook.setExpandedFolders}
-              sortMode={notebook.treeOrder.mode}
-              onSortModeChange={notebook.setTreeSortMode}
-              onReorder={notebook.moveInTree}
-              onReorderTo={notebook.dropInTree}
-              onResetOrder={notebook.resetTreeOrder}
-              manualFolders={manualFolders}
-              onTogglePin={notebook.togglePinned}
-              onMovePin={notebook.movePinned}
-              user={user}
-              onSignIn={signIn}
-              onSignOut={handleSignOut}
-              onOpenHelp={() => setDialog("help")}
-              onOpenPalette={() => setPaletteOpen(true)}
-              githubAvailable={notebook.session?.githubAvailable ?? false}
-            />
-          </div>
-        )}
-
-        {/* The seam between the file tree and the document. Hidden on a phone,
-            where the tree is a drawer over the document and has no edge to
-            share with it. */}
-        {!sidebarCollapsed && !focusMode && (
-          <ColumnResizer
-            label="Notes and folders"
-            width={sidebarWidth}
-            min={COLUMNS.sidebar.min}
-            max={COLUMNS.sidebar.max}
-            side="left"
-            onChange={setSidebarWidth}
-            onReset={resetSidebarWidth}
-            className="hidden md:block"
+        {drawer && (
+          <button
+            type="button"
+            aria-label="Close panel"
+            onClick={() => setDrawer(null)}
+            className="fixed inset-0 z-30 bg-black/40 md:hidden"
           />
         )}
 
-        {/* A PDF opened on its own takes the middle column outright, rather
+        <div className="flex min-h-0 flex-1 gap-2 p-2 pb-0">
+          {/* Beside the document from `md` up; a drawer over it below that.
+            One component either way — a second, cut-down mobile file tree
+            would be a second set of bugs. */}
+          {!focusMode && (
+            <div
+              className={`fl-panel ${
+                drawer === "files"
+                  ? "fixed inset-y-2 left-2 z-40 flex w-[min(19rem,85vw)] shadow-[var(--fl-shadow-lg)] md:static md:z-auto md:shadow-none"
+                  : "hidden md:flex"
+              } ${sidebarCollapsed ? "md:w-auto" : "md:w-[var(--fl-col)]"}`}
+              style={{ "--fl-col": `${sidebarWidth}px` } as React.CSSProperties}
+            >
+              <EditorSidebar
+                collapsed={sidebarCollapsed}
+                onToggle={() => setSidebarCollapsed((value) => !value)}
+                workspaces={notebook.workspaces}
+                activeWorkspace={workspace}
+                onSwitchWorkspace={notebook.switchWorkspace}
+                onConnectRepo={() => setDialog("connect")}
+                onDisconnectRepo={handleDisconnectRepo}
+                tree={notebook.tree}
+                loading={notebookLoading}
+                activePath={notebook.opening ?? note?.path ?? null}
+                onOpenNote={(path) => {
+                  // A PDF in the tree opens in the reader. It is in the tree
+                  // because ForkLeaf can open it; handing it to the notebook would
+                  // make a note whose body is the raw bytes of a PDF.
+                  if (isPdfPath(path)) openRepoPdf(path, "");
+                  else if (isCanvasPath(path)) setCanvasPath(path);
+                  else notebook.openNote(path);
+                  // On a phone the drawer covers the note it just opened.
+                  setDrawer(null);
+                }}
+                titleOf={links.titleFor}
+                {...(workspace && !workspace.isLocal
+                  ? { onOpenPdfBeside: (path: string) => openRepoPdf(path, "", "beside") }
+                  : {})}
+                onOpenMarkdownFile={() => void localFiles.openFile()}
+                onOpenPdfFile={() => void localFiles.openPdf()}
+                onImportFiles={() => setDialog("import")}
+                onCreateNote={handleCreate}
+                currentFolder={currentFolder}
+                onDeleteNote={handleDelete}
+                onRenameNote={handleRename}
+                onCreateFolder={handleCreateFolder}
+                onRenameFolder={handleRenameFolder}
+                onDeleteFolder={handleDeleteFolder}
+                {...(workspace && !workspace.isLocal
+                  ? {
+                      onPublishFolder: (path: string, asCourse?: boolean) =>
+                        void handlePublishFolder(path, asCourse),
+                    }
+                  : {})}
+                onMoveNote={handleMoveNote}
+                onMoveFolder={handleMoveFolder}
+                pinnedPaths={notebook.pinnedPaths}
+                {...(notebook.expandedFolders ? { openFolders: notebook.expandedFolders } : {})}
+                onOpenFoldersChange={notebook.setExpandedFolders}
+                sortMode={notebook.treeOrder.mode}
+                onSortModeChange={notebook.setTreeSortMode}
+                onReorder={notebook.moveInTree}
+                onReorderTo={notebook.dropInTree}
+                onResetOrder={notebook.resetTreeOrder}
+                manualFolders={manualFolders}
+                onTogglePin={notebook.togglePinned}
+                onMovePin={notebook.movePinned}
+                user={user}
+                onSignIn={signIn}
+                onSignOut={handleSignOut}
+                onOpenHelp={() => setDialog("help")}
+                onOpenPalette={() => setPaletteOpen(true)}
+                githubAvailable={notebook.session?.githubAvailable ?? false}
+              />
+            </div>
+          )}
+
+          {/* The seam between the file tree and the document. Hidden on a phone,
+            where the tree is a drawer over the document and has no edge to
+            share with it. */}
+          {!sidebarCollapsed && !focusMode && (
+            <ColumnResizer
+              label="Notes and folders"
+              width={sidebarWidth}
+              min={COLUMNS.sidebar.min}
+              max={COLUMNS.sidebar.max}
+              side="left"
+              onChange={setSidebarWidth}
+              onReset={resetSidebarWidth}
+              className="hidden md:block"
+            />
+          )}
+
+          {/* A PDF opened on its own takes the middle column outright, rather
             than squeezing in beside an editor with no note in it. Clicking a
             document in the file tree used to throw the reader into a second
             browser tab, which is a strange thing for a notes app to do with a
             file that lives in the notebook you are already looking at. */}
-        {readingHere ? (
-          <main className="fl-panel flex min-w-0 flex-1 flex-col">{readerPane("document")}</main>
-        ) : (
-          <main className="fl-panel relative flex min-w-0 flex-1 flex-col">
-            {focusMode && (
-              <button
-                type="button"
-                onClick={() => setFocusMode(false)}
-                title="Leave focus mode (⌘⇧F)"
-                /* Bottom right, not top right. In focus mode the toolbar is
+          {readingHere ? (
+            <main className="fl-panel flex min-w-0 flex-1 flex-col">{readerPane("document")}</main>
+          ) : (
+            <main className="fl-panel relative flex min-w-0 flex-1 flex-col">
+              {focusMode && (
+                <button
+                  type="button"
+                  onClick={() => setFocusMode(false)}
+                  title="Leave focus mode (⌘⇧F)"
+                  /* Bottom right, not top right. In focus mode the toolbar is
                    the only bar left, and it pins "Press / for blocks" to its
                    own right edge — so an overlay at `top-3` landed on top of
                    that hint and the two sets of letters printed over each
                    other. Down here nothing else is competing for the corner,
                    and the way out of focus mode is still one glance away. */
-                className="absolute bottom-4 right-4 z-10 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--fl-muted)] opacity-40 shadow-[var(--fl-shadow)] transition-opacity hover:text-[var(--fl-text)] hover:opacity-100 focus-visible:opacity-100"
-              >
-                Leave focus
-              </button>
-            )}
-            {/* ── Header ────────────────────────────────────────────────── */}
-            {/* One row: which notes are open, how this one is being viewed, and
+                  className="absolute bottom-4 right-4 z-10 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--fl-muted)] opacity-40 shadow-[var(--fl-shadow)] transition-opacity hover:text-[var(--fl-text)] hover:opacity-100 focus-visible:opacity-100"
+                >
+                  Leave focus
+                </button>
+              )}
+              {/* ── Header ────────────────────────────────────────────────── */}
+              {/* One row: which notes are open, how this one is being viewed, and
               the handful of controls that act on the window rather than on the
               document. The note's title used to sit here too, duplicating the
               one in the properties panel; there is now one place to edit it. */}
-            {/* Flex, not a three-column grid: the grid gave the tab strip a fixed
+              {/* Flex, not a three-column grid: the grid gave the tab strip a fixed
               third of the row, so the seventh open note was clipped while the
               controls beside it sat in empty space. Now the tabs take whatever
               is left after the controls have what they need, and scroll when
               that is not enough — which is what makes this fit every width. */}
-            <header
-              className={`${focusMode ? "hidden" : "flex"} @container h-[52px] shrink-0 items-center gap-2 border-b border-[var(--fl-border)] px-2`}
-            >
-              {/* The way into the file tree — and therefore into the
+              <header
+                className={`${focusMode ? "hidden" : "flex"} @container h-[52px] shrink-0 items-center gap-2 border-b border-[var(--fl-border)] px-2`}
+              >
+                {/* The way into the file tree — and therefore into the
                 dashboard, the repository picker and everything else that
                 lives in it — on a screen too narrow to show it beside the
                 document. */}
-              <button
-                type="button"
-                onClick={() => setDrawer((open) => (open === "files" ? null : "files"))}
-                aria-expanded={drawer === "files"}
-                data-tour="files"
-                aria-label="Notes and folders"
-                className="shrink-0 rounded-lg p-1.5 text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)] md:hidden"
-              >
-                <svg
-                  viewBox="0 0 16 16"
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+                <button
+                  type="button"
+                  onClick={() => setDrawer((open) => (open === "files" ? null : "files"))}
+                  aria-expanded={drawer === "files"}
+                  data-tour="files"
+                  aria-label="Notes and folders"
+                  className="shrink-0 rounded-lg p-1.5 text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)] md:hidden"
                 >
-                  <path d="M1.75 4.25c0-.83.67-1.5 1.5-1.5h2.4c.5 0 .96.24 1.25.65l.6.85h5.25c.83 0 1.5.67 1.5 1.5v6.5c0 .83-.67 1.5-1.5 1.5H3.25c-.83 0-1.5-.67-1.5-1.5z" />
-                </svg>
-              </button>
+                  <svg
+                    viewBox="0 0 16 16"
+                    className="h-5 w-5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M1.75 4.25c0-.83.67-1.5 1.5-1.5h2.4c.5 0 .96.24 1.25.65l.6.85h5.25c.83 0 1.5.67 1.5 1.5v6.5c0 .83-.67 1.5-1.5 1.5H3.25c-.83 0-1.5-.67-1.5-1.5z" />
+                  </svg>
+                </button>
 
-              <EditorTabs
-                notes={notebook.openNotes}
-                activePath={notebook.activePath}
-                onSelect={notebook.openNote}
-                onClose={notebook.closeNote}
-                className="h-9 flex-1"
-              />
+                <EditorTabs
+                  notes={notebook.openNotes}
+                  activePath={notebook.activePath}
+                  onSelect={notebook.openNote}
+                  onClose={notebook.closeNote}
+                  className="h-9 flex-1"
+                />
 
-              {note ? (
-                <div
-                  data-tour="modes"
-                  role="tablist"
-                  aria-label="Editor mode"
-                  className="flex shrink-0 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] p-0.5"
-                >
-                  {/* Split is dropped where it cannot be honoured, rather
+                {note ? (
+                  <div
+                    data-tour="modes"
+                    role="tablist"
+                    aria-label="Editor mode"
+                    className="flex shrink-0 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] p-0.5"
+                  >
+                    {/* Split is dropped where it cannot be honoured, rather
                     than offered and then silently turned into Source — a
                     control that does not do what it says is worse than one
                     that is not there. */}
-                  {MODES.filter((option) => option.value !== "split" || roomForSplit).map(
-                    (option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        role="tab"
-                        aria-selected={mode === option.value}
-                        title={option.hint}
-                        onClick={() => notebook.setViewMode(option.value)}
-                        className={`rounded-[6px] px-2 py-1 text-[12.5px] font-medium transition-colors sm:px-3 ${
-                          mode === option.value
-                            ? "bg-[var(--fl-accent)] text-[var(--fl-accent-contrast)]"
-                            : "text-[var(--fl-muted)] hover:text-[var(--fl-text)]"
-                        }`}
-                      >
-                        {option.label}
-                      </button>
-                    ),
-                  )}
-                </div>
-              ) : null}
+                    {MODES.filter((option) => option.value !== "split" || roomForSplit).map(
+                      (option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          role="tab"
+                          aria-selected={mode === option.value}
+                          title={option.hint}
+                          onClick={() => notebook.setViewMode(option.value)}
+                          className={`rounded-[6px] px-2 py-1 text-[12.5px] font-medium transition-colors sm:px-3 ${
+                            mode === option.value
+                              ? "bg-[var(--fl-accent)] text-[var(--fl-accent-contrast)]"
+                              : "text-[var(--fl-muted)] hover:text-[var(--fl-text)]"
+                          }`}
+                        >
+                          {option.label}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                ) : null}
 
-              <div className="flex shrink-0 items-center justify-end gap-1">
-                {/* Search reads as the way into everything, which it is: notes
+                <div className="flex shrink-0 items-center justify-end gap-1">
+                  {/* Search reads as the way into everything, which it is: notes
                   first, then every command in the editor. */}
-                <button
-                  data-tour="search"
-                  type="button"
-                  onClick={() => setPaletteOpen(true)}
-                  title="Search notes and commands (⌘K)"
-                  className="hidden items-center gap-2 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] py-1.5 pl-2.5 pr-2 text-[12.5px] text-[var(--fl-muted)] transition-colors hover:border-[var(--fl-border-strong)] hover:text-[var(--fl-text)] @2xl:inline-flex"
-                >
-                  <SearchGlyph />
-                  <span>Search</span>
-                  <kbd className="rounded border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-1 py-0.5 font-sans text-[10.5px]">
-                    ⌘K
-                  </kbd>
-                </button>
+                  <button
+                    data-tour="search"
+                    type="button"
+                    onClick={() => setPaletteOpen(true)}
+                    title="Search notes and commands (⌘K)"
+                    className="hidden items-center gap-2 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] py-1.5 pl-2.5 pr-2 text-[12.5px] text-[var(--fl-muted)] transition-colors hover:border-[var(--fl-border-strong)] hover:text-[var(--fl-text)] @2xl:inline-flex"
+                  >
+                    <SearchGlyph />
+                    <span>Search</span>
+                    <kbd className="rounded border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-1 py-0.5 font-sans text-[10.5px]">
+                      ⌘K
+                    </kbd>
+                  </button>
 
-                {/* Beside the note it applies to, not in a menu: the whole
+                  {/* Beside the note it applies to, not in a menu: the whole
                   point is to be able to see at a glance whether the thing you
                   are about to type into will accept it. Absent with no note
                   open, since there would be nothing to lock. */}
-                {/* Only when an edit this session reversed what the note said. */}
-                {note && openReversals.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setDialog("changes-of-mind")}
-                    title="An edit reversed what this note said — record why"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[var(--fl-accent-soft)] px-2.5 py-1 text-[12px] font-medium text-[var(--fl-accent)] hover:bg-[var(--fl-accent)] hover:text-[var(--fl-accent-contrast)]"
-                  >
-                    Changed your mind? Say why
-                    {openReversals.length > 1 ? ` (${openReversals.length})` : ""}
-                  </button>
-                )}
+                  {/* Only when an edit this session reversed what the note said. */}
+                  {note && openReversals.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setDialog("changes-of-mind")}
+                      title="An edit reversed what this note said — record why"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--fl-accent-soft)] px-2.5 py-1 text-[12px] font-medium text-[var(--fl-accent)] hover:bg-[var(--fl-accent)] hover:text-[var(--fl-accent-contrast)]"
+                    >
+                      Changed your mind? Say why
+                      {openReversals.length > 1 ? ` (${openReversals.length})` : ""}
+                    </button>
+                  )}
 
-                {/* Only on a note that has cards: one click from reading them
+                  {/* Only on a note that has cards: one click from reading them
                   to being asked them. */}
-                {note && noteCardCount > 0 && (
+                  {note && noteCardCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => openFlashcards(note.path)}
+                      title={`Study the ${noteCardCount === 1 ? "card" : `${noteCardCount} cards`} in this note`}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12.5px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
+                    >
+                      <svg
+                        viewBox="0 0 16 16"
+                        className="h-4 w-4"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        aria-hidden="true"
+                      >
+                        <path d={TOOL_ICONS.cards} />
+                      </svg>
+                      <span className="hidden @3xl:inline">Study {noteCardCount}</span>
+                      <span className="sr-only @3xl:hidden">Study this note&apos;s cards</span>
+                    </button>
+                  )}
+
+                  {note && sealed && opened && (
+                    <button
+                      type="button"
+                      onClick={() => void encrypted.lock(note.path)}
+                      title="Close this encrypted note and forget its passphrase"
+                      className="inline-flex items-center rounded-lg border border-[var(--fl-border)] px-2 py-1 text-[12.5px] text-[var(--fl-text)] hover:bg-[var(--fl-elevated)]"
+                    >
+                      Lock now
+                    </button>
+                  )}
+
+                  {note && (
+                    <IconButton
+                      onClick={() => notebook.toggleLocked(note.path)}
+                      label={
+                        noteLocked ? "Allow editing again (⌘⇧L)" : "Make this note read-only (⌘⇧L)"
+                      }
+                      className={
+                        noteLocked
+                          ? "inline-flex bg-[var(--fl-accent-soft)] text-[var(--fl-accent)]"
+                          : ""
+                      }
+                    >
+                      {noteLocked ? <LockedGlyph /> : <UnlockedGlyph />}
+                    </IconButton>
+                  )}
+
                   <button
+                    data-tour="tools"
                     type="button"
-                    onClick={() => openFlashcards(note.path)}
-                    title={`Study the ${noteCardCount === 1 ? "card" : `${noteCardCount} cards`} in this note`}
+                    onClick={() => setDialog("tools")}
+                    title="Every tool in the editor, as buttons"
                     className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12.5px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
                   >
                     <svg
@@ -5564,73 +5650,48 @@ export function EditorWorkspace() {
                       className="h-4 w-4"
                       fill="none"
                       stroke="currentColor"
-                      strokeWidth="1.5"
+                      strokeWidth="1.6"
                       aria-hidden="true"
                     >
-                      <path d={TOOL_ICONS.cards} />
+                      <rect x="2" y="2" width="5" height="5" rx="1.2" />
+                      <rect x="9" y="2" width="5" height="5" rx="1.2" />
+                      <rect x="2" y="9" width="5" height="5" rx="1.2" />
+                      <rect x="9" y="9" width="5" height="5" rx="1.2" />
                     </svg>
-                    <span className="hidden @3xl:inline">Study {noteCardCount}</span>
-                    <span className="sr-only @3xl:hidden">Study this note&apos;s cards</span>
-                  </button>
-                )}
-
-                {note && (
-                  <IconButton
-                    onClick={() => notebook.toggleLocked(note.path)}
-                    label={
-                      noteLocked
-                        ? "Unlock this note so it can be edited (⌘⇧L)"
-                        : "Lock this note against editing (⌘⇧L)"
-                    }
-                    className={
-                      noteLocked
-                        ? "inline-flex bg-[var(--fl-accent-soft)] text-[var(--fl-accent)]"
-                        : ""
-                    }
-                  >
-                    {noteLocked ? <LockedGlyph /> : <UnlockedGlyph />}
-                  </IconButton>
-                )}
-
-                <button
-                  data-tour="tools"
-                  type="button"
-                  onClick={() => setDialog("tools")}
-                  title="Every tool in the editor, as buttons"
-                  className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12.5px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    className="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    aria-hidden="true"
-                  >
-                    <rect x="2" y="2" width="5" height="5" rx="1.2" />
-                    <rect x="9" y="2" width="5" height="5" rx="1.2" />
-                    <rect x="2" y="9" width="5" height="5" rx="1.2" />
-                    <rect x="9" y="9" width="5" height="5" rx="1.2" />
-                  </svg>
-                  {/* By the header's own width, not the window's: with both side
+                    {/* By the header's own width, not the window's: with both side
                       panels open a wide window still leaves a narrow column,
                       and labels sized for the window pushed the last buttons
                       off the edge, so the column scrolled sideways. */}
-                  <span className="hidden @3xl:inline">All tools</span>
-                  <span className="sr-only @3xl:hidden">All tools</span>
-                </button>
+                    <span className="hidden @3xl:inline">All tools</span>
+                    <span className="sr-only @3xl:hidden">All tools</span>
+                  </button>
 
-                {/* Focus mode had no button — only a command-palette entry,
+                  {/* Focus mode had no button — only a command-palette entry,
                   which means only the people who already knew it existed ever
                   used it. It is the one control that answers "the chrome is
                   taking most of my screen", so it belongs where the chrome
                   is, next to the panel toggles. */}
-                {note && (
-                  <IconButton
-                    onClick={() => setFocusMode((value) => !value)}
-                    label={focusMode ? "Leave focus mode (⌘⇧F)" : "Focus mode (⌘⇧F)"}
-                    className="hidden md:inline-flex"
-                  >
+                  {note && (
+                    <IconButton
+                      onClick={() => setFocusMode((value) => !value)}
+                      label={focusMode ? "Leave focus mode (⌘⇧F)" : "Focus mode (⌘⇧F)"}
+                      className="hidden md:inline-flex"
+                    >
+                      <svg
+                        viewBox="0 0 16 16"
+                        className="h-4 w-4"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M2 5.5v-2a1.5 1.5 0 0 1 1.5-1.5h2M14 5.5v-2A1.5 1.5 0 0 0 12.5 2h-2M2 10.5v2A1.5 1.5 0 0 0 3.5 14h2M14 10.5v2a1.5 1.5 0 0 1-1.5 1.5h-2" />
+                      </svg>
+                    </IconButton>
+                  )}
+
+                  <IconButton tour="help" onClick={() => setDialog("help")} label="Help (⌘⇧?)">
                     <svg
                       viewBox="0 0 16 16"
                       className="h-4 w-4"
@@ -5638,450 +5699,439 @@ export function EditorWorkspace() {
                       stroke="currentColor"
                       strokeWidth="1.6"
                       strokeLinecap="round"
-                      strokeLinejoin="round"
                     >
-                      <path d="M2 5.5v-2a1.5 1.5 0 0 1 1.5-1.5h2M14 5.5v-2A1.5 1.5 0 0 0 12.5 2h-2M2 10.5v2A1.5 1.5 0 0 0 3.5 14h2M14 10.5v2a1.5 1.5 0 0 1-1.5 1.5h-2" />
+                      <circle cx="8" cy="8" r="6.25" />
+                      <path d="M6.2 6.2a1.9 1.9 0 1 1 2.3 2.2v1.1M8.5 12h.01" />
                     </svg>
                   </IconButton>
-                )}
 
-                <IconButton tour="help" onClick={() => setDialog("help")} label="Help (⌘⇧?)">
-                  <svg
-                    viewBox="0 0 16 16"
-                    className="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
+                  <IconButton
+                    onClick={toggleTheme}
+                    label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
                   >
-                    <circle cx="8" cy="8" r="6.25" />
-                    <path d="M6.2 6.2a1.9 1.9 0 1 1 2.3 2.2v1.1M8.5 12h.01" />
-                  </svg>
-                </IconButton>
+                    {theme === "dark" ? <SunGlyph /> : <MoonGlyph />}
+                  </IconButton>
 
-                <IconButton
-                  onClick={toggleTheme}
-                  label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-                >
-                  {theme === "dark" ? <SunGlyph /> : <MoonGlyph />}
-                </IconButton>
-
-                {/* The assistant. One button, in the header where the other
+                  {/* The assistant. One button, in the header where the other
                   panels are toggled, because a feature reachable only from the
                   command palette is one only the people who already know about
                   it ever use. It opens the column on a wide screen and the
                   drawer on a narrow one — the same panel, put where there is
                   room for it. */}
-                {/* The conversation, beside the assistant: both are a place
+                  {/* The conversation, beside the assistant: both are a place
                   to ask about the note, one of people and one of a model. The
                   dot is the unread count's shorthand, for when the column with
                   the full count is put away. */}
-                <IconButton
-                  onClick={() => toggleSide("chat")}
-                  label={
-                    conversation.unread > 0
-                      ? `Conversation — ${conversation.unread} unread`
-                      : "Conversation about this note"
-                  }
-                  className={`relative ${sidePanelShowing ? "lg:hidden" : ""}`}
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    className="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinejoin="round"
+                  <IconButton
+                    onClick={() => toggleSide("chat")}
+                    label={
+                      conversation.unread > 0
+                        ? `Conversation — ${conversation.unread} unread`
+                        : "Conversation about this note"
+                    }
+                    className={`relative ${sidePanelShowing ? "lg:hidden" : ""}`}
                   >
-                    <path d="M2.5 4.25A1.75 1.75 0 0 1 4.25 2.5h7.5a1.75 1.75 0 0 1 1.75 1.75v5a1.75 1.75 0 0 1-1.75 1.75H7l-3 2.5V11h.25a1.75 1.75 0 0 1-1.75-1.75z" />
-                  </svg>
-                  {conversation.unread > 0 && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--fl-accent)]"
-                    />
-                  )}
-                </IconButton>
+                    <svg
+                      viewBox="0 0 16 16"
+                      className="h-4 w-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M2.5 4.25A1.75 1.75 0 0 1 4.25 2.5h7.5a1.75 1.75 0 0 1 1.75 1.75v5a1.75 1.75 0 0 1-1.75 1.75H7l-3 2.5V11h.25a1.75 1.75 0 0 1-1.75-1.75z" />
+                    </svg>
+                    {conversation.unread > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--fl-accent)]"
+                      />
+                    )}
+                  </IconButton>
 
-                <IconButton
-                  onClick={() => toggleSide("assistant")}
-                  tour="assistant"
-                  label="Assistant (⌥⌘A)"
-                  className={sidePanelShowing ? "lg:hidden" : ""}
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    className="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinejoin="round"
+                  <IconButton
+                    onClick={() => toggleSide("assistant")}
+                    tour="assistant"
+                    label="Assistant (⌥⌘A)"
+                    className={sidePanelShowing ? "lg:hidden" : ""}
                   >
-                    <path d="M6.4 2.2 7.5 5l2.8 1.1L7.5 7.2 6.4 10 5.3 7.2 2.5 6.1 5.3 5z" />
-                    <path d="M11.6 8.6l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z" />
-                  </svg>
-                </IconButton>
+                    <svg
+                      viewBox="0 0 16 16"
+                      className="h-4 w-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M6.4 2.2 7.5 5l2.8 1.1L7.5 7.2 6.4 10 5.3 7.2 2.5 6.1 5.3 5z" />
+                      <path d="M11.6 8.6l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z" />
+                    </svg>
+                  </IconButton>
 
-                {/* Export, publish, history and the note's properties all live
+                  {/* Export, publish, history and the note's properties all live
                   in the document panel, so below `lg` this button is the only
                   route to any of them. */}
-                <IconButton
-                  onClick={() => setDrawer((open) => (open === "side" ? null : "side"))}
-                  label="Document, export and history"
-                  className="inline-flex lg:hidden"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    className="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
+                  <IconButton
+                    onClick={() => setDrawer((open) => (open === "side" ? null : "side"))}
+                    label="Document, export and history"
+                    className="inline-flex lg:hidden"
                   >
-                    <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" />
-                    <path d="M10 2.75v10.5" />
-                  </svg>
-                </IconButton>
+                    <svg
+                      viewBox="0 0 16 16"
+                      className="h-4 w-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                    >
+                      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" />
+                      <path d="M10 2.75v10.5" />
+                    </svg>
+                  </IconButton>
 
-                <IconButton
-                  onClick={() => setPanelCollapsed((value) => !value)}
-                  label="Toggle document panel"
-                  className="hidden lg:inline-flex"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    className="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
+                  <IconButton
+                    onClick={() => setPanelCollapsed((value) => !value)}
+                    label="Toggle document panel"
+                    className="hidden lg:inline-flex"
                   >
-                    <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" />
-                    <path d="M10 2.75v10.5" />
-                  </svg>
-                </IconButton>
-              </div>
-            </header>
+                    <svg
+                      viewBox="0 0 16 16"
+                      className="h-4 w-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                    >
+                      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" />
+                      <path d="M10 2.75v10.5" />
+                    </svg>
+                  </IconButton>
+                </div>
+              </header>
 
-            {/* ── Banners ──────────────────────────────────────────────── */}
-            {/* No way to dismiss it: it goes when the text is really stored. */}
-            {notebook.unsaved.map(({ path, reason }) => (
-              <div
-                key={path}
-                role="alert"
-                className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--fl-danger)]/30 bg-[var(--fl-danger)]/8 px-4 py-2 text-sm text-[var(--fl-text)]"
-              >
-                <span className="min-w-0 flex-1">
-                  <strong className="font-semibold">“{path}” is not saved:</strong> {reason}. Keep
-                  this tab open — it is tried again every few seconds.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void notebook.retryUnsaved()}
-                  className="fl-btn !py-1"
-                >
-                  Try now
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const unsaved = notebook.openNotes.find((open) => open.path === path);
-                    if (unsaved) {
-                      void navigator.clipboard?.writeText(unsaved.content);
-                      setNotice("Copied. Paste it somewhere safe until this is sorted out.");
-                    }
-                  }}
-                  className="fl-btn !py-1"
-                >
-                  Copy the text
-                </button>
-              </div>
-            ))}
-            {undo && (
-              <div
-                role="status"
-                className="flex items-center gap-2 border-b border-[var(--fl-border)] bg-[var(--fl-elevated)] px-4 py-2 text-sm text-[var(--fl-text)]"
-              >
-                <span className="flex-1">{undo.text}</span>
-                {undo.ids.length > 0 && (
-                  <button type="button" onClick={() => void undoDelete()} className="fl-btn !py-1">
-                    Undo
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setUndo(null)}
-                  aria-label="Dismiss"
-                  className="shrink-0 px-2 text-[var(--fl-muted)]"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-            {notice && (
-              <div
-                role="status"
-                className="flex items-center gap-2 border-b border-[var(--fl-border)] bg-[var(--fl-elevated)] px-4 py-2 text-sm text-[var(--fl-text)]"
-              >
-                <span className="flex-1">{notice}</span>
-                <button
-                  type="button"
-                  onClick={() => setNotice(null)}
-                  aria-label="Dismiss"
-                  className="shrink-0 px-2 text-[var(--fl-muted)]"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-
-            {[
-              { text: notebook.error, dismiss: notebook.dismissError },
-              { text: localFiles.error, dismiss: localFiles.clearError },
-              { text: readerError, dismiss: () => setReaderError(null) },
-            ]
-              .filter((banner) => banner.text)
-              .map((banner) => (
+              {/* ── Banners ──────────────────────────────────────────────── */}
+              {/* No way to dismiss it: it goes when the text is really stored. */}
+              {notebook.unsaved.map(({ path, reason }) => (
                 <div
-                  key={banner.text}
+                  key={path}
                   role="alert"
-                  className="flex items-center gap-2 border-b border-[var(--fl-danger)]/30 bg-[var(--fl-danger)]/8 px-4 py-2 text-sm text-[var(--fl-danger)]"
+                  className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--fl-danger)]/30 bg-[var(--fl-danger)]/8 px-4 py-2 text-sm text-[var(--fl-text)]"
                 >
-                  <span className="flex-1">{banner.text}</span>
+                  <span className="min-w-0 flex-1">
+                    <strong className="font-semibold">“{path}” is not saved:</strong> {reason}. Keep
+                    this tab open — it is tried again every few seconds.
+                  </span>
                   <button
                     type="button"
-                    onClick={banner.dismiss}
+                    onClick={() => void notebook.retryUnsaved()}
+                    className="fl-btn !py-1"
+                  >
+                    Try now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const unsaved = notebook.openNotes.find((open) => open.path === path);
+                      if (unsaved) {
+                        void navigator.clipboard?.writeText(unsaved.content);
+                        setNotice("Copied. Paste it somewhere safe until this is sorted out.");
+                      }
+                    }}
+                    className="fl-btn !py-1"
+                  >
+                    Copy the text
+                  </button>
+                </div>
+              ))}
+              {undo && (
+                <div
+                  role="status"
+                  className="flex items-center gap-2 border-b border-[var(--fl-border)] bg-[var(--fl-elevated)] px-4 py-2 text-sm text-[var(--fl-text)]"
+                >
+                  <span className="flex-1">{undo.text}</span>
+                  {undo.ids.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void undoDelete()}
+                      className="fl-btn !py-1"
+                    >
+                      Undo
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setUndo(null)}
                     aria-label="Dismiss"
-                    className="shrink-0 px-2"
+                    className="shrink-0 px-2 text-[var(--fl-muted)]"
                   >
                     ✕
                   </button>
                 </div>
-              ))}
+              )}
+              {notice && (
+                <div
+                  role="status"
+                  className="flex items-center gap-2 border-b border-[var(--fl-border)] bg-[var(--fl-elevated)] px-4 py-2 text-sm text-[var(--fl-text)]"
+                >
+                  <span className="flex-1">{notice}</span>
+                  <button
+                    type="button"
+                    onClick={() => setNotice(null)}
+                    aria-label="Dismiss"
+                    className="shrink-0 px-2 text-[var(--fl-muted)]"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
 
-            {/* An expired sign-in gets a banner rather than only a line in the
+              {[
+                { text: notebook.error, dismiss: notebook.dismissError },
+                { text: localFiles.error, dismiss: localFiles.clearError },
+                { text: readerError, dismiss: () => setReaderError(null) },
+              ]
+                .filter((banner) => banner.text)
+                .map((banner) => (
+                  <div
+                    key={banner.text}
+                    role="alert"
+                    className="flex items-center gap-2 border-b border-[var(--fl-danger)]/30 bg-[var(--fl-danger)]/8 px-4 py-2 text-sm text-[var(--fl-danger)]"
+                  >
+                    <span className="flex-1">{banner.text}</span>
+                    <button
+                      type="button"
+                      onClick={banner.dismiss}
+                      aria-label="Dismiss"
+                      className="shrink-0 px-2"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+
+              {/* An expired sign-in gets a banner rather than only a line in the
               status bar. It stops every push until it is dealt with, and the
               fix is one button — so the button is where the reader is looking,
               not eight point type at the bottom of the window. */}
-            {/* Either half of the same fact: a push GitHub refused, or a read
+              {/* Either half of the same fact: a push GitHub refused, or a read
               that came back 401 and ended the session. The second is the more
               common one by far — reading a note full of images is dozens of
               calls, pushing one is a handful — and it used to produce no
               banner at all. */}
-            {(notebook.sync.lastErrorCode === "unauthorized" || notebook.sessionExpired) && (
-              <div
-                role="alert"
-                className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--fl-danger)]/30 bg-[var(--fl-danger)]/8 px-4 py-2.5 text-[13px]"
-              >
-                <p className="w-full min-w-0 text-[var(--fl-text)] sm:w-auto sm:flex-1">
-                  <strong className="font-semibold">Your GitHub sign-in has expired.</strong>{" "}
-                  <span className="text-[var(--fl-muted)]">
-                    {notebook.sync.pendingCount > 0
-                      ? `${notebook.sync.pendingCount} change${notebook.sync.pendingCount === 1 ? "" : "s"} are saved on this device and will push as soon as you are back in.`
-                      : "Your notes are safe on this device. Images in them are served from GitHub, so they will not load until you sign in again."}
-                  </span>
-                </p>
-
-                <button
-                  type="button"
-                  onClick={signInAgain}
-                  className="shrink-0 rounded-lg bg-[var(--fl-accent)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--fl-accent-contrast)] transition-colors hover:bg-[var(--fl-accent-hover)]"
+              {(notebook.sync.lastErrorCode === "unauthorized" || notebook.sessionExpired) && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--fl-danger)]/30 bg-[var(--fl-danger)]/8 px-4 py-2.5 text-[13px]"
                 >
-                  Sign in again
-                </button>
-              </div>
-            )}
+                  <p className="w-full min-w-0 text-[var(--fl-text)] sm:w-auto sm:flex-1">
+                    <strong className="font-semibold">Your GitHub sign-in has expired.</strong>{" "}
+                    <span className="text-[var(--fl-muted)]">
+                      {notebook.sync.pendingCount > 0
+                        ? `${notebook.sync.pendingCount} change${notebook.sync.pendingCount === 1 ? "" : "s"} are saved on this device and will push as soon as you are back in.`
+                        : "Your notes are safe on this device. Images in them are served from GitHub, so they will not load until you sign in again."}
+                    </span>
+                  </p>
 
-            {/* An experiment says so, permanently, wherever you are in it.
+                  <button
+                    type="button"
+                    onClick={signInAgain}
+                    className="shrink-0 rounded-lg bg-[var(--fl-accent)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--fl-accent-contrast)] transition-colors hover:bg-[var(--fl-accent-hover)]"
+                  >
+                    Sign in again
+                  </button>
+                </div>
+              )}
+
+              {/* An experiment says so, permanently, wherever you are in it.
                 A branch you have forgotten you are on is how work ends up
                 somewhere nobody looks — and the two ways out belong beside
                 the sentence that explains why they are there. */}
-            {experiment && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--fl-border)] bg-[var(--fl-accent-soft)] px-3 py-2">
-                <p className="min-w-0 flex-1 text-[12.5px] leading-relaxed text-[var(--fl-text)]">
-                  <strong>Trying a rewrite</strong> of {describeTry(experiment.slug)}. Nothing here
-                  touches <span className="font-mono text-[11.5px]">{experiment.base}</span> until
-                  you keep it.
-                </p>
+              {experiment && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--fl-border)] bg-[var(--fl-accent-soft)] px-3 py-2">
+                  <p className="min-w-0 flex-1 text-[12.5px] leading-relaxed text-[var(--fl-text)]">
+                    <strong>Trying a rewrite</strong> of {describeTry(experiment.slug)}. Nothing
+                    here touches <span className="font-mono text-[11.5px]">{experiment.base}</span>{" "}
+                    until you keep it.
+                  </p>
 
-                <span className="flex shrink-0 items-center gap-1.5">
-                  {/* Before either of the two decisions, the thing they need:
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    {/* Before either of the two decisions, the thing they need:
                       the rewrite beside what it replaces. First, because it is
                       the only one of the three that changes nothing. */}
-                  <button
-                    type="button"
-                    onClick={() => setDialog("experiment-compare")}
-                    className="rounded-lg border border-[var(--fl-border)] px-2.5 py-1 text-[12px] font-medium text-[var(--fl-text)] transition-colors hover:bg-[var(--fl-surface)]"
-                  >
-                    Compare
-                  </button>
-                  <button
-                    type="button"
-                    disabled={experimentBusy !== null}
-                    onClick={() => void keepExperiment()}
-                    className="rounded-lg bg-[var(--fl-accent)] px-2.5 py-1 text-[12px] font-semibold text-[var(--fl-accent-contrast)] transition-colors hover:bg-[var(--fl-accent-hover)] disabled:opacity-60"
-                  >
-                    {experimentBusy === "keeping" ? "Keeping…" : "Keep it"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={experimentBusy !== null}
-                    onClick={() =>
-                      setPrompt({
-                        title: "Throw this rewrite away?",
-                        label: "",
-                        initialValue: "",
-                        confirmLabel: "Throw it away",
-                        body: `Everything written on this branch goes, and ${experiment.base} stays exactly as you left it. This cannot be undone.`,
-                        onConfirm: async () => {
-                          await discardExperiment();
-                        },
-                      })
-                    }
-                    className="rounded-lg border border-[var(--fl-border)] px-2.5 py-1 text-[12px] font-medium text-[var(--fl-text)] transition-colors hover:bg-[var(--fl-surface)] disabled:opacity-60"
-                  >
-                    {experimentBusy === "discarding" ? "Throwing away…" : "Throw it away"}
-                  </button>
-                </span>
-              </div>
-            )}
+                    <button
+                      type="button"
+                      onClick={() => setDialog("experiment-compare")}
+                      className="rounded-lg border border-[var(--fl-border)] px-2.5 py-1 text-[12px] font-medium text-[var(--fl-text)] transition-colors hover:bg-[var(--fl-surface)]"
+                    >
+                      Compare
+                    </button>
+                    <button
+                      type="button"
+                      disabled={experimentBusy !== null}
+                      onClick={() => void keepExperiment()}
+                      className="rounded-lg bg-[var(--fl-accent)] px-2.5 py-1 text-[12px] font-semibold text-[var(--fl-accent-contrast)] transition-colors hover:bg-[var(--fl-accent-hover)] disabled:opacity-60"
+                    >
+                      {experimentBusy === "keeping" ? "Keeping…" : "Keep it"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={experimentBusy !== null}
+                      onClick={() =>
+                        setPrompt({
+                          title: "Throw this rewrite away?",
+                          label: "",
+                          initialValue: "",
+                          confirmLabel: "Throw it away",
+                          body: `Everything written on this branch goes, and ${experiment.base} stays exactly as you left it. This cannot be undone.`,
+                          onConfirm: async () => {
+                            await discardExperiment();
+                          },
+                        })
+                      }
+                      className="rounded-lg border border-[var(--fl-border)] px-2.5 py-1 text-[12px] font-medium text-[var(--fl-text)] transition-colors hover:bg-[var(--fl-surface)] disabled:opacity-60"
+                    >
+                      {experimentBusy === "discarding" ? "Throwing away…" : "Throw it away"}
+                    </button>
+                  </span>
+                </div>
+              )}
 
-            {/* Not while the sign-in has just expired: "you are working locally"
+              {/* Not while the sign-in has just expired: "you are working locally"
               is true but is the wrong sentence to lead with, and the banner
               above it already says the useful half. */}
-            {!user && !notebook.sessionExpired && !focusMode && (
-              <LocalOnlyBanner
-                githubAvailable={notebook.session?.githubAvailable ?? false}
-                onSignIn={signIn}
-                onLearnMore={() => setDialog("help")}
-              />
-            )}
-
-            {/* ── Encryption for people: a plain note in an encrypted folder,
-                or a shared note this key cannot open. ─────────────────── */}
-            {folderRule && (
-              <div className="flex flex-wrap items-center gap-2 border-b border-[var(--fl-border)] bg-[var(--fl-accent-soft)] px-4 py-2 text-[12.5px] text-[var(--fl-text)]">
-                <span className="flex-1">
-                  Notes in {folderRule.folder}/ are encrypted for {folderRule.readers.join(", ")}.
-                  This one is not yet.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setDialog("encrypt-for-people")}
-                  className="rounded-lg bg-[var(--fl-accent)] px-2.5 py-1 font-medium text-[var(--fl-accent-contrast)]"
-                >
-                  Encrypt it too
-                </button>
-              </div>
-            )}
-            {sharedProblem && note && sealed && !opened && (
-              <p
-                role="alert"
-                className="border-b border-[var(--fl-border)] px-4 py-2 text-[12.5px] text-[var(--fl-danger)]"
-              >
-                {sharedProblem}
-              </p>
-            )}
-
-            {/* ── Canvas ───────────────────────────────────────────────── */}
-            <div
-              data-tour="writing"
-              ref={(element) => {
-                canvasRef.current = element;
-                setCanvasElement(element);
-              }}
-              className="flex min-h-0 flex-1 flex-col"
-            >
-              {notebook.opening ? (
-                // Rather than leaving the last note up, which reads as a click
-                // that did nothing.
-                <NotebookLoading label="Opening note…" />
-              ) : note && sealed && !opened ? (
-                isShared(note.content) ? (
-                  <UnlockPanel
-                    key={note.id}
-                    noteTitle={note.path}
-                    sharedWith={{ readers: readersOf(note.content), keyName }}
-                    onUnlock={async (passphrase) => {
-                      const text = await loadKey(keyName);
-                      if (!text) {
-                        throw new Error(
-                          `There is no key for ${keyName} in this repository, so no note can be encrypted for you here yet.`,
-                        );
-                      }
-                      const opened =
-                        identity ?? (await openKey(await parseKeyFile(text), passphrase));
-                      setIdentity(opened);
-                      await encrypted.openFor(note.path, note.content, opened);
-                    }}
-                  />
-                ) : (
-                  <UnlockPanel
-                    key={note.id}
-                    noteTitle={note.path}
-                    onUnlock={(passphrase) => encrypted.open(note.path, note.content, passphrase)}
-                  />
-                )
-              ) : note && explaining ? (
-                <ExplainBack
-                  key={note.id}
-                  title={title}
-                  content={opened ? opened.body : note.content}
-                  onClose={() => setExplainingPath(null)}
-                />
-              ) : note ? (
-                <MarkdownEditor
-                  key={opened ? `${note.id}:unlocked` : note.id}
-                  readOnly={noteLocked}
-                  extraActions={editorExtras}
-                  onExtraAction={runEditorAction}
-                  slashTools={slashTools}
-                  value={opened ? opened.body : note.content}
-                  onChange={
-                    opened ? (text: string) => encrypted.save(note.path, text) : notebook.saveNote
-                  }
-                  mode={mode}
-                  theme={theme}
-                  onCursorChange={setCursor}
-                  revealLine={reveal && reveal.path === note.path ? reveal.line : followLine}
-                  images={images}
-                  links={linkBridge}
-                  canvas={canvasBridge}
-                  {...(readingBridge ? { reading: readingBridge } : {})}
-                  {...(courseBridge ? { course: courseBridge } : {})}
-                  deck={deckBridge}
-                  claims={claimBridge}
-                  {...(spellingBridge ? { spelling: spellingBridge } : {})}
-                  {...(glossaryBridge ? { glossary: glossaryBridge } : {})}
-                  liveCode={liveCodeBridge}
-                  {...(flashcardBridge ? { flashcards: flashcardBridge } : {})}
-                  imageDestination={
-                    workspace && !workspace.isLocal
-                      ? `Committed to ${workspace.repo.owner}/${workspace.repo.repo}`
-                      : "Saved to assets/ on this device"
-                  }
-                  hideModeSwitcher
-                  placeholder="Type / for headings, lists, tables and diagrams…"
-                  className="min-h-0 flex-1"
-                />
-              ) : notebookLoading ? (
-                <NotebookLoading
-                  label={
-                    notebookLoading && workspace && !workspace.isLocal
-                      ? `Loading ${workspace.repo.repo} from GitHub…`
-                      : "Loading your notebook…"
-                  }
-                />
-              ) : (
-                <EmptyState
-                  onCreate={() => handleCreate("")}
-                  onHelp={() => setDialog("help")}
-                  hasNotes={notebook.tree.length > 0}
+              {!user && !notebook.sessionExpired && !focusMode && (
+                <LocalOnlyBanner
+                  githubAvailable={notebook.session?.githubAvailable ?? false}
+                  onSignIn={signIn}
+                  onLearnMore={() => setDialog("help")}
                 />
               )}
-            </div>
-          </main>
-        )}
 
-        {/*
+              {/* ── Encryption for people: a plain note in an encrypted folder,
+                or a shared note this key cannot open. ─────────────────── */}
+              {folderRule && (
+                <div className="flex flex-wrap items-center gap-2 border-b border-[var(--fl-border)] bg-[var(--fl-accent-soft)] px-4 py-2 text-[12.5px] text-[var(--fl-text)]">
+                  <span className="flex-1">
+                    Notes in {folderRule.folder}/ are encrypted for {folderRule.readers.join(", ")}.
+                    This one is not yet.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setDialog("encrypt-for-people")}
+                    className="rounded-lg bg-[var(--fl-accent)] px-2.5 py-1 font-medium text-[var(--fl-accent-contrast)]"
+                  >
+                    Encrypt it too
+                  </button>
+                </div>
+              )}
+              {sharedProblem && note && sealed && !opened && (
+                <p
+                  role="alert"
+                  className="border-b border-[var(--fl-border)] px-4 py-2 text-[12.5px] text-[var(--fl-danger)]"
+                >
+                  {sharedProblem}
+                </p>
+              )}
+
+              {/* ── Canvas ───────────────────────────────────────────────── */}
+              <div
+                data-tour="writing"
+                ref={(element) => {
+                  canvasRef.current = element;
+                  setCanvasElement(element);
+                }}
+                className="flex min-h-0 flex-1 flex-col"
+              >
+                {notebook.opening ? (
+                  // Rather than leaving the last note up, which reads as a click
+                  // that did nothing.
+                  <NotebookLoading label="Opening note…" />
+                ) : note && sealed && !opened ? (
+                  isShared(note.content) ? (
+                    <UnlockPanel
+                      key={note.id}
+                      noteTitle={note.path}
+                      sharedWith={{ readers: readersOf(note.content), keyName }}
+                      onUnlock={async (passphrase) => {
+                        const text = await loadKey(keyName);
+                        if (!text) {
+                          throw new Error(
+                            `There is no key for ${keyName} in this repository, so no note can be encrypted for you here yet.`,
+                          );
+                        }
+                        const opened =
+                          identity ?? (await openKey(await parseKeyFile(text), passphrase));
+                        setIdentity(opened);
+                        await encrypted.openFor(note.path, note.content, opened);
+                      }}
+                    />
+                  ) : (
+                    <UnlockPanel
+                      key={note.id}
+                      noteTitle={note.path}
+                      onUnlock={(passphrase) => encrypted.open(note.path, note.content, passphrase)}
+                    />
+                  )
+                ) : note && explaining ? (
+                  <ExplainBack
+                    key={note.id}
+                    title={title}
+                    content={opened ? opened.body : note.content}
+                    onClose={() => setExplainingPath(null)}
+                  />
+                ) : note ? (
+                  <MarkdownEditor
+                    key={opened ? `${note.id}:unlocked` : note.id}
+                    readOnly={noteLocked}
+                    extraActions={editorExtras}
+                    onExtraAction={runEditorAction}
+                    slashTools={slashTools}
+                    value={opened ? opened.body : note.content}
+                    onChange={
+                      opened ? (text: string) => encrypted.save(note.path, text) : notebook.saveNote
+                    }
+                    mode={mode}
+                    theme={theme}
+                    onCursorChange={setCursor}
+                    revealLine={reveal && reveal.path === note.path ? reveal.line : followLine}
+                    images={images}
+                    links={linkBridge}
+                    canvas={canvasBridge}
+                    {...(readingBridge ? { reading: readingBridge } : {})}
+                    {...(courseBridge ? { course: courseBridge } : {})}
+                    deck={deckBridge}
+                    claims={claimBridge}
+                    {...(spellingBridge ? { spelling: spellingBridge } : {})}
+                    {...(glossaryBridge ? { glossary: glossaryBridge } : {})}
+                    liveCode={liveCodeBridge}
+                    {...(flashcardBridge ? { flashcards: flashcardBridge } : {})}
+                    imageDestination={
+                      workspace && !workspace.isLocal
+                        ? `Committed to ${workspace.repo.owner}/${workspace.repo.repo}`
+                        : "Saved to assets/ on this device"
+                    }
+                    hideModeSwitcher
+                    placeholder="Type / for headings, lists, tables and diagrams…"
+                    className="min-h-0 flex-1"
+                  />
+                ) : notebookLoading ? (
+                  <NotebookLoading
+                    label={
+                      notebookLoading && workspace && !workspace.isLocal
+                        ? `Loading ${workspace.repo.repo} from GitHub…`
+                        : "Loading your notebook…"
+                    }
+                  />
+                ) : (
+                  <EmptyState
+                    onCreate={() => handleCreate("")}
+                    onHelp={() => setDialog("help")}
+                    hasNotes={notebook.tree.length > 0}
+                  />
+                )}
+              </div>
+            </main>
+          )}
+
+          {/*
           The reader, beside the note.
 
           Its own panel rather than a dialog over the editor, because the whole
@@ -6102,1347 +6152,1385 @@ export function EditorWorkspace() {
           the copy nobody can see would win half the races for the scroll
           container that `goToPage` looks up by selector.
         */}
-        {readingBeside && (
-          <ColumnResizer
-            label="Reader"
-            width={readerWidth}
-            min={COLUMNS.reader.min}
-            max={COLUMNS.reader.max}
-            side="right"
-            onChange={setReaderWidth}
-            onReset={resetReaderWidth}
-            className="hidden lg:block"
-          />
-        )}
+          {readingBeside && (
+            <ColumnResizer
+              label="Reader"
+              width={readerWidth}
+              min={COLUMNS.reader.min}
+              max={COLUMNS.reader.max}
+              side="right"
+              onChange={setReaderWidth}
+              onReset={resetReaderWidth}
+              className="hidden lg:block"
+            />
+          )}
 
-        {readingBeside && (
-          <div
-            className="fl-panel fixed inset-2 z-40 flex overflow-hidden shadow-[var(--fl-shadow-lg)] lg:static lg:z-auto lg:w-[var(--fl-col)] lg:max-w-[70vw] lg:shrink-0 lg:shadow-none"
-            style={{ "--fl-col": `${readerWidth}px` } as React.CSSProperties}
-          >
-            {readerPane("panel")}
-          </div>
-        )}
+          {readingBeside && (
+            <div
+              className="fl-panel fixed inset-2 z-40 flex overflow-hidden shadow-[var(--fl-shadow-lg)] lg:static lg:z-auto lg:w-[var(--fl-col)] lg:max-w-[70vw] lg:shrink-0 lg:shadow-none"
+              style={{ "--fl-col": `${readerWidth}px` } as React.CSSProperties}
+            >
+              {readerPane("panel")}
+            </div>
+          )}
 
-        {/* ── The column beside the note ──────────────────────────────────
+          {/* ── The column beside the note ──────────────────────────────────
           One column, three things in it — the note's details, the
           conversation about it, and the assistant — switched by the tabs at
           its top. Below `lg` it slides over the document like the file tree:
           a chat column and a note side by side on a phone is two columns of
           neither. */}
-        {sideShown && (
-          <ColumnResizer
-            label="Side panel"
-            width={panelWidth}
-            min={COLUMNS.panel.min}
-            max={COLUMNS.panel.max}
-            side="right"
-            onChange={setPanelWidth}
-            onReset={resetPanelWidth}
-            className="hidden lg:block"
-          />
-        )}
-
-        {sideShown && (
-          <div
-            className={`fl-panel flex-col lg:w-[var(--fl-col)] ${
-              drawer === "side"
-                ? "fixed inset-y-2 right-2 z-40 flex w-[min(23rem,92vw)] shadow-[var(--fl-shadow-lg)] lg:static lg:z-auto lg:shadow-none"
-                : "hidden lg:flex"
-            }`}
-            style={{ "--fl-col": `${panelWidth}px` } as React.CSSProperties}
-          >
-            <SidePanelTabs
-              view={sideView}
-              onChange={(view) => {
-                setSideReturn("note");
-                setSideView(view);
-              }}
-              unread={conversation.unread}
+          {sideShown && (
+            <ColumnResizer
+              label="Side panel"
+              width={panelWidth}
+              min={COLUMNS.panel.min}
+              max={COLUMNS.panel.max}
+              side="right"
+              onChange={setPanelWidth}
+              onReset={resetPanelWidth}
+              className="hidden lg:block"
             />
+          )}
 
-            {sideView === "note" && (
-              <div
-                role="tabpanel"
-                id="side-panel-note"
-                aria-labelledby="side-tab-note"
-                className="flex min-h-0 flex-1"
-              >
-                <EditorRightPanel
-                  collapsed={false}
-                  onToggle={hideSide}
-                  note={note}
-                  workspace={workspace}
-                  locked={noteLocked || sealed}
-                  encrypted={sealed}
-                  resurfaced={resurfaced}
-                  onOpenNote={(path) => {
-                    setDrawer(null);
-                    notebook.openNote(path);
-                  }}
-                  onFrontmatterChange={notebook.updateFrontmatter}
-                  onRewrite={notebook.saveNote}
-                  onExport={() => {
-                    setDrawer(null);
-                    setDialog("export");
-                  }}
-                  onShowHistory={() => {
-                    setDrawer(null);
-                    setDialog("history");
-                  }}
-                  onReview={
-                    workspace && !workspace.isLocal
-                      ? () => {
-                          setDrawer(null);
-                          setDialog("review");
-                        }
-                      : undefined
-                  }
-                  onLinkFile={
-                    workspace && !workspace.isLocal
-                      ? () => {
-                          setDrawer(null);
-                          setDialog("link-file");
-                        }
-                      : undefined
-                  }
-                  onOpenFile={
-                    workspace && !workspace.isLocal
-                      ? (target) => {
-                          setDrawer(null);
-                          setViewingFile(target);
-                        }
-                      : undefined
-                  }
-                  onCapture={
-                    user
-                      ? () => {
-                          setDrawer(null);
-                          setDialog("capture");
-                        }
-                      : undefined
-                  }
-                  onPublish={
-                    workspace && !workspace.isLocal
-                      ? () => {
-                          setDrawer(null);
-                          setDialog("publish");
-                        }
-                      : undefined
-                  }
-                  published={publishedNote}
-                  syncMode={notebook.syncPreference.mode}
-                  onSyncNow={() => void saveEverything()}
-                  assetUrls={notebook.assetUrls}
-                  links={{
-                    ready: links.ready,
-                    backlinks: note ? links.backlinksFor(note.path) : [],
-                    outgoing: note ? links.outgoingFor(note.path) : [],
-                    titleFor: links.titleFor,
-                    onOpen: notebook.openNote,
-                    onCreate: createLinked,
-                  }}
-                />
-              </div>
-            )}
+          {sideShown && (
+            <div
+              className={`fl-panel flex-col lg:w-[var(--fl-col)] ${
+                drawer === "side"
+                  ? "fixed inset-y-2 right-2 z-40 flex w-[min(23rem,92vw)] shadow-[var(--fl-shadow-lg)] lg:static lg:z-auto lg:shadow-none"
+                  : "hidden lg:flex"
+              }`}
+              style={{ "--fl-col": `${panelWidth}px` } as React.CSSProperties}
+            >
+              <SidePanelTabs
+                view={sideView}
+                onChange={(view) => {
+                  setSideReturn("note");
+                  setSideView(view);
+                }}
+                unread={conversation.unread}
+              />
 
-            {sideView === "chat" && (
-              <div
-                role="tabpanel"
-                id="side-panel-chat"
-                aria-labelledby="side-tab-chat"
-                className="flex min-h-0 flex-1"
-              >
-                <ConversationPanel
-                  unavailable={conversationUnavailable}
-                  repoName={
-                    workspace && !workspace.isLocal
-                      ? `${workspace.repo.owner}/${workspace.repo.repo}`
-                      : null
-                  }
-                  state={conversation.state}
-                  sending={conversation.sending}
-                  send={conversation.send}
-                  setAnswer={conversation.setAnswer}
-                  refresh={conversation.refresh}
-                  onClose={hideSide}
-                  onOpenLounge={conversationTarget ? () => setDialog("lounge") : undefined}
-                  onSaveAsNote={setSavingThread}
-                  links={threadLinks}
-                  notify={notify}
-                  passages={conversation.passages}
-                  passageUnread={conversation.passageUnread}
-                  passageStatus={(quote) => (note ? passageStatus(note.content, quote) : "changed")}
-                  onOpenPassage={(thread) => {
-                    lounge.select(thread.number);
-                    setDialog("lounge");
-                  }}
-                  onShowPassage={(quote) => {
-                    const range = canvasElement ? findQuoteRange(canvasElement, quote) : null;
-                    if (!range) {
-                      setNotice(
-                        "Those words are not on the page — switch view, or they were changed.",
-                      );
-                      return;
+              {sideView === "note" && (
+                <div
+                  role="tabpanel"
+                  id="side-panel-note"
+                  aria-labelledby="side-tab-note"
+                  className="flex min-h-0 flex-1"
+                >
+                  <EditorRightPanel
+                    collapsed={false}
+                    onToggle={hideSide}
+                    note={note}
+                    workspace={workspace}
+                    locked={noteLocked || sealed}
+                    encrypted={sealed}
+                    resurfaced={resurfaced}
+                    onOpenNote={(path) => {
+                      setDrawer(null);
+                      notebook.openNote(path);
+                    }}
+                    onFrontmatterChange={notebook.updateFrontmatter}
+                    onRewrite={notebook.saveNote}
+                    onExport={() => {
+                      setDrawer(null);
+                      setDialog("export");
+                    }}
+                    onShowHistory={() => {
+                      setDrawer(null);
+                      setDialog("history");
+                    }}
+                    onReview={
+                      workspace && !workspace.isLocal
+                        ? () => {
+                            setDrawer(null);
+                            setDialog("review");
+                          }
+                        : undefined
                     }
-                    const selection = window.getSelection();
-                    selection?.removeAllRanges();
-                    selection?.addRange(range);
-                    const element =
-                      range.startContainer instanceof Element
-                        ? range.startContainer
-                        : range.startContainer.parentElement;
-                    element?.scrollIntoView({ block: "center", behavior: "smooth" });
-                  }}
-                  pendingPassage={passageToAsk}
-                  onCancelPassage={() => setPendingPassage(null)}
-                  sendPassage={conversation.sendPassage}
-                />
-              </div>
-            )}
+                    onLinkFile={
+                      workspace && !workspace.isLocal
+                        ? () => {
+                            setDrawer(null);
+                            setDialog("link-file");
+                          }
+                        : undefined
+                    }
+                    onOpenFile={
+                      workspace && !workspace.isLocal
+                        ? (target) => {
+                            setDrawer(null);
+                            setViewingFile(target);
+                          }
+                        : undefined
+                    }
+                    onCapture={
+                      user
+                        ? () => {
+                            setDrawer(null);
+                            setDialog("capture");
+                          }
+                        : undefined
+                    }
+                    onPublish={
+                      workspace && !workspace.isLocal
+                        ? () => {
+                            setDrawer(null);
+                            setDialog("publish");
+                          }
+                        : undefined
+                    }
+                    published={publishedNote}
+                    syncMode={notebook.syncPreference.mode}
+                    onSyncNow={() => void saveEverything()}
+                    assetUrls={notebook.assetUrls}
+                    links={{
+                      ready: links.ready,
+                      backlinks: note ? links.backlinksFor(note.path) : [],
+                      outgoing: note ? links.outgoingFor(note.path) : [],
+                      titleFor: links.titleFor,
+                      onOpen: notebook.openNote,
+                      onCreate: createLinked,
+                    }}
+                  />
+                </div>
+              )}
 
-            {/* Kept mounted once opened, so switching to the note's details
+              {sideView === "chat" && (
+                <div
+                  role="tabpanel"
+                  id="side-panel-chat"
+                  aria-labelledby="side-tab-chat"
+                  className="flex min-h-0 flex-1"
+                >
+                  <ConversationPanel
+                    unavailable={conversationUnavailable}
+                    repoName={
+                      workspace && !workspace.isLocal
+                        ? `${workspace.repo.owner}/${workspace.repo.repo}`
+                        : null
+                    }
+                    state={conversation.state}
+                    sending={conversation.sending}
+                    send={conversation.send}
+                    setAnswer={conversation.setAnswer}
+                    refresh={conversation.refresh}
+                    onClose={hideSide}
+                    onOpenLounge={conversationTarget ? () => setDialog("lounge") : undefined}
+                    onSaveAsNote={setSavingThread}
+                    links={threadLinks}
+                    notify={notify}
+                    passages={conversation.passages}
+                    passageUnread={conversation.passageUnread}
+                    passageStatus={(quote) =>
+                      note ? passageStatus(note.content, quote) : "changed"
+                    }
+                    onOpenPassage={(thread) => {
+                      lounge.select(thread.number);
+                      setDialog("lounge");
+                    }}
+                    onShowPassage={(quote) => {
+                      const range = canvasElement ? findQuoteRange(canvasElement, quote) : null;
+                      if (!range) {
+                        setNotice(
+                          "Those words are not on the page — switch view, or they were changed.",
+                        );
+                        return;
+                      }
+                      const selection = window.getSelection();
+                      selection?.removeAllRanges();
+                      selection?.addRange(range);
+                      const element =
+                        range.startContainer instanceof Element
+                          ? range.startContainer
+                          : range.startContainer.parentElement;
+                      element?.scrollIntoView({ block: "center", behavior: "smooth" });
+                    }}
+                    pendingPassage={passageToAsk}
+                    onCancelPassage={() => setPendingPassage(null)}
+                    sendPassage={conversation.sendPassage}
+                  />
+                </div>
+              )}
+
+              {/* Kept mounted once opened, so switching to the note's details
               and back does not throw away the conversation with the model. */}
-            {assistantMounted && (
-              <div
-                role="tabpanel"
-                id="side-panel-assistant"
-                aria-labelledby="side-tab-assistant"
-                hidden={sideView !== "assistant"}
-                className={sideView === "assistant" ? "flex min-h-0 flex-1" : undefined}
-              >
-                <AssistantPanel
-                  note={note ? { title, content: note.content, path: note.path } : null}
-                  onShowReceipts={() => setDialog("receipts")}
-                  onClose={hideSide}
-                  onInsert={
-                    note && !noteLocked && !sealed
-                      ? (markdown) => {
-                          const current = notebook.note;
-                          if (!current) return;
-                          // Appended, like every other thing that arrives from
-                          // outside the editor: the editor owns the selection, and
-                          // this panel has had focus for the length of a
-                          // conversation.
-                          const separator = current.content.endsWith("\n") ? "" : "\n";
-                          void notebook.saveNote(`${current.content}${separator}\n${markdown}\n`);
-                          setNotice("Added to the end of this note.");
-                        }
-                      : undefined
-                  }
-                  onReplace={
-                    note && !noteLocked && !sealed
-                      ? (markdown) => {
-                          const current = notebook.note;
-                          if (!current) return;
-                          // Safe to do without asking: the previous text is one
-                          // ⌘Z away in the editor, and every save is a commit, so
-                          // the version replaced is still in the note's history.
-                          void notebook.saveNote(`${markdown.trim()}\n`);
-                          setNotice("Note replaced. ⌘Z puts it back.");
-                        }
-                      : undefined
-                  }
-                  /* Why, rather than a pair of buttons that quietly are not there. */
-                  cannotWrite={
-                    !note
-                      ? "Open a note to put answers into it."
-                      : sealed
-                        ? "This note is encrypted, so answers cannot be added to it."
-                        : noteLocked
-                          ? "This note is locked. Unlock it — ⌘⇧L — to add answers to it."
-                          : undefined
-                  }
-                />
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+              {assistantMounted && (
+                <div
+                  role="tabpanel"
+                  id="side-panel-assistant"
+                  aria-labelledby="side-tab-assistant"
+                  hidden={sideView !== "assistant"}
+                  className={sideView === "assistant" ? "flex min-h-0 flex-1" : undefined}
+                >
+                  <AssistantPanel
+                    note={note ? { title, content: note.content, path: note.path } : null}
+                    onShowReceipts={() => setDialog("receipts")}
+                    onClose={hideSide}
+                    onInsert={
+                      note && !noteLocked && !sealed
+                        ? (markdown) => {
+                            const current = notebook.note;
+                            if (!current) return;
+                            // Appended, like every other thing that arrives from
+                            // outside the editor: the editor owns the selection, and
+                            // this panel has had focus for the length of a
+                            // conversation.
+                            const separator = current.content.endsWith("\n") ? "" : "\n";
+                            void notebook.saveNote(`${current.content}${separator}\n${markdown}\n`);
+                            setNotice("Added to the end of this note.");
+                          }
+                        : undefined
+                    }
+                    onReplace={
+                      note && !noteLocked && !sealed
+                        ? (markdown) => {
+                            const current = notebook.note;
+                            if (!current) return;
+                            // Safe to do without asking: the previous text is one
+                            // ⌘Z away in the editor, and every save is a commit, so
+                            // the version replaced is still in the note's history.
+                            void notebook.saveNote(`${markdown.trim()}\n`);
+                            setNotice("Note replaced. ⌘Z puts it back.");
+                          }
+                        : undefined
+                    }
+                    /* Why, rather than a pair of buttons that quietly are not there. */
+                    cannotWrite={
+                      !note
+                        ? "Open a note to put answers into it."
+                        : sealed
+                          ? "This note is encrypted, so answers cannot be added to it."
+                          : noteLocked
+                            ? "This note is locked. Unlock it — ⌘⇧L — to add answers to it."
+                            : undefined
+                    }
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
-      {!focusMode && (
-        <EditorStatusBar
-          locked={noteLocked}
-          dueCards={dueCount}
-          onStudy={() => openFlashcards("all")}
-          onSwitchBranch={notebook.switchBranch}
-          onPropose={() => setDialog("propose")}
-          sync={notebook.sync}
-          unsaved={notebook.unsaved.length}
-          sessionExpired={notebook.sessionExpired}
-          workspace={workspace}
-          notePath={note?.path ?? null}
-          localFile={note ? localFiles.fileFor(note.path) : null}
-          cursor={cursor}
-          words={words}
-          syncPreference={notebook.syncPreference}
-          onSyncModeChange={notebook.setSyncMode}
-          onSyncNow={() => void retrySync()}
-          onShowConflicts={() => setConflictsDismissed(false)}
-          onSignIn={signInAgain}
-          onDiscardChange={(id) => void notebook.discardChange(id)}
-          onShrinkChange={notebook.shrinkChange}
-          onLocateChange={(path) => void locateUnsynced(path)}
-        />
-      )}
-
-      {/* ── Dialogs ────────────────────────────────────────────────────── */}
-      {openDialog === "export" && note && (
-        <ExportDialog
-          note={note}
-          workspace={workspace}
-          assetUrls={notebook.assetUrls}
-          loadAllNotes={notebook.allNotes}
-          onClose={() => setDialog(null)}
-        />
-      )}
-
-      {touring && !dialog && !prompt && (
-        <Walkthrough
-          steps={walkthroughSteps({ local: workspace?.isLocal ?? true })}
-          onClose={closeTour}
-        />
-      )}
-
-      {openDialog === "help" && (
-        <HelpDialog
-          onClose={() => setDialog(null)}
-          onTakeTour={() => {
-            setDialog(null);
-            startTour();
-          }}
-          user={user}
-          workspace={workspace}
-          githubAvailable={notebook.session?.githubAvailable ?? false}
-          onSignIn={signIn}
-          onConnectRepo={() => setDialog("connect")}
-          onConnectAssistant={() => setDialog("connect-assistant")}
-        />
-      )}
-
-      {(openDialog === "history" || openDialog === "replay" || openDialog === "blame") &&
-        note &&
-        workspace &&
-        !workspace.isLocal && (
-          <HistoryDialog
-            note={note}
+        {!focusMode && (
+          <EditorStatusBar
+            locked={noteLocked}
+            dueCards={dueCount}
+            onStudy={() => openFlashcards("all")}
+            onSwitchBranch={notebook.switchBranch}
+            onPropose={() => setDialog("propose")}
+            sync={notebook.sync}
+            unsaved={notebook.unsaved.length}
+            sessionExpired={notebook.sessionExpired}
             workspace={workspace}
-            initialTab={openDialog === "history" ? "changes" : openDialog}
-            onClose={() => setDialog(null)}
-            onRestore={notebook.saveNote}
-            resolveImageSrc={images.resolve}
+            notePath={note?.path ?? null}
+            localFile={note ? localFiles.fileFor(note.path) : null}
+            cursor={cursor}
+            words={words}
+            syncPreference={notebook.syncPreference}
+            onSyncModeChange={notebook.setSyncMode}
+            onSyncNow={() => void retrySync()}
+            onShowConflicts={() => setConflictsDismissed(false)}
+            onSignIn={signInAgain}
+            onDiscardChange={(id) => void notebook.discardChange(id)}
+            onShrinkChange={notebook.shrinkChange}
+            onLocateChange={(path) => void locateUnsynced(path)}
           />
         )}
 
-      {openDialog === "review" && note && workspace && !workspace.isLocal && (
-        <Dialog
-          title="Review &amp; merge"
-          subtitle={`${note.path} · ${workspace.repo.owner}/${workspace.repo.repo} · ${workspace.repo.branch}`}
-          onClose={() => setDialog(null)}
-          wide
-        >
-          <ReviewPanel
-            owner={workspace.repo.owner}
-            repo={workspace.repo.repo}
-            branch={workspace.repo.branch}
-            path={note.path}
-            content={note.content}
-            onMerged={(base) => {
-              // Back to the branch the work just landed on; staying on a
-              // merged branch is how the next edit opens a second request
-              // against a branch nobody is looking at any more.
-              setDialog(null);
-              void notebook.switchBranch(base);
-            }}
+        {/* ── Dialogs ────────────────────────────────────────────────────── */}
+        {openDialog === "export" && note && (
+          <ExportDialog
+            note={note}
+            sealed={sealed}
+            readable={
+              opened ? { ...note, content: opened.body, frontmatter: opened.frontmatter } : null
+            }
+            workspace={workspace}
+            assetUrls={notebook.assetUrls}
+            loadAllNotes={notebook.allNotes}
+            onClose={() => setDialog(null)}
           />
-        </Dialog>
-      )}
+        )}
 
-      {/* Every rendered surface at once — the preview, the rich-text editor,
+        {touring && !dialog && !prompt && (
+          <Walkthrough
+            steps={walkthroughSteps({ local: workspace?.isLocal ?? true })}
+            onClose={closeTour}
+          />
+        )}
+
+        {openDialog === "help" && (
+          <HelpDialog
+            onClose={() => setDialog(null)}
+            onTakeTour={() => {
+              setDialog(null);
+              startTour();
+            }}
+            user={user}
+            workspace={workspace}
+            githubAvailable={notebook.session?.githubAvailable ?? false}
+            onSignIn={signIn}
+            onConnectRepo={() => setDialog("connect")}
+            onConnectAssistant={() => setDialog("connect-assistant")}
+          />
+        )}
+
+        {(openDialog === "history" || openDialog === "replay" || openDialog === "blame") &&
+          note &&
+          workspace &&
+          !workspace.isLocal && (
+            <HistoryDialog
+              note={note}
+              workspace={workspace}
+              initialTab={openDialog === "history" ? "changes" : openDialog}
+              onClose={() => setDialog(null)}
+              onRestore={notebook.saveNote}
+              resolveImageSrc={images.resolve}
+            />
+          )}
+
+        {openDialog === "review" && note && workspace && !workspace.isLocal && (
+          <Dialog
+            title="Review &amp; merge"
+            subtitle={`${note.path} · ${workspace.repo.owner}/${workspace.repo.repo} · ${workspace.repo.branch}`}
+            onClose={() => setDialog(null)}
+            wide
+          >
+            <ReviewPanel
+              owner={workspace.repo.owner}
+              repo={workspace.repo.repo}
+              branch={workspace.repo.branch}
+              path={note.path}
+              content={note.content}
+              onMerged={(base) => {
+                // Back to the branch the work just landed on; staying on a
+                // merged branch is how the next edit opens a second request
+                // against a branch nobody is looking at any more.
+                setDialog(null);
+                void notebook.switchBranch(base);
+              }}
+            />
+          </Dialog>
+        )}
+
+        {/* Every rendered surface at once — the preview, the rich-text editor,
           the file viewer, a revision being compared — because a link is a link
           in all of them and which one is on screen is the reader's choice.
           Signed out it still names the host and the address; only the page's
           own title needs a session to fetch. */}
-      <LinkHoverCard within=".fl-prose, .ProseMirror" canRead={Boolean(user)} />
+        <LinkHoverCard within=".fl-prose, .ProseMirror" canRead={Boolean(user)} />
 
-      {viewingFile && workspace && !workspace.isLocal && (
-        <RepoFileDialog
-          target={viewingFile}
-          repo={workspace.repo}
-          onClose={() => setViewingFile(null)}
-        />
-      )}
+        {viewingFile && workspace && !workspace.isLocal && (
+          <RepoFileDialog
+            target={viewingFile}
+            repo={workspace.repo}
+            onClose={() => setViewingFile(null)}
+          />
+        )}
 
-      {openDialog === "link-file" && workspace && !workspace.isLocal && (
-        <LinkFileDialog
-          workspace={workspace}
-          onClose={() => setDialog(null)}
-          onInsert={(link) => {
-            const current = notebook.note;
-            if (!current) return;
-            // The write would be refused upstream anyway; saying so is the
-            // difference between a lock and a button that does nothing.
-            if (noteLocked) {
-              setNotice("This note is locked. Unlock it — ⌘⇧L — to add to it.");
-              return;
-            }
-            // Appended rather than inserted at the caret: the editor owns the
-            // selection and this dialog has taken focus away from it.
-            const separator = current.content.endsWith("\n") ? "" : "\n";
-            void notebook.saveNote(`${current.content}${separator}\n${link}\n`);
-            setNotice("Link added to the end of this note.");
-          }}
-        />
-      )}
-
-      {openDialog === "capture" && user && (
-        <CaptureDialog
-          onClose={() => setDialog(null)}
-          onInsert={async (markdown) => {
-            const current = notebook.note;
-            if (!current) return;
-            if (noteLocked) {
-              setNotice("This note is locked. Unlock it — ⌘⇧L — to add a source to it.");
-              return;
-            }
-            const separator = current.content.endsWith("\n") ? "" : "\n";
-            await notebook.saveNote(`${current.content}${separator}\n${markdown}\n`);
-            setNotice("Source added to the end of this note.");
-          }}
-        />
-      )}
-
-      {showConflicts && (
-        <ConflictDialog
-          conflicts={conflicts}
-          onResolve={notebook.resolveConflict}
-          onClose={() => setConflictsDismissed(true)}
-        />
-      )}
-
-      {prompt && <PromptDialog request={prompt} onClose={() => setPrompt(null)} />}
-
-      {openDialog === "changes-of-mind" && note && (
-        <ChangesOfMindDialog
-          reversals={openReversals}
-          onClose={() => setDialog(null)}
-          onDismiss={settleReversal}
-          onRecord={(reversal, reason) => {
-            const latest = notebook.note;
-            if (!latest || latest.path !== note.path) return;
-            settleReversal(reversal);
-            notebook.saveNote(withReason(latest.content, reversal, reason, dateStamp(new Date())));
-            setNotice("Reason recorded under “Why I changed my mind”.");
-          }}
-        />
-      )}
-
-      {openDialog === "encrypt-for-people" && note && (
-        <ShareEncryptDialog
-          me={keyName}
-          known={knownKeys}
-          identity={identity}
-          loadKey={loadKey}
-          saveKey={saveMyKey}
-          onIdentity={setIdentity}
-          noteTitle={title}
-          folder={note.path.includes("/") ? note.path.slice(0, note.path.lastIndexOf("/")) : null}
-          initialReaders={folderRule?.readers ?? []}
-          onEncrypt={async (readers, scope) => {
-            pin(readers);
-            const current = opened ?? {
-              body: note.content,
-              frontmatter: note.frontmatter,
-            };
-            if (
-              !(await encrypted.encryptFor(note.path, current.body, current.frontmatter, readers))
-            ) {
-              throw new Error("The note could not be saved.");
-            }
-            if (scope === "note") {
-              setNotice(`Encrypted for ${readers.map((reader) => reader.name).join(", ")}.`);
-              return "note";
-            }
-            const folder = note.path.slice(0, note.path.lastIndexOf("/"));
-            const rules = {
-              ...encryptedFolders,
-              [folder]: readers.map((reader) => reader.name),
-            };
-            await notebook.writeFile(ENCRYPTED_FOLDERS_PATH, formatFolderRules(rules));
-            setEncryptedFolders(rules);
-            let count = 1;
-            for (const entry of await notebook.allNotes()) {
-              if (
-                entry.path === note.path ||
-                !entry.path.startsWith(`${folder}/`) ||
-                !isMarkdown(entry.path) ||
-                isEncrypted(entry.content)
-              ) {
-                continue;
-              }
-              const { envelope } = await sealShared(
-                serializeDocument(entry.content, entry.frontmatter),
-                readers,
-              );
-              if (await notebook.writeDocument(entry.path, envelope, {})) count += 1;
-            }
-            setNotice(
-              `Encrypted ${count} ${count === 1 ? "note" : "notes"} in ${folder}/ for ${readers
-                .map((reader) => reader.name)
-                .join(", ")}. New notes there will offer the same.`,
-            );
-            return "folder";
-          }}
-          onClose={() => setDialog(null)}
-        />
-      )}
-
-      {openDialog === "switch" && workspace && !workspace.isLocal && (
-        <SwitchDialog
-          repo={workspace.repo}
-          folders={collectFolders(notebook.tree).filter((path) => !isTemplatePath(`${path}/`))}
-          onClose={() => setDialog(null)}
-        />
-      )}
-
-      {openDialog === "lineage" && note && (
-        <LineageDialog
-          note={{
-            path: note.path,
-            title,
-            content: note.content,
-            created: typeof note.frontmatter.created === "string" ? note.frontmatter.created : null,
-          }}
-          loadNotes={async () =>
-            (await notebook.allNotes())
-              .filter((entry) => isMarkdown(entry.path) && !isTemplatePath(entry.path))
-              .map((entry) => ({
-                path: entry.path,
-                title: deriveTitle(entry.content, entry.frontmatter.title, entry.path),
-                content: entry.content,
-                created:
-                  typeof entry.frontmatter.created === "string" ? entry.frontmatter.created : null,
-              }))
-          }
-          linksTo={uniqueLinks(
-            (links.graph.outgoing.get(note.path) ?? []).flatMap((ref) => (ref.to ? [ref.to] : [])),
-          )}
-          linkedFrom={uniqueLinks(
-            (links.graph.backlinks.get(note.path) ?? []).map((ref) => ref.from),
-          )}
-          onOpenNote={(path) => {
-            setDialog(null);
-            notebook.openNote(path);
-          }}
-          onClose={() => setDialog(null)}
-        />
-      )}
-
-      {openDialog === "lounge" && workspace && !workspace.isLocal && (
-        <LoungeDialog
-          lounge={lounge}
-          repoName={`${workspace.repo.owner}/${workspace.repo.repo}`}
-          onClose={() => setDialog(null)}
-          onOpenNote={(path) => {
-            setDialog(null);
-            void notebook.openNote(path);
-          }}
-          onSaveAsNote={(discussion) => {
-            setDialog(null);
-            setSavingThread(discussion);
-          }}
-          links={threadLinks}
-          notify={notify}
-        />
-      )}
-
-      {conversationTarget && !focusMode && (
-        <DiscussSelection
-          root={canvasElement}
-          onDiscuss={(quote) => {
-            if (!notePath) return;
-            setPendingPassage({ path: notePath, quote });
-            showSide("chat");
-          }}
-        />
-      )}
-
-      {savingThread && (
-        <SaveThreadDialog
-          discussion={savingThread}
-          ai={cardWriter ? { name: cardWriter.name } : null}
-          onSave={(withSummary) => saveThreadAsNote(savingThread, withSummary)}
-          onClose={() => setSavingThread(null)}
-        />
-      )}
-
-      {openDialog === "receipts" && (
-        <ReceiptsDialog
-          onClose={() => setDialog(null)}
-          onOpenNote={(path) => {
-            setDialog(null);
-            notebook.openNote(path);
-          }}
-        />
-      )}
-
-      {openDialog === "then-and-now" && note && workspace && !workspace.isLocal && (
-        <ThenAndNowDialog
-          title={title}
-          now={serializeDocument(note.content, note.frontmatter)}
-          onClose={() => setDialog(null)}
-          loadHistory={() => listNoteHistory(workspace.repo, note.path, 100)}
-          readAt={(sha) => readNoteAtCommit(workspace.repo, note.path, sha)}
-        />
-      )}
-
-      {presenting && note && !sealed && (
-        <PresentMode
-          title={title}
-          markdown={note.content}
-          onClose={() => setPresenting(false)}
-          resolveImageSrc={images.resolve}
-          links={linkBridge}
-        />
-      )}
-
-      {paletteOpen && (
-        <CommandPalette
-          onClose={() => setPaletteOpen(false)}
-          tree={notebook.tree}
-          openNotes={notebook.openNotes}
-          workspace={workspace}
-          loadNotes={notebook.allNotes}
-          onOpenNote={(path) =>
-            isCanvasPath(path) ? setCanvasPath(path) : notebook.openNote(path)
-          }
-          // A notebook with no repository has no documents to reach: nothing
-          // could have been read from one, and a result that opened nothing
-          // would be worse than no result.
-          {...(nearbyNotes ? { nearby: nearbyNotes } : {})}
-          documents={workspace && !workspace.isLocal ? documentTexts : []}
-          onOpenDocument={(path, page) => openRepoPdf(path, `page=${page}`)}
-          commands={commands}
-        />
-      )}
-
-      {openDialog === "borrow" && note && workspace && !workspace.isLocal && (
-        <BorrowDialog
-          onClose={() => setDialog(null)}
-          loadTree={async (owner, repo, branch) => {
-            const params = new URLSearchParams({ owner, repo, branch });
-            const response = await fetch(`/api/gh/tree?${params.toString()}`);
-            if (!response.ok) {
-              throw new Error("That notebook could not be read. It may be private, or not exist.");
-            }
-            const { tree } = (await response.json()) as { tree: TreeNode[] };
-            return tree;
-          }}
-          onBorrow={(link) => {
-            setDialog(null);
-            // At the end of the note, like a cited passage: the caret has not
-            // been in the editor since the dialog opened, so its last recorded
-            // position is wherever it was several minutes ago.
-            const { text } = insertionFor(note.content, note.content.length, link);
-            void notebook.saveNote(text);
-            setNotice("Borrowed. The link reads their note from their repository.");
-          }}
-        />
-      )}
-
-      {openDialog === "document-versions" && workspace && !workspace.isLocal && readerPath && (
-        <DocumentVersionsDialog
-          onClose={() => setDialog(null)}
-          workspace={workspace}
-          path={readerPath}
-          // The pages this notebook has an opinion about: what it quotes, and
-          // what it has marked.
-          cited={[
-            ...new Set([
-              ...(pdfMentions ?? []).flatMap((mention) => (mention.page ? [mention.page] : [])),
-              ...highlights.map((held) => held.page),
-            ]),
-          ]}
-          onGoToPage={(page) => {
-            setDialog(null);
-            requestPage(page);
-          }}
-        />
-      )}
-
-      {openDialog === "experiment-compare" && workspace && !workspace.isLocal && experiment && (
-        <ExperimentCompareDialog
-          onClose={() => setDialog(null)}
-          owner={workspace.repo.owner}
-          repo={workspace.repo.repo}
-          base={experiment.base}
-          head={workspace.repo.branch}
-          slug={experiment.slug}
-        />
-      )}
-
-      {openDialog === "suggestions" && workspace && !workspace.isLocal && (
-        <SuggestionsDialog
-          onClose={() => setDialog(null)}
-          repo={workspace.repo}
-          onAccepted={() => void notebook.pullRemote()}
-        />
-      )}
-
-      {openDialog === "notebook-replay" && workspace && !workspace.isLocal && (
-        <NotebookReplayDialog
-          onClose={() => setDialog(null)}
-          repo={workspace.repo}
-          onOpenNote={(path) => {
-            setDialog(null);
-            notebook.openNote(path);
-          }}
-        />
-      )}
-
-      {openDialog === "time-machine" && workspace && !workspace.isLocal && (
-        <TimeMachineDialog onClose={() => setDialog(null)} repo={workspace.repo} />
-      )}
-
-      {openDialog === "freshness" && workspace && (
-        <FreshnessDialog
-          onClose={() => setDialog(null)}
-          loadNotes={async () =>
-            (await notebook.allNotes()).map((entry) => ({
-              path: entry.path,
-              content: entry.content,
-              updatedAt: entry.updatedAt,
-              frontmatterTitle: entry.frontmatter.title,
-            }))
-          }
-          loadFiles={knownFiles}
-          onOpenNote={(path) => {
-            setDialog(null);
-            notebook.openNote(path);
-          }}
-          workspaceId={workspace.id}
-        />
-      )}
-
-      {openDialog === "connect-assistant" && (
-        <ConnectAssistantDialog onClose={() => setDialog(null)} />
-      )}
-
-      {openDialog === "tools" && (
-        <ToolsDialog
-          commands={commands.filter((command) => command.id !== "tools")}
-          onClose={() => setDialog(null)}
-        />
-      )}
-
-      {openDialog === "import" && workspace && (
-        <ImportDialog
-          onClose={() => setDialog(null)}
-          taken={takenPaths}
-          initialFolder={currentFolder}
-          folders={collectFolders(notebook.tree)}
-          repositories={notebook.workspaces.map((entry) => ({
-            id: entry.id,
-            label: entry.name,
-            detail: entry.isLocal
-              ? "This device only"
-              : `${entry.repo.owner}/${entry.repo.repo} · ${entry.repo.branch}`,
-          }))}
-          repository={workspace.id}
-          onChooseRepository={(id) => {
-            const next = notebook.workspaces.find((entry) => entry.id === id);
-            if (next) notebook.switchWorkspace(next);
-          }}
-          ready={notebook.treeFor === workspace.id}
-          onImport={(plan) =>
-            notebook.importDocuments(
-              plan.notes.map((entry) => ({ path: entry.path, raw: entry.content })),
-              plan.assets.map((entry) => ({ path: entry.path, file: entry.file })),
-            )
-          }
-          onOpenNote={(path) => {
-            setDialog(null);
-            notebook.openNote(path);
-          }}
-        />
-      )}
-
-      {openDialog === "voice" && note && !sealed && (
-        <VoiceNoteDialog
-          onClose={() => setDialog(null)}
-          onSave={async (file, seconds, transcript) => {
-            const current = notebook.note;
-            if (!current) throw new Error("Open a note to add the recording to.");
-            if (noteLocked) {
-              throw new Error("This note is locked. Unlock it — ⌘⇧L — to add a recording.");
-            }
-            const src = await images.upload!(file);
-            const markdown = voiceNoteMarkdown({
-              src,
-              seconds,
-              recordedAt: new Date(),
-              transcript,
-            });
-            const separator = current.content.endsWith("\n") ? "" : "\n";
-            await notebook.saveNote(`${current.content}${separator}\n${markdown}`);
-            setDialog(null);
-            setNotice("Voice note added to the end of this note.");
-          }}
-        />
-      )}
-
-      {openDialog === "encrypt" && note && !sealed && (
-        <EncryptDialog
-          noteTitle={title || note.path}
-          notePath={note.path}
-          onEncrypt={encryptCurrent}
-          onClose={() => setDialog(null)}
-        />
-      )}
-
-      {openDialog === "mind" && workspace && (
-        <MindDialog
-          onClose={() => setDialog(null)}
-          {...(user ? { loadSaved: loadSavedItems } : {})}
-          loadNotes={async () =>
-            (await notebook.allNotes()).map((entry) => ({
-              path: entry.path,
-              title: deriveTitle(entry.content, entry.frontmatter.title, entry.path),
-              content: entry.content,
-              frontmatter: entry.frontmatter,
-            }))
-          }
-          onOpenNote={(path) => {
-            // A save from the saves repository is a file on GitHub, not a
-            // note in this notebook.
-            if (isSavedOnGitHub(path)) {
-              window.open(path, "_blank", "noopener,noreferrer");
-              return;
-            }
-            setDialog(null);
-            notebook.openNote(path);
-          }}
-          onCopyBookmarklet={() => {
-            void navigator.clipboard.writeText(bookmarklet(window.location.origin)).then(
-              () =>
-                setNotice(
-                  "Copied. Make a new bookmark and paste this as its address, then press it on any page.",
-                ),
-              () => notebook.reportError("The clipboard could not be written to from this page."),
-            );
-          }}
-        />
-      )}
-
-      {incomingSave && answeredSave !== saveKey && workspace && (
-        <SaveDialog
-          request={incomingSave}
-          existing={earlierSave?.key === saveKey ? earlierSave : null}
-          onSave={async (request) => {
-            if (request.kind === "highlight") {
-              const earlier = findSaved(await notebook.allNotes(), request);
-              if (earlier) {
-                const written = await notebook.upsertNote(earlier.path, (content) =>
-                  appendHighlight(content ?? "", request.text),
-                );
-                if (written === null) throw new Error("The highlight could not be saved.");
-                setNotice(`Added to ${earlier.path}`);
-                answerSave();
+        {openDialog === "link-file" && workspace && !workspace.isLocal && (
+          <LinkFileDialog
+            workspace={workspace}
+            onClose={() => setDialog(null)}
+            onInsert={(link) => {
+              const current = notebook.note;
+              if (!current) return;
+              // The write would be refused upstream anyway; saying so is the
+              // difference between a lock and a button that does nothing.
+              if (noteLocked) {
+                setNotice("This note is locked. Unlock it — ⌘⇧L — to add to it.");
                 return;
               }
+              // Appended rather than inserted at the caret: the editor owns the
+              // selection and this dialog has taken focus away from it.
+              const separator = current.content.endsWith("\n") ? "" : "\n";
+              void notebook.saveNote(`${current.content}${separator}\n${link}\n`);
+              setNotice("Link added to the end of this note.");
+            }}
+          />
+        )}
+
+        {openDialog === "capture" && user && (
+          <CaptureDialog
+            onClose={() => setDialog(null)}
+            onInsert={async (markdown) => {
+              const current = notebook.note;
+              if (!current) return;
+              if (noteLocked) {
+                setNotice("This note is locked. Unlock it — ⌘⇧L — to add a source to it.");
+                return;
+              }
+              const separator = current.content.endsWith("\n") ? "" : "\n";
+              await notebook.saveNote(`${current.content}${separator}\n${markdown}\n`);
+              setNotice("Source added to the end of this note.");
+            }}
+          />
+        )}
+
+        {showConflicts && (
+          <ConflictDialog
+            conflicts={conflicts}
+            onResolve={notebook.resolveConflict}
+            onClose={() => setConflictsDismissed(true)}
+          />
+        )}
+
+        {prompt && <PromptDialog request={prompt} onClose={() => setPrompt(null)} />}
+
+        {openDialog === "changes-of-mind" && note && (
+          <ChangesOfMindDialog
+            reversals={openReversals}
+            onClose={() => setDialog(null)}
+            onDismiss={settleReversal}
+            onRecord={(reversal, reason) => {
+              const latest = notebook.note;
+              if (!latest || latest.path !== note.path) return;
+              settleReversal(reversal);
+              notebook.saveNote(
+                withReason(latest.content, reversal, reason, dateStamp(new Date())),
+              );
+              setNotice("Reason recorded under “Why I changed my mind”.");
+            }}
+          />
+        )}
+
+        {openDialog === "encrypt-for-people" && note && (
+          <ShareEncryptDialog
+            me={keyName}
+            known={knownKeys}
+            identity={identity}
+            loadKey={loadKey}
+            saveKey={saveMyKey}
+            onIdentity={setIdentity}
+            noteTitle={title}
+            folder={note.path.includes("/") ? note.path.slice(0, note.path.lastIndexOf("/")) : null}
+            initialReaders={folderRule?.readers ?? []}
+            onEncrypt={async (readers, scope) => {
+              pin(readers);
+              const current = opened ?? {
+                body: note.content,
+                frontmatter: note.frontmatter,
+              };
+              if (
+                !(await encrypted.encryptFor(note.path, current.body, current.frontmatter, readers))
+              ) {
+                throw new Error("The note could not be saved.");
+              }
+              if (scope === "note") {
+                setNotice(`Encrypted for ${readers.map((reader) => reader.name).join(", ")}.`);
+                return "note";
+              }
+              const folder = note.path.slice(0, note.path.lastIndexOf("/"));
+              const rules = {
+                ...encryptedFolders,
+                [folder]: readers.map((reader) => reader.name),
+              };
+              await notebook.writeFile(ENCRYPTED_FOLDERS_PATH, formatFolderRules(rules));
+              setEncryptedFolders(rules);
+              let count = 1;
+              for (const entry of await notebook.allNotes()) {
+                if (
+                  entry.path === note.path ||
+                  !entry.path.startsWith(`${folder}/`) ||
+                  !isMarkdown(entry.path) ||
+                  isEncrypted(entry.content)
+                ) {
+                  continue;
+                }
+                const { envelope } = await sealShared(
+                  serializeDocument(entry.content, entry.frontmatter),
+                  readers,
+                );
+                if (await notebook.writeDocument(entry.path, envelope, {})) count += 1;
+              }
+              setNotice(
+                `Encrypted ${count} ${count === 1 ? "note" : "notes"} in ${folder}/ for ${readers
+                  .map((reader) => reader.name)
+                  .join(", ")}. New notes there will offer the same.`,
+              );
+              return "folder";
+            }}
+            onClose={() => setDialog(null)}
+          />
+        )}
+
+        {openDialog === "switch" && workspace && !workspace.isLocal && (
+          <SwitchDialog
+            repo={workspace.repo}
+            folders={collectFolders(notebook.tree).filter((path) => !isTemplatePath(`${path}/`))}
+            onClose={() => setDialog(null)}
+          />
+        )}
+
+        {openDialog === "lineage" && note && (
+          <LineageDialog
+            note={{
+              path: note.path,
+              title,
+              content: note.content,
+              created:
+                typeof note.frontmatter.created === "string" ? note.frontmatter.created : null,
+            }}
+            loadNotes={async () =>
+              (await notebook.allNotes())
+                .filter((entry) => isMarkdown(entry.path) && !isTemplatePath(entry.path))
+                .map((entry) => ({
+                  path: entry.path,
+                  title: deriveTitle(entry.content, entry.frontmatter.title, entry.path),
+                  content: entry.content,
+                  created:
+                    typeof entry.frontmatter.created === "string"
+                      ? entry.frontmatter.created
+                      : null,
+                }))
             }
-            const made = inboxNote(request, new Date());
-            const created = await notebook.createNote(
-              made.title,
-              INBOX_FOLDER,
-              made.content,
-              made.frontmatter,
-            );
-            if (!created) throw new Error("There is no notebook open to save into.");
-            track("note_created");
-            setNotice(`Saved to ${created.path}`);
-            answerSave();
-          }}
-          onClose={answerSave}
-          onOpenExisting={(path) => {
-            answerSave();
-            notebook.openNote(path);
-          }}
-        />
-      )}
+            linksTo={uniqueLinks(
+              (links.graph.outgoing.get(note.path) ?? []).flatMap((ref) =>
+                ref.to ? [ref.to] : [],
+              ),
+            )}
+            linkedFrom={uniqueLinks(
+              (links.graph.backlinks.get(note.path) ?? []).map((ref) => ref.from),
+            )}
+            onOpenNote={(path) => {
+              setDialog(null);
+              notebook.openNote(path);
+            }}
+            onClose={() => setDialog(null)}
+          />
+        )}
 
-      {canvasPath && workspace && (
-        <CanvasDialog
-          key={canvasPath}
-          path={canvasPath}
-          onClose={() => setCanvasPath(null)}
-          load={() => notebook.readNote(canvasPath)}
-          save={async (text) => {
-            const written = await notebook.writeFile(canvasPath, text);
-            if (!written) throw new Error("The canvas could not be saved.");
-          }}
-          notes={canvasNotes}
-          onOpenNote={(path) => notebook.openNote(path)}
-        />
-      )}
+        {openDialog === "lounge" && workspace && !workspace.isLocal && (
+          <LoungeDialog
+            lounge={lounge}
+            repoName={`${workspace.repo.owner}/${workspace.repo.repo}`}
+            onClose={() => setDialog(null)}
+            onOpenNote={(path) => {
+              setDialog(null);
+              void notebook.openNote(path);
+            }}
+            onSaveAsNote={(discussion) => {
+              setDialog(null);
+              setSavingThread(discussion);
+            }}
+            links={threadLinks}
+            notify={notify}
+          />
+        )}
 
-      {openDialog === "ask" && workspace && (
-        <AskDialog
-          onClose={() => setDialog(null)}
-          loadNotes={async () =>
-            (await notebook.allNotes())
-              .filter((entry) => isMarkdown(entry.path))
-              .map((entry) => ({
+        {conversationTarget && !focusMode && (
+          <DiscussSelection
+            root={canvasElement}
+            onDiscuss={(quote) => {
+              if (!notePath) return;
+              setPendingPassage({ path: notePath, quote });
+              showSide("chat");
+            }}
+          />
+        )}
+
+        {savingThread && (
+          <SaveThreadDialog
+            discussion={savingThread}
+            ai={cardWriter ? { name: cardWriter.name } : null}
+            onSave={(withSummary) => saveThreadAsNote(savingThread, withSummary)}
+            onClose={() => setSavingThread(null)}
+          />
+        )}
+
+        {openDialog === "receipts" && (
+          <ReceiptsDialog
+            onClose={() => setDialog(null)}
+            onOpenNote={(path) => {
+              setDialog(null);
+              notebook.openNote(path);
+            }}
+          />
+        )}
+
+        {openDialog === "then-and-now" && note && workspace && !workspace.isLocal && (
+          <ThenAndNowDialog
+            title={title}
+            now={serializeDocument(note.content, note.frontmatter)}
+            onClose={() => setDialog(null)}
+            loadHistory={() => listNoteHistory(workspace.repo, note.path, 100)}
+            readAt={(sha) => readNoteAtCommit(workspace.repo, note.path, sha)}
+          />
+        )}
+
+        {presenting && note && !sealed && (
+          <PresentMode
+            title={title}
+            markdown={note.content}
+            onClose={() => setPresenting(false)}
+            resolveImageSrc={images.resolve}
+            links={linkBridge}
+          />
+        )}
+
+        {paletteOpen && (
+          <CommandPalette
+            onClose={() => setPaletteOpen(false)}
+            tree={notebook.tree}
+            openNotes={notebook.openNotes}
+            workspace={workspace}
+            loadNotes={notebook.allNotes}
+            onOpenNote={(path) =>
+              isCanvasPath(path) ? setCanvasPath(path) : notebook.openNote(path)
+            }
+            // A notebook with no repository has no documents to reach: nothing
+            // could have been read from one, and a result that opened nothing
+            // would be worse than no result.
+            {...(nearbyNotes ? { nearby: nearbyNotes } : {})}
+            documents={workspace && !workspace.isLocal ? documentTexts : []}
+            onOpenDocument={(path, page) => openRepoPdf(path, `page=${page}`)}
+            commands={commands}
+          />
+        )}
+
+        {openDialog === "borrow" && note && workspace && !workspace.isLocal && (
+          <BorrowDialog
+            onClose={() => setDialog(null)}
+            loadTree={async (owner, repo, branch) => {
+              const params = new URLSearchParams({ owner, repo, branch });
+              const response = await fetch(`/api/gh/tree?${params.toString()}`);
+              if (!response.ok) {
+                throw new Error(
+                  "That notebook could not be read. It may be private, or not exist.",
+                );
+              }
+              const { tree } = (await response.json()) as { tree: TreeNode[] };
+              return tree;
+            }}
+            onBorrow={(link) => {
+              setDialog(null);
+              // At the end of the note, like a cited passage: the caret has not
+              // been in the editor since the dialog opened, so its last recorded
+              // position is wherever it was several minutes ago.
+              const { text } = insertionFor(note.content, note.content.length, link);
+              void notebook.saveNote(text);
+              setNotice("Borrowed. The link reads their note from their repository.");
+            }}
+          />
+        )}
+
+        {openDialog === "document-versions" && workspace && !workspace.isLocal && readerPath && (
+          <DocumentVersionsDialog
+            onClose={() => setDialog(null)}
+            workspace={workspace}
+            path={readerPath}
+            // The pages this notebook has an opinion about: what it quotes, and
+            // what it has marked.
+            cited={[
+              ...new Set([
+                ...(pdfMentions ?? []).flatMap((mention) => (mention.page ? [mention.page] : [])),
+                ...highlights.map((held) => held.page),
+              ]),
+            ]}
+            onGoToPage={(page) => {
+              setDialog(null);
+              requestPage(page);
+            }}
+          />
+        )}
+
+        {openDialog === "experiment-compare" && workspace && !workspace.isLocal && experiment && (
+          <ExperimentCompareDialog
+            onClose={() => setDialog(null)}
+            owner={workspace.repo.owner}
+            repo={workspace.repo.repo}
+            base={experiment.base}
+            head={workspace.repo.branch}
+            slug={experiment.slug}
+          />
+        )}
+
+        {openDialog === "suggestions" && workspace && !workspace.isLocal && (
+          <SuggestionsDialog
+            onClose={() => setDialog(null)}
+            repo={workspace.repo}
+            onAccepted={() => void notebook.pullRemote()}
+          />
+        )}
+
+        {openDialog === "notebook-replay" && workspace && !workspace.isLocal && (
+          <NotebookReplayDialog
+            onClose={() => setDialog(null)}
+            repo={workspace.repo}
+            onOpenNote={(path) => {
+              setDialog(null);
+              notebook.openNote(path);
+            }}
+          />
+        )}
+
+        {openDialog === "time-machine" && workspace && !workspace.isLocal && (
+          <TimeMachineDialog onClose={() => setDialog(null)} repo={workspace.repo} />
+        )}
+
+        {openDialog === "freshness" && workspace && (
+          <FreshnessDialog
+            onClose={() => setDialog(null)}
+            loadNotes={async () =>
+              (await notebook.allNotes()).map((entry) => ({
                 path: entry.path,
-                title: deriveTitle(entry.content, entry.frontmatter.title, entry.path),
                 content: entry.content,
+                updatedAt: entry.updatedAt,
+                frontmatterTitle: entry.frontmatter.title,
               }))
-          }
-          onOpen={(path, line) => {
-            setDialog(null);
-            setReveal({ path, line });
-            notebook.openNote(path);
-          }}
-        />
-      )}
-
-      {openDialog === "ocr" && (
-        <OcrDialog
-          onClose={() => setDialog(null)}
-          onAdd={async (text, picture) => {
-            const current = notebook.note;
-            if (!current) throw new Error("Open a note to add the text to.");
-            if (noteLocked) {
-              throw new Error("This note is locked. Unlock it — ⌘⇧L — to add text.");
             }
-            const image =
-              picture && images.upload ? `![](${await images.upload(picture)})\n\n` : "";
-            const separator = current.content.endsWith("\n") ? "" : "\n";
-            await notebook.saveNote(`${current.content}${separator}\n${image}${text}\n`);
-            setDialog(null);
-            setNotice(
-              picture && images.upload
-                ? "The picture and its text were added to the end of this note."
-                : "The text was added to the end of this note.",
-            );
-          }}
-        />
-      )}
+            loadFiles={knownFiles}
+            onOpenNote={(path) => {
+              setDialog(null);
+              notebook.openNote(path);
+            }}
+            workspaceId={workspace.id}
+          />
+        )}
 
-      {openDialog === "following" && workspace && (
-        <FollowingDialog
-          onClose={() => setDialog(null)}
-          signedIn={Boolean(user)}
-          following={followedNotebooks.list}
-          onFollow={async (owner, name) => {
-            let summary;
-            try {
-              summary = await describeRepo(owner, name);
-            } catch {
-              throw new Error(`There is no notebook at ${owner}/${name} that you can read.`);
-            }
-            const followed = { owner, repo: name, label: summary.fullName };
-            if (followedNotebooks.path) {
-              await notebook.rewriteNote(followedNotebooks.path, (content) =>
-                withFollowed(content, followed),
-              );
-            } else {
-              const created = await notebook.createNote(
-                "Following",
-                "",
-                withFollowed(followingNote(), followed),
-              );
-              if (!created) throw new Error("following.md could not be created.");
-            }
-            await readFollowing();
-          }}
-          onUnfollow={async (followed) => {
-            if (!followedNotebooks.path) return;
-            await notebook.rewriteNote(followedNotebooks.path, (content) =>
-              withoutFollowed(content, followed),
-            );
-            await readFollowing();
-          }}
-          since={(followed) => seenSince(readSeen(workspace.id), followed, new Date())}
-          onCaughtUp={(followed) =>
-            markSeen(workspace.id, followed, new Date().toISOString().replace(/\.\d+Z$/, "Z"))
-          }
-          loadChanges={async (followed, from) =>
-            listChangesSince(
-              {
-                owner: followed.owner,
-                repo: followed.repo,
-                branch: await defaultBranchOf(`${followed.owner}/${followed.repo}`),
-                directory: "",
-              },
-              from,
-            )
-          }
-          readAt={async (followed, path, sha) =>
-            (await readRepoFile({ owner: followed.owner, repo: followed.repo, ref: sha, path }))
-              ?.content ?? null
-          }
-          onCopy={async (markdown) => {
-            const current = notebook.note;
-            if (!current) throw new Error("Open one of your notes to add it to.");
-            if (noteLocked) throw new Error("Your note is locked — ⌘⇧L to unlock it.");
-            const separator = current.content.endsWith("\n") ? "" : "\n";
-            await notebook.saveNote(`${current.content}${separator}\n${markdown}`);
-            return deriveTitle(current.content, current.frontmatter.title, current.path);
-          }}
-        />
-      )}
+        {openDialog === "connect-assistant" && (
+          <ConnectAssistantDialog onClose={() => setDialog(null)} />
+        )}
 
-      {studyRoom && note && (
-        <StudyRoomDialog
-          key={studyRoom}
-          onClose={() => setStudyRoom(null)}
-          repo={studyRoom}
-          signedIn={Boolean(user)}
-          load={() => {
-            const [owner = "", name = ""] = studyRoom.split("/");
-            return readStudyRoom(owner, name);
-          }}
-          progress={async () => {
-            // This deck's cards are the ones in this note; how well each is
-            // known comes from the notebook's flashcard schedule, and the week
-            // and streak from its study log.
-            const entries = await notebook.allNotes();
-            const read = (path: string) =>
-              entries.find((entry) => entry.path === path)?.content ?? null;
-            const cards = findCards(note.path, title, note.content);
-            const schedule = parseSchedule(read(SCHEDULE_PATH));
-            const log = parseLog(read(STUDY_LOG_PATH));
-            const today = dateStamp(new Date());
-            return {
-              week: thisWeek(log, today),
-              streak: streak(log, today),
-              mastered: cards.filter((card) => (schedule.get(card.id)?.interval ?? 0) >= 21).length,
-              cards: cards.length,
-              on: today,
-            };
-          }}
-          share={async (progress) => {
-            const [owner = "", name = ""] = studyRoom.split("/");
-            await shareStudyProgress({ owner, repo: name, deck: title || studyRoom, progress });
-          }}
-        />
-      )}
+        {openDialog === "tools" && (
+          <ToolsDialog
+            commands={commands.filter((command) => command.id !== "tools")}
+            onClose={() => setDialog(null)}
+          />
+        )}
 
-      {openDialog === "book-quote" && (
-        <BookQuoteDialog
-          onClose={() => setDialog(null)}
-          books={bookList}
-          onSave={async ({ book: name, author, page, text }) => {
-            const today = dateStamp(new Date());
-            const existing = (await notebook.allNotes()).find(
-              (entry) =>
-                isBookNote(entry) &&
-                deriveTitle(entry.content, entry.frontmatter.title, entry.path).toLowerCase() ===
-                  name.toLowerCase(),
-            );
-            if (existing) {
-              await notebook.rewriteNote(
-                existing.path,
-                (content) => withQuote(content, { text, page, date: today }).content,
-              );
-              return existing.path;
-            }
-            const created = await notebook.createNote(
-              name,
-              BOOKS_FOLDER,
-              withQuote(bookNote(name, author), { text, page, date: today }).content,
-            );
-            if (!created) throw new Error("The book's note could not be created.");
-            track("note_created");
-            return created.path;
-          }}
-        />
-      )}
-
-      {openDialog === "exam" && (
-        <ExamDialog
-          onClose={() => setDialog(null)}
-          loadNotes={async () =>
-            (await notebook.allNotes())
-              .filter(
-                (entry) =>
-                  isMarkdown(entry.path) &&
-                  !isTemplatePath(entry.path) &&
-                  !isEncrypted(entry.content),
+        {openDialog === "import" && workspace && (
+          <ImportDialog
+            onClose={() => setDialog(null)}
+            taken={takenPaths}
+            initialFolder={currentFolder}
+            folders={collectFolders(notebook.tree)}
+            repositories={notebook.workspaces.map((entry) => ({
+              id: entry.id,
+              label: entry.name,
+              detail: entry.isLocal
+                ? "This device only"
+                : `${entry.repo.owner}/${entry.repo.repo} · ${entry.repo.branch}`,
+            }))}
+            repository={workspace.id}
+            onChooseRepository={(id) => {
+              const next = notebook.workspaces.find((entry) => entry.id === id);
+              if (next) notebook.switchWorkspace(next);
+            }}
+            ready={notebook.treeFor === workspace.id}
+            onImport={(plan) =>
+              notebook.importDocuments(
+                plan.notes.map((entry) => ({ path: entry.path, raw: entry.content })),
+                plan.assets.map((entry) => ({ path: entry.path, file: entry.file })),
               )
-              .map((entry) => ({
+            }
+            onOpenNote={(path) => {
+              setDialog(null);
+              notebook.openNote(path);
+            }}
+          />
+        )}
+
+        {openDialog === "voice" && note && !sealed && (
+          <VoiceNoteDialog
+            onClose={() => setDialog(null)}
+            onSave={async (file, seconds, transcript) => {
+              const current = notebook.note;
+              if (!current) throw new Error("Open a note to add the recording to.");
+              if (noteLocked) {
+                throw new Error("This note is locked. Unlock it — ⌘⇧L — to add a recording.");
+              }
+              const src = await images.upload!(file);
+              const markdown = voiceNoteMarkdown({
+                src,
+                seconds,
+                recordedAt: new Date(),
+                transcript,
+              });
+              const separator = current.content.endsWith("\n") ? "" : "\n";
+              await notebook.saveNote(`${current.content}${separator}\n${markdown}`);
+              setDialog(null);
+              setNotice("Voice note added to the end of this note.");
+            }}
+          />
+        )}
+
+        {openDialog === "encrypt" && note && !sealed && (
+          <EncryptDialog
+            noteTitle={title || note.path}
+            notePath={note.path}
+            onEncrypt={encryptCurrent}
+            onClose={() => setDialog(null)}
+          />
+        )}
+
+        {openDialog === "change-passphrase" && note && opened && (
+          <EncryptDialog
+            changing
+            noteTitle={opened.frontmatter.title?.toString() || note.path}
+            notePath={note.path}
+            onEncrypt={async (passphrase) => {
+              if (!(await encrypted.changePassphrase(note.path, passphrase))) {
+                throw new Error("The note could not be written. It may be locked on this device.");
+              }
+              setDialog(null);
+              setNotice(`${note.path} now opens with the new passphrase.`);
+            }}
+            onClose={() => setDialog(null)}
+          />
+        )}
+
+        {openDialog === "mind" && workspace && (
+          <MindDialog
+            onClose={() => setDialog(null)}
+            {...(user ? { loadSaved: loadSavedItems } : {})}
+            loadNotes={async () =>
+              (await notebook.allNotes()).map((entry) => ({
                 path: entry.path,
                 title: deriveTitle(entry.content, entry.frontmatter.title, entry.path),
                 content: entry.content,
-              }))
-          }
-          onSave={async (examName, content) => {
-            const created = await notebook.createNote(examName, EXAM_FOLDER, content);
-            if (!created) return null;
-            track("note_created");
-            return created.path;
-          }}
-          onOpen={(path, line) => {
-            setDialog(null);
-            setReveal({ path, line });
-            notebook.openNote(path);
-          }}
-        />
-      )}
-
-      {openDialog === "glossary" && (
-        <GlossaryDialog
-          onClose={() => setDialog(null)}
-          entries={glossary?.entries ?? null}
-          underlining={glossaryOn}
-          onToggleUnderlining={toggleGlossary}
-          onOpen={(path, line) => {
-            setDialog(null);
-            setReveal({ path, line });
-            notebook.openNote(path);
-          }}
-        />
-      )}
-
-      {openDialog === "contradictions" && workspace && (
-        <ContradictionsDialog
-          onClose={() => setDialog(null)}
-          loadNotes={async () =>
-            (await notebook.allNotes())
-              .filter(
-                (entry) =>
-                  isMarkdown(entry.path) &&
-                  !isTemplatePath(entry.path) &&
-                  !isEncrypted(entry.content),
-              )
-              .map((entry) => ({
-                path: entry.path,
-                title: deriveTitle(entry.content, entry.frontmatter.title, entry.path),
-                content: entry.content,
-              }))
-          }
-          dismissed={() => readDismissedContradictions(workspace.id)}
-          onDismiss={(id) => dismissContradiction(workspace.id, id)}
-          onOpen={(path, line) => {
-            setDialog(null);
-            setReveal({ path, line });
-            notebook.openNote(path);
-          }}
-        />
-      )}
-
-      {openDialog === "flashcards" && workspace && (
-        <FlashcardsDialog
-          onClose={() => setDialog(null)}
-          loadCards={async () => cardsInNotes(await notebook.allNotes(), isTemplatePath)}
-          autoStart={flashcardsStart}
-          ai={cardWriter}
-          readLog={() => notebook.readNote(STUDY_LOG_PATH)}
-          onImportDeck={async (name, markdown) => {
-            const path = uniquePath(`flashcards/${slugifyFilename(name) || "anki"}.md`, takenPaths);
-            const written = await notebook.upsertNote(path, () => markdown);
-            if (written === null) throw new Error("The deck could not be saved.");
-            return path;
-          }}
-          onReviewed={() =>
-            void recordReview(notebook, dateStamp(new Date())).catch(() => undefined)
-          }
-          onConnectAi={() => {
-            setDialog(null);
-            showSide("assistant");
-          }}
-          onAddCards={async (path, cards) => {
-            const written = await notebook.upsertNote(path, (content) => withCards(content, cards));
-            if (written === null) throw new Error("The cards could not be saved.");
-          }}
-          currentNote={note && !sealed ? { path: note.path, title, content: note.content } : null}
-          readSchedule={() => notebook.readNote(SCHEDULE_PATH)}
-          writeSchedule={async (content) => {
-            const written = await notebook.upsertNote(SCHEDULE_PATH, () => content);
-            if (written === null) throw new Error("The schedule could not be written.");
-          }}
-          onOpenNote={(path) => {
-            setDialog(null);
-            notebook.openNote(path);
-          }}
-        />
-      )}
-
-      {openDialog === "folder-views" && workspace && (
-        <FolderViewsDialog
-          onClose={() => setDialog(null)}
-          initialView={folderView}
-          folders={collectFolders(notebook.tree).filter((path) => !isTemplatePath(`${path}/`))}
-          initialFolder={isTemplatePath(`${currentFolder}/`) ? "" : currentFolder}
-          loadNotes={async () =>
-            (await notebook.allNotes())
-              .filter((entry) => isMarkdown(entry.path) && !isTemplatePath(entry.path))
-              .map((entry) => ({
-                path: entry.path,
-                title: deriveTitle(entry.content, entry.frontmatter.title, entry.path),
                 frontmatter: entry.frontmatter,
               }))
-          }
-          onSetProperties={notebook.setNoteProperties}
-          onOpenNote={(path) => {
-            setDialog(null);
-            notebook.openNote(path);
-          }}
-        />
-      )}
+            }
+            onOpenNote={(path) => {
+              // A save from the saves repository is a file on GitHub, not a
+              // note in this notebook.
+              if (isSavedOnGitHub(path)) {
+                window.open(path, "_blank", "noopener,noreferrer");
+                return;
+              }
+              setDialog(null);
+              notebook.openNote(path);
+            }}
+            onCopyBookmarklet={() => {
+              void navigator.clipboard.writeText(bookmarklet(window.location.origin)).then(
+                () =>
+                  setNotice(
+                    "Copied. Make a new bookmark and paste this as its address, then press it on any page.",
+                  ),
+                () => notebook.reportError("The clipboard could not be written to from this page."),
+              );
+            }}
+          />
+        )}
 
-      {openDialog === "graph" && (
-        <GraphDialog
-          onClose={() => setDialog(null)}
-          graph={links.graph}
-          titleFor={links.titleFor}
-          ready={links.ready}
-          currentPath={note?.path ?? null}
-          onOpenNote={(path) => {
-            setDialog(null);
-            notebook.openNote(path);
-          }}
-        />
-      )}
+        {incomingSave && answeredSave !== saveKey && workspace && (
+          <SaveDialog
+            request={incomingSave}
+            existing={earlierSave?.key === saveKey ? earlierSave : null}
+            onSave={async (request) => {
+              if (request.kind === "highlight") {
+                const earlier = findSaved(await notebook.allNotes(), request);
+                if (earlier) {
+                  const written = await notebook.upsertNote(earlier.path, (content) =>
+                    appendHighlight(content ?? "", request.text),
+                  );
+                  if (written === null) throw new Error("The highlight could not be saved.");
+                  setNotice(`Added to ${earlier.path}`);
+                  answerSave();
+                  return;
+                }
+              }
+              const made = inboxNote(request, new Date());
+              const created = await notebook.createNote(
+                made.title,
+                INBOX_FOLDER,
+                made.content,
+                made.frontmatter,
+              );
+              if (!created) throw new Error("There is no notebook open to save into.");
+              track("note_created");
+              setNotice(`Saved to ${created.path}`);
+              answerSave();
+            }}
+            onClose={answerSave}
+            onOpenExisting={(path) => {
+              answerSave();
+              notebook.openNote(path);
+            }}
+          />
+        )}
 
-      {openDialog === "recently-deleted" && workspace && (
-        <RecentlyDeletedDialog
-          onClose={() => setDialog(null)}
-          load={notebook.recentlyDeleted}
-          read={notebook.readDeleted}
-          onRestore={notebook.restoreDeleted}
-          onForget={notebook.forgetDeleted}
-          onOpenNote={(path) => {
-            setDialog(null);
-            void notebook.openNote(path);
-          }}
-          {...(workspace.isLocal ? {} : { onSearchHistory: () => setDialog("deleted") })}
-        />
-      )}
+        {canvasPath && workspace && (
+          <CanvasDialog
+            key={canvasPath}
+            path={canvasPath}
+            onClose={() => setCanvasPath(null)}
+            load={() => notebook.readNote(canvasPath)}
+            save={async (text) => {
+              const written = await notebook.writeFile(canvasPath, text);
+              if (!written) throw new Error("The canvas could not be saved.");
+            }}
+            notes={canvasNotes}
+            onOpenNote={(path) => notebook.openNote(path)}
+          />
+        )}
 
-      {openDialog === "deleted" && workspace && !workspace.isLocal && (
-        <DeletedNotesDialog
-          onClose={() => setDialog(null)}
-          repo={workspace.repo}
-          currentPaths={takenPaths}
-          onRestore={async (path, raw) => {
-            const landed = await notebook.restoreNote(path, raw);
-            if (landed) setNotice(`Brought back ${landed}`);
-            return landed;
-          }}
-          onOpenNote={(path) => {
-            setDialog(null);
-            notebook.openNote(path);
-          }}
-        />
-      )}
+        {openDialog === "ask" && workspace && (
+          <AskDialog
+            onClose={() => setDialog(null)}
+            loadNotes={async () =>
+              (await notebook.allNotes())
+                .filter((entry) => isMarkdown(entry.path))
+                .map((entry) => ({
+                  path: entry.path,
+                  title: deriveTitle(entry.content, entry.frontmatter.title, entry.path),
+                  content: entry.content,
+                }))
+            }
+            onOpen={(path, line) => {
+              setDialog(null);
+              setReveal({ path, line });
+              notebook.openNote(path);
+            }}
+          />
+        )}
 
-      {openDialog === "tasks" && workspace && (
-        <TasksDialog
-          onClose={() => setDialog(null)}
-          loadNotes={async () =>
-            (await notebook.allNotes())
-              // A template's boxes are a skeleton for later, not work to do.
-              .filter((entry) => !isTemplatePath(entry.path))
-              .map((entry) => ({
-                path: entry.path,
-                content: entry.content,
-                title: deriveTitle(entry.content, entry.frontmatter.title, entry.path),
-              }))
-          }
-          onToggle={(path, task, done) =>
-            notebook.rewriteNote(path, (content) => setTaskDone(content, task, done) ?? content)
-          }
-          onOpenNote={(path) => {
-            setDialog(null);
-            notebook.openNote(path);
-          }}
-        />
-      )}
+        {openDialog === "ocr" && (
+          <OcrDialog
+            onClose={() => setDialog(null)}
+            onAdd={async (text, picture) => {
+              const current = notebook.note;
+              if (!current) throw new Error("Open a note to add the text to.");
+              if (noteLocked) {
+                throw new Error("This note is locked. Unlock it — ⌘⇧L — to add text.");
+              }
+              const image =
+                picture && images.upload ? `![](${await images.upload(picture)})\n\n` : "";
+              const separator = current.content.endsWith("\n") ? "" : "\n";
+              await notebook.saveNote(`${current.content}${separator}\n${image}${text}\n`);
+              setDialog(null);
+              setNotice(
+                picture && images.upload
+                  ? "The picture and its text were added to the end of this note."
+                  : "The text was added to the end of this note.",
+              );
+            }}
+          />
+        )}
 
-      {openDialog === "citations" && workspace && !workspace.isLocal && (
-        <CitationsDialog
-          onClose={() => setDialog(null)}
-          loadNotes={async () =>
-            (await notebook.allNotes()).map(({ path, content }) => ({ path, content }))
-          }
-          pagesFor={pagesForDocument}
-          onOpenNote={(path) => {
-            setDialog(null);
-            notebook.openNote(path);
-          }}
-          onOpenDocument={(pdfPath, page) => {
-            setDialog(null);
-            openRepoPdf(pdfPath, `page=${page}`);
-          }}
-          onFix={correctCitationPage}
-        />
-      )}
+        {openDialog === "following" && workspace && (
+          <FollowingDialog
+            onClose={() => setDialog(null)}
+            signedIn={Boolean(user)}
+            following={followedNotebooks.list}
+            onFollow={async (owner, name) => {
+              let summary;
+              try {
+                summary = await describeRepo(owner, name);
+              } catch {
+                throw new Error(`There is no notebook at ${owner}/${name} that you can read.`);
+              }
+              const followed = { owner, repo: name, label: summary.fullName };
+              if (followedNotebooks.path) {
+                await notebook.rewriteNote(followedNotebooks.path, (content) =>
+                  withFollowed(content, followed),
+                );
+              } else {
+                const created = await notebook.createNote(
+                  "Following",
+                  "",
+                  withFollowed(followingNote(), followed),
+                );
+                if (!created) throw new Error("following.md could not be created.");
+              }
+              await readFollowing();
+            }}
+            onUnfollow={async (followed) => {
+              if (!followedNotebooks.path) return;
+              await notebook.rewriteNote(followedNotebooks.path, (content) =>
+                withoutFollowed(content, followed),
+              );
+              await readFollowing();
+            }}
+            since={(followed) => seenSince(readSeen(workspace.id), followed, new Date())}
+            onCaughtUp={(followed) =>
+              markSeen(workspace.id, followed, new Date().toISOString().replace(/\.\d+Z$/, "Z"))
+            }
+            loadChanges={async (followed, from) =>
+              listChangesSince(
+                {
+                  owner: followed.owner,
+                  repo: followed.repo,
+                  branch: await defaultBranchOf(`${followed.owner}/${followed.repo}`),
+                  directory: "",
+                },
+                from,
+              )
+            }
+            readAt={async (followed, path, sha) =>
+              (await readRepoFile({ owner: followed.owner, repo: followed.repo, ref: sha, path }))
+                ?.content ?? null
+            }
+            onCopy={async (markdown) => {
+              const current = notebook.note;
+              if (!current) throw new Error("Open one of your notes to add it to.");
+              if (noteLocked) throw new Error("Your note is locked — ⌘⇧L to unlock it.");
+              const separator = current.content.endsWith("\n") ? "" : "\n";
+              await notebook.saveNote(`${current.content}${separator}\n${markdown}`);
+              return deriveTitle(current.content, current.frontmatter.title, current.path);
+            }}
+          />
+        )}
 
-      {book && workspace && !workspace.isLocal && (
-        <PublishBookDialog
-          // A fresh dialog per folder: opening the menu on another folder must
-          // not leave the last one's chapters on screen as though they were
-          // this one's.
-          key={book.folder}
-          folder={book.folder}
-          workspace={workspace}
-          assetUrls={notebook.assetUrls}
-          notes={book.notes}
-          {...(book.course ? { startAsCourse: true } : {})}
-          onClose={() => setBook(null)}
-        />
-      )}
+        {studyRoom && note && (
+          <StudyRoomDialog
+            key={studyRoom}
+            onClose={() => setStudyRoom(null)}
+            repo={studyRoom}
+            signedIn={Boolean(user)}
+            load={() => {
+              const [owner = "", name = ""] = studyRoom.split("/");
+              return readStudyRoom(owner, name);
+            }}
+            progress={async () => {
+              // This deck's cards are the ones in this note; how well each is
+              // known comes from the notebook's flashcard schedule, and the week
+              // and streak from its study log.
+              const entries = await notebook.allNotes();
+              const read = (path: string) =>
+                entries.find((entry) => entry.path === path)?.content ?? null;
+              const cards = findCards(note.path, title, note.content);
+              const schedule = parseSchedule(read(SCHEDULE_PATH));
+              const log = parseLog(read(STUDY_LOG_PATH));
+              const today = dateStamp(new Date());
+              return {
+                week: thisWeek(log, today),
+                streak: streak(log, today),
+                mastered: cards.filter((card) => (schedule.get(card.id)?.interval ?? 0) >= 21)
+                  .length,
+                cards: cards.length,
+                on: today,
+              };
+            }}
+            share={async (progress) => {
+              const [owner = "", name = ""] = studyRoom.split("/");
+              await shareStudyProgress({ owner, repo: name, deck: title || studyRoom, progress });
+            }}
+          />
+        )}
 
-      {openDialog === "publish" && workspace && !workspace.isLocal && note && (
-        <PublishDialog
-          // A fresh dialog per note: switching notes underneath it must not
-          // leave the last one's address on screen as this one's.
-          key={note.id}
-          workspace={workspace}
-          assetUrls={notebook.assetUrls}
-          note={note}
-          published={publishedNote}
-          onSetTarget={async (target) => {
-            await notebook.setPublishTarget(target);
-            publishedPages.refresh();
-          }}
-          onChanged={publishedPages.refresh}
-          onClose={() => setDialog(null)}
-        />
-      )}
+        {openDialog === "book-quote" && (
+          <BookQuoteDialog
+            onClose={() => setDialog(null)}
+            books={bookList}
+            onSave={async ({ book: name, author, page, text }) => {
+              const today = dateStamp(new Date());
+              const existing = (await notebook.allNotes()).find(
+                (entry) =>
+                  isBookNote(entry) &&
+                  deriveTitle(entry.content, entry.frontmatter.title, entry.path).toLowerCase() ===
+                    name.toLowerCase(),
+              );
+              if (existing) {
+                await notebook.rewriteNote(
+                  existing.path,
+                  (content) => withQuote(content, { text, page, date: today }).content,
+                );
+                return existing.path;
+              }
+              const created = await notebook.createNote(
+                name,
+                BOOKS_FOLDER,
+                withQuote(bookNote(name, author), { text, page, date: today }).content,
+              );
+              if (!created) throw new Error("The book's note could not be created.");
+              track("note_created");
+              return created.path;
+            }}
+          />
+        )}
 
-      {openDialog === "propose" && workspace && !workspace.isLocal && user && (
-        <ProposeChangesDialog
-          workspace={workspace}
-          login={user.login}
-          subject={title || note?.path || "update documentation"}
-          pendingChanges={notebook.pendingChanges}
-          onProposed={notebook.discardPending}
-          onClose={() => setDialog(null)}
-          onSwitchBranch={notebook.switchBranch}
-          onUseManualSaving={() => {
-            notebook.setSyncMode("manual");
-            setNotice("Auto-save is off. Edit the note, then open Propose changes again.");
-          }}
-        />
-      )}
+        {openDialog === "exam" && (
+          <ExamDialog
+            onClose={() => setDialog(null)}
+            loadNotes={async () =>
+              (await notebook.allNotes())
+                .filter(
+                  (entry) =>
+                    isMarkdown(entry.path) &&
+                    !isTemplatePath(entry.path) &&
+                    !isEncrypted(entry.content),
+                )
+                .map((entry) => ({
+                  path: entry.path,
+                  title: deriveTitle(entry.content, entry.frontmatter.title, entry.path),
+                  content: entry.content,
+                }))
+            }
+            onSave={async (examName, content) => {
+              const created = await notebook.createNote(examName, EXAM_FOLDER, content);
+              if (!created) return null;
+              track("note_created");
+              return created.path;
+            }}
+            onOpen={(path, line) => {
+              setDialog(null);
+              setReveal({ path, line });
+              notebook.openNote(path);
+            }}
+          />
+        )}
 
-      {openDialog === "connect" && (
-        <ConnectRepoDialog
-          onConnect={async (nextWorkspace) => {
-            await notebook.addWorkspace(nextWorkspace);
-            track("repo_connected");
-            setDialog(null);
-          }}
-          onClose={() => {
-            setDialog(null);
-            setRepoChoiceDismissed(true);
-          }}
-        />
-      )}
-    </div>
+        {openDialog === "glossary" && (
+          <GlossaryDialog
+            onClose={() => setDialog(null)}
+            entries={glossary?.entries ?? null}
+            underlining={glossaryOn}
+            onToggleUnderlining={toggleGlossary}
+            onOpen={(path, line) => {
+              setDialog(null);
+              setReveal({ path, line });
+              notebook.openNote(path);
+            }}
+          />
+        )}
+
+        {openDialog === "contradictions" && workspace && (
+          <ContradictionsDialog
+            onClose={() => setDialog(null)}
+            loadNotes={async () =>
+              (await notebook.allNotes())
+                .filter(
+                  (entry) =>
+                    isMarkdown(entry.path) &&
+                    !isTemplatePath(entry.path) &&
+                    !isEncrypted(entry.content),
+                )
+                .map((entry) => ({
+                  path: entry.path,
+                  title: deriveTitle(entry.content, entry.frontmatter.title, entry.path),
+                  content: entry.content,
+                }))
+            }
+            dismissed={() => readDismissedContradictions(workspace.id)}
+            onDismiss={(id) => dismissContradiction(workspace.id, id)}
+            onOpen={(path, line) => {
+              setDialog(null);
+              setReveal({ path, line });
+              notebook.openNote(path);
+            }}
+          />
+        )}
+
+        {openDialog === "flashcards" && workspace && (
+          <FlashcardsDialog
+            onClose={() => setDialog(null)}
+            loadCards={async () => cardsInNotes(await notebook.allNotes(), isTemplatePath)}
+            autoStart={flashcardsStart}
+            ai={cardWriter}
+            readLog={() => notebook.readNote(STUDY_LOG_PATH)}
+            onImportDeck={async (name, markdown) => {
+              const path = uniquePath(
+                `flashcards/${slugifyFilename(name) || "anki"}.md`,
+                takenPaths,
+              );
+              const written = await notebook.upsertNote(path, () => markdown);
+              if (written === null) throw new Error("The deck could not be saved.");
+              return path;
+            }}
+            onReviewed={() =>
+              void recordReview(notebook, dateStamp(new Date())).catch(() => undefined)
+            }
+            onConnectAi={() => {
+              setDialog(null);
+              showSide("assistant");
+            }}
+            onAddCards={async (path, cards) => {
+              const written = await notebook.upsertNote(path, (content) =>
+                withCards(content, cards),
+              );
+              if (written === null) throw new Error("The cards could not be saved.");
+            }}
+            currentNote={note && !sealed ? { path: note.path, title, content: note.content } : null}
+            readSchedule={() => notebook.readNote(SCHEDULE_PATH)}
+            writeSchedule={async (content) => {
+              const written = await notebook.upsertNote(SCHEDULE_PATH, () => content);
+              if (written === null) throw new Error("The schedule could not be written.");
+            }}
+            onOpenNote={(path) => {
+              setDialog(null);
+              notebook.openNote(path);
+            }}
+          />
+        )}
+
+        {openDialog === "folder-views" && workspace && (
+          <FolderViewsDialog
+            onClose={() => setDialog(null)}
+            initialView={folderView}
+            folders={collectFolders(notebook.tree).filter((path) => !isTemplatePath(`${path}/`))}
+            initialFolder={isTemplatePath(`${currentFolder}/`) ? "" : currentFolder}
+            loadNotes={async () =>
+              (await notebook.allNotes())
+                .filter((entry) => isMarkdown(entry.path) && !isTemplatePath(entry.path))
+                .map((entry) => ({
+                  path: entry.path,
+                  title: deriveTitle(entry.content, entry.frontmatter.title, entry.path),
+                  frontmatter: entry.frontmatter,
+                }))
+            }
+            onSetProperties={notebook.setNoteProperties}
+            onOpenNote={(path) => {
+              setDialog(null);
+              notebook.openNote(path);
+            }}
+          />
+        )}
+
+        {openDialog === "graph" && (
+          <GraphDialog
+            onClose={() => setDialog(null)}
+            graph={links.graph}
+            titleFor={links.titleFor}
+            ready={links.ready}
+            currentPath={note?.path ?? null}
+            onOpenNote={(path) => {
+              setDialog(null);
+              notebook.openNote(path);
+            }}
+          />
+        )}
+
+        {openDialog === "recently-deleted" && workspace && (
+          <RecentlyDeletedDialog
+            onClose={() => setDialog(null)}
+            load={notebook.recentlyDeleted}
+            read={notebook.readDeleted}
+            onRestore={notebook.restoreDeleted}
+            onForget={notebook.forgetDeleted}
+            onOpenNote={(path) => {
+              setDialog(null);
+              void notebook.openNote(path);
+            }}
+            {...(workspace.isLocal ? {} : { onSearchHistory: () => setDialog("deleted") })}
+          />
+        )}
+
+        {openDialog === "deleted" && workspace && !workspace.isLocal && (
+          <DeletedNotesDialog
+            onClose={() => setDialog(null)}
+            repo={workspace.repo}
+            currentPaths={takenPaths}
+            onRestore={async (path, raw) => {
+              const landed = await notebook.restoreNote(path, raw);
+              if (landed) setNotice(`Brought back ${landed}`);
+              return landed;
+            }}
+            onOpenNote={(path) => {
+              setDialog(null);
+              notebook.openNote(path);
+            }}
+          />
+        )}
+
+        {openDialog === "tasks" && workspace && (
+          <TasksDialog
+            onClose={() => setDialog(null)}
+            loadNotes={async () =>
+              (await notebook.allNotes())
+                // A template's boxes are a skeleton for later, not work to do.
+                .filter((entry) => !isTemplatePath(entry.path))
+                .map((entry) => ({
+                  path: entry.path,
+                  content: entry.content,
+                  title: deriveTitle(entry.content, entry.frontmatter.title, entry.path),
+                }))
+            }
+            onToggle={(path, task, done) =>
+              notebook.rewriteNote(path, (content) => setTaskDone(content, task, done) ?? content)
+            }
+            onOpenNote={(path) => {
+              setDialog(null);
+              notebook.openNote(path);
+            }}
+          />
+        )}
+
+        {openDialog === "citations" && workspace && !workspace.isLocal && (
+          <CitationsDialog
+            onClose={() => setDialog(null)}
+            loadNotes={async () =>
+              (await notebook.allNotes()).map(({ path, content }) => ({ path, content }))
+            }
+            pagesFor={pagesForDocument}
+            onOpenNote={(path) => {
+              setDialog(null);
+              notebook.openNote(path);
+            }}
+            onOpenDocument={(pdfPath, page) => {
+              setDialog(null);
+              openRepoPdf(pdfPath, `page=${page}`);
+            }}
+            onFix={correctCitationPage}
+          />
+        )}
+
+        {book && workspace && !workspace.isLocal && (
+          <PublishBookDialog
+            // A fresh dialog per folder: opening the menu on another folder must
+            // not leave the last one's chapters on screen as though they were
+            // this one's.
+            key={book.folder}
+            folder={book.folder}
+            workspace={workspace}
+            assetUrls={notebook.assetUrls}
+            notes={book.notes}
+            {...(book.course ? { startAsCourse: true } : {})}
+            onClose={() => setBook(null)}
+          />
+        )}
+
+        {openDialog === "publish" && workspace && !workspace.isLocal && note && (
+          <PublishDialog
+            // A fresh dialog per note: switching notes underneath it must not
+            // leave the last one's address on screen as this one's.
+            key={note.id}
+            workspace={workspace}
+            assetUrls={notebook.assetUrls}
+            note={note}
+            published={publishedNote}
+            onSetTarget={async (target) => {
+              await notebook.setPublishTarget(target);
+              publishedPages.refresh();
+            }}
+            onChanged={publishedPages.refresh}
+            onClose={() => setDialog(null)}
+          />
+        )}
+
+        {openDialog === "propose" && workspace && !workspace.isLocal && user && (
+          <ProposeChangesDialog
+            workspace={workspace}
+            login={user.login}
+            subject={title || note?.path || "update documentation"}
+            pendingChanges={notebook.pendingChanges}
+            onProposed={notebook.discardPending}
+            onClose={() => setDialog(null)}
+            onSwitchBranch={notebook.switchBranch}
+            onUseManualSaving={() => {
+              notebook.setSyncMode("manual");
+              setNotice("Auto-save is off. Edit the note, then open Propose changes again.");
+            }}
+          />
+        )}
+
+        {openDialog === "connect" && (
+          <ConnectRepoDialog
+            onConnect={async (nextWorkspace) => {
+              await notebook.addWorkspace(nextWorkspace);
+              track("repo_connected");
+              setDialog(null);
+            }}
+            onClose={() => {
+              setDialog(null);
+              setRepoChoiceDismissed(true);
+            }}
+          />
+        )}
+      </div>
+    </SealedNotesContext.Provider>
   );
 }
 

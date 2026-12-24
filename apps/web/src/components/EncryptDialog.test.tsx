@@ -58,7 +58,31 @@ describe("EncryptDialog", () => {
     fill("river piano lantern oak", "river piano lantern oak");
     expect(button().disabled).toBe(false);
     fireEvent.click(button());
-    await waitFor(() => expect(props.onEncrypt).toHaveBeenCalledWith("river piano lantern oak"));
+    await waitFor(() =>
+      expect(props.onEncrypt).toHaveBeenCalledWith("river piano lantern oak", false),
+    );
+  });
+
+  it("refuses a passphrase that could be guessed", () => {
+    open();
+    fill("a", "a");
+    expect(button().disabled).toBe(true);
+  });
+
+  it("offers a filename that says nothing", async () => {
+    const props = open();
+    fireEvent.click(screen.getByRole("checkbox", { name: /says nothing/ }));
+    fill("river piano lantern oak", "river piano lantern oak");
+    fireEvent.click(button());
+    await waitFor(() =>
+      expect(props.onEncrypt).toHaveBeenCalledWith("river piano lantern oak", true),
+    );
+  });
+
+  it("changes the passphrase of a note that is already encrypted", () => {
+    open({ changing: true });
+    expect(screen.getByRole("dialog", { name: "Change passphrase" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /says nothing/ })).toBeNull();
   });
 
   it("advises on a weak passphrase, and can show what was typed", () => {

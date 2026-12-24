@@ -457,17 +457,23 @@ export function EncryptedNotes() {
           <strong>/ → Encrypt this note…</strong>
         </LI>
         <LI>
-          Choose a passphrase, type it twice, and tick that you understand it cannot be recovered.
+          Choose a passphrase of at least 12 characters, type it twice, and tick that you understand
+          it cannot be recovered.
         </LI>
       </OL>
       <UL>
         <LI>
           The words, title and tags are sealed with AES-256-GCM.{" "}
-          <strong>The filename is not</strong> — rename the note first if the name is private.
+          <strong>The filename is not</strong> — tick the box in the dialog to swap it for one that
+          says nothing.
         </LI>
         <LI>
-          Opening it asks for the passphrase; it then edits normally until you close the tab or
-          choose <strong>/ → Lock this encrypted note</strong>.
+          Opening it asks for the passphrase; it then edits normally until you close the tab, press{" "}
+          <strong>Lock now</strong>, or leave the computer alone for 15 minutes.
+        </LI>
+        <LI>
+          <strong>/ → Change passphrase…</strong> seals an open note again. Older versions in your
+          git history still open with the old one.
         </LI>
         <LI>
           <strong>/ → Remove encryption from this note</strong> writes it back as plain text.

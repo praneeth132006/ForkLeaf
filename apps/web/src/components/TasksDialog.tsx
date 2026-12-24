@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { SealedNotice } from "@/components/SealedNotice";
 import { Dialog } from "@/components/Dialog";
 import {
   collectOpenTasks,
@@ -122,6 +123,7 @@ export function TasksDialog({ onClose, loadNotes, onToggle, onOpenNote, now }: T
       onClose={onClose}
       wide
     >
+      <SealedNotice />
       {state.kind === "reading" && (
         <p role="status" className="text-[13px] text-[var(--fl-muted)]">
           Reading your notes…

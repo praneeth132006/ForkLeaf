@@ -15,31 +15,42 @@ import { passphraseAdvice } from "@/lib/encryption";
 export interface EncryptDialogProps {
   noteTitle: string;
   notePath: string;
-  onEncrypt: (passphrase: string) => Promise<void>;
+  /** `neutralName`: also give the file a name that says nothing. */
+  onEncrypt: (passphrase: string, neutralName: boolean) => Promise<void>;
+  /** The note is already encrypted and open, and this replaces its passphrase. */
+  changing?: boolean;
   onClose: () => void;
 }
 
 const field =
   "w-full rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] px-2.5 py-1.5 text-[13px] text-[var(--fl-text)] outline-none focus:border-[var(--fl-accent)]";
 
-export function EncryptDialog({ noteTitle, notePath, onEncrypt, onClose }: EncryptDialogProps) {
+export function EncryptDialog({
+  noteTitle,
+  notePath,
+  onEncrypt,
+  changing = false,
+  onClose,
+}: EncryptDialogProps) {
   const [passphrase, setPassphrase] = useState("");
   const [confirm, setConfirm] = useState("");
   const [show, setShow] = useState(false);
   const [understood, setUnderstood] = useState(false);
+  const [neutral, setNeutral] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const advice = passphrase ? passphraseAdvice(passphrase) : null;
   const mismatch = confirm.length > 0 && confirm !== passphrase;
-  const ready = passphrase.length > 0 && confirm === passphrase && understood && !busy;
+  const ready =
+    passphrase.length > 0 && advice === null && confirm === passphrase && understood && !busy;
 
   const submit = async () => {
     if (!ready) return;
     setBusy(true);
     setProblem(null);
     try {
-      await onEncrypt(passphrase);
+      await onEncrypt(passphrase, neutral);
     } catch (error: unknown) {
       setProblem(error instanceof Error ? error.message : "The note could not be encrypted.");
       setBusy(false);
@@ -48,7 +59,7 @@ export function EncryptDialog({ noteTitle, notePath, onEncrypt, onClose }: Encry
 
   return (
     <Dialog
-      title="Encrypt this note"
+      title={changing ? "Change passphrase" : "Encrypt this note"}
       subtitle="Only someone with the passphrase can read it — here, on GitHub, anywhere"
       onClose={onClose}
     >
@@ -59,12 +70,35 @@ export function EncryptDialog({ noteTitle, notePath, onEncrypt, onClose }: Encry
           void submit();
         }}
       >
-        <p className="leading-relaxed text-[var(--fl-muted)]">
-          <span className="font-medium text-[var(--fl-text)]">{noteTitle}</span> — its words, title
-          and tags are sealed. The filename,{" "}
-          <code className="text-[var(--fl-text)]">{notePath}</code>, is not; rename the note first
-          if the name itself is private.
-        </p>
+        {changing ? (
+          <p className="leading-relaxed text-[var(--fl-muted)]">
+            <span className="font-medium text-[var(--fl-text)]">{noteTitle}</span> is sealed again
+            with the new passphrase and is never stored unsealed in between. Versions already in
+            your git history still open with the old one.
+          </p>
+        ) : (
+          <>
+            <p className="leading-relaxed text-[var(--fl-muted)]">
+              <span className="font-medium text-[var(--fl-text)]">{noteTitle}</span> — its words,
+              title and tags are sealed. The filename,{" "}
+              <code className="text-[var(--fl-text)]">{notePath}</code>, is not.
+            </p>
+            <label className="flex items-start gap-2 text-[12.5px] leading-relaxed text-[var(--fl-text)]">
+              <input
+                type="checkbox"
+                checked={neutral}
+                onChange={(event) => setNeutral(event.target.checked)}
+                className="mt-[3px] accent-[var(--fl-accent)]"
+              />
+              <span>
+                Rename the file to something that says nothing, such as “private-note”
+                <span className="block text-[var(--fl-muted)]">
+                  Links to it in other notes are updated. The old name stays in git history.
+                </span>
+              </span>
+            </label>
+          </>
+        )}
 
         <label className="flex flex-col gap-1">
           <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--fl-muted)]">
@@ -132,7 +166,7 @@ export function EncryptDialog({ noteTitle, notePath, onEncrypt, onClose }: Encry
             disabled={!ready}
             className="fl-btn fl-btn-primary disabled:opacity-50"
           >
-            {busy ? "Encrypting…" : "Encrypt"}
+            {busy ? "Encrypting…" : changing ? "Change passphrase" : "Encrypt"}
           </button>
         </div>
       </form>

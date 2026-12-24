@@ -9,13 +9,17 @@ import {
   downloadResult,
   exportWorkspace,
 } from "@forkleaf/exporter";
-import { deriveTitle } from "@forkleaf/markdown-engine";
+import { deriveTitle, serializeDocument } from "@forkleaf/markdown-engine";
 import { Dialog } from "./Dialog";
 import { exportImageResolver } from "@/lib/export-images";
 import { track } from "@/lib/firebase/analytics";
 
 export interface ExportDialogProps {
   note: Note;
+  /** The note as stored is encrypted. */
+  sealed?: boolean;
+  /** Its words, when it is unlocked here. */
+  readable?: Note | null;
   /** Where the note lives, which is how its images are found. */
   workspace: Workspace | null;
   /** Object URLs for assets held on this device, keyed by repository path. */
@@ -32,7 +36,9 @@ export interface ExportDialogProps {
  * to be converted, which is both faster and means a private note stays private.
  */
 export function ExportDialog({
-  note,
+  note: stored,
+  sealed = false,
+  readable = null,
   workspace,
   assetUrls,
   loadAllNotes,
@@ -42,6 +48,9 @@ export function ExportDialog({
   const [includeFrontmatter, setIncludeFrontmatter] = useState(false);
   const [renderDiagrams, setRenderDiagrams] = useState(true);
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [asReadable, setAsReadable] = useState(readable !== null);
+  const note = asReadable && readable ? readable : stored;
+  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,6 +100,34 @@ export function ExportDialog({
 
   return (
     <Dialog title="Export" onClose={onClose}>
+      {sealed && !readable && (
+        <p role="note" className="mb-4 text-[13px] leading-relaxed text-[var(--fl-text)]">
+          This note is locked, so what you export is its sealed text. Unlock it first to export its
+          words.
+        </p>
+      )}
+      {readable && (
+        <fieldset className="mb-4 space-y-1.5 text-[13px] text-[var(--fl-text)]">
+          <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
+            This note is encrypted
+          </legend>
+          {[
+            { value: true, label: "Readable — anyone who gets the file can read it" },
+            { value: false, label: "Sealed — only the passphrase opens it" },
+          ].map((option) => (
+            <label key={option.label} className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="protection"
+                checked={asReadable === option.value}
+                onChange={() => setAsReadable(option.value)}
+                className="accent-[var(--fl-accent)]"
+              />
+              {option.label}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <fieldset className="mb-4">
         <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
           Format
@@ -181,6 +218,20 @@ export function ExportDialog({
           className="flex-1 rounded-md bg-[var(--fl-accent)] px-4 py-2 text-sm font-semibold text-[var(--fl-accent-contrast)] hover:opacity-90 disabled:opacity-50"
         >
           {busy ? "Working…" : "Export this note"}
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            void navigator.clipboard
+              .writeText(serializeDocument(note.content, note.frontmatter))
+              .then(
+                () => setCopied(true),
+                () => setError("The clipboard could not be written to from this page."),
+              )
+          }
+          className="rounded-md border border-[var(--fl-border)] px-4 py-2 text-sm text-[var(--fl-text)] hover:bg-[var(--fl-elevated)]"
+        >
+          {copied ? "Copied" : "Copy as Markdown"}
         </button>
         <button
           type="button"

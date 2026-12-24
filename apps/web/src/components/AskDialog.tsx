@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { SealedNotice } from "@/components/SealedNotice";
 import { Dialog } from "@/components/Dialog";
 import { ask, highlight, type Answer, type AskSource } from "@/lib/ask";
 
@@ -65,6 +66,7 @@ export function AskDialog({ onClose, loadNotes, onOpen }: AskDialogProps) {
       wide
       steady
     >
+      <SealedNotice />
       <div className="flex min-h-0 flex-1 flex-col gap-3 text-[13px]">
         <form
           onSubmit={(event) => {
