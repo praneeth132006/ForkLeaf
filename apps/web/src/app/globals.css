@@ -687,6 +687,12 @@ select:focus-visible {
   color: var(--fl-muted);
 }
 
+/* A canvas in a note is its own small app, not part of the prose: its list view
+   keeps the look it has in the full window. */
+.fl-prose [data-canvas-board] :is(h3, ul, ol, li, p) {
+  all: revert-layer;
+}
+
 /* Task lists render as checkboxes rather than bullets. */
 .fl-prose ul[data-type="taskList"] {
   list-style: none;

@@ -426,12 +426,18 @@ on this device. It says where to look, never which sentence is right.
 
 ### Map the argument
 
-`/` → **Map the argument** draws an essay as a canvas: the claim on top, each
-reason (a `##` section, or a sentence starting _Because_, _First_, _Moreover_…)
-with the evidence under it (a link, citation, figure or quotation), and the
+`/` → **Map the argument** draws an essay as a canvas read left to right:
+objections, the claim, each reason (a `##` section, or a sentence starting _Because_, _First_, _Moreover_…)
+with the evidence beside it (a link, citation, figure or quotation), and the
 objections (_However_, _Critics argue_, sections called Objections or Risks)
 pointing at the claim. A reason with no evidence is drawn in red. `Claim:`,
 `Reason:`, `Evidence:`, `Objection:` and `Rebuttal:` labels always win.
+
+A map too wide to read in the note opens as the list. **Full window** draws it on
+the whole screen. **List** shows the same cards as
+text, where reasons, evidence and objections can be edited, added and deleted.
+**Tidy up** lays the cards out again, also on maps made before this layout, and
+**Undo** / **Redo** (⌘Z, ⇧⌘Z) cover every change on any board.
 
 ### Exam simulator
 

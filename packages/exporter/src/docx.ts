@@ -12,7 +12,7 @@ import {
   ExternalHyperlink,
   ImageRun,
 } from "docx";
-import { parseToAst } from "@forkleaf/markdown-engine";
+import { parseToAst, writeOutCanvases } from "@forkleaf/markdown-engine";
 import type { Root, RootContent, PhrasingContent, Heading, List, Table as MdTable } from "mdast";
 import type { ImageResolver } from "./html";
 
@@ -293,7 +293,7 @@ export async function toDocx(
   title: string,
   resolveImage?: ImageResolver,
 ): Promise<Blob> {
-  const tree = parseToAst(markdown) as Root;
+  const tree = parseToAst(writeOutCanvases(markdown)) as Root;
   const pictures = await gatherPictures(tree, resolveImage);
 
   const children: (Paragraph | Table)[] = [

@@ -1,11 +1,15 @@
 import {
+  ARGUMENT_COLORS,
+  argumentCardText,
   emptyCanvas,
+  layoutArgument,
   newId,
   type Canvas,
   type CanvasEdge,
   type CanvasNode,
 } from "@forkleaf/markdown-engine";
 import { plainText } from "@/lib/mind";
+import { noteMapMarkdown } from "@/lib/note-map";
 
 /**
  * Map the argument: an essay note as a tree of claim, reasons, evidence and
@@ -27,6 +31,8 @@ export type ArgumentRole = "claim" | "reason" | "evidence" | "objection";
 export interface ArgumentPoint {
   role: ArgumentRole;
   text: string;
+  /** For a reason named by its heading: the first thing said under it. */
+  detail?: string;
   /** 1-based line in the note. */
   line: number;
   /** For evidence: the reason it backs, by index into `reasons`; -1 for the claim. */
@@ -48,20 +54,53 @@ export interface ArgumentStats {
   objections: number;
 }
 
+/**
+ * A heading that *is* about objections, not one that mentions the word: under
+ * "Smaller risk" somebody is giving a reason.
+ */
 const OBJECTION_HEADING =
-  /\b(objections?|counter[- ]?arguments?|criticisms?|critiques?|against|risks?|limitations?|concerns?|downsides?|caveats?|rebuttals?)\b/i;
+  /^(?:(?:the|some|possible|potential|common|main|key|known|likely|remaining)\s+)*(?:objections?|counter[- ]?(?:arguments?|points?)|criticisms?|critiques?|(?:arguments?|the case) against|against|risks|limitations|concerns|downsides|drawbacks|caveats|rebuttals?)\b/i;
+/** Parts of an essay that frame the argument rather than add a reason to it. */
+const FRAME_HEADING =
+  /^(?:introduction|intro|background|overview|conclusions?|concluding (?:remarks|thoughts)|summary|abstract)\s*:?$/i;
+const SOURCES_HEADING =
+  /^(?:references|bibliography|works cited|sources|notes|footnotes|further reading|flashcards)\s*:?$/i;
+/** The writer saying outright what they are arguing. */
+const THESIS =
+  /\b(?:(?:central|main|core) (?:claim|argument|thesis)|(?:this|the) (?:essay|paper|article|chapter|note) (?:argues|claims|contends|shows)|I (?:argue|claim|contend|will argue)|my (?:claim|argument|thesis))\b/i;
+/** Drawn from the argument, so not another part of it. */
+const CONCLUSION = /^(?:therefore|thus|hence|in conclusion|to conclude|in short)\b/i;
 const OBJECTION =
-  /^(however|but|although|though|yet|nevertheless|nonetheless|on the other hand|critics|some argue|opponents|skeptics|sceptics|one objection|a counter)\b|\b(critics (?:say|argue|claim)|others argue|it could be argued|the counter-?argument)\b/i;
+  /^(however|but|although|though|yet|nevertheless|nonetheless|on the other hand|critics|some argue|opponents|skeptics|sceptics|one objection|a counter)\b|\b(critics (?:say|argue|claim)|(?:some|many|others)(?: people| critics| scholars)? (?:say|claim|believe|think|argue|object|worry)|it could be argued|the counter-?argument)\b/i;
 const REASON =
   /^(because|since|first(?:ly)?|second(?:ly)?|third(?:ly)?|finally|also|moreover|furthermore|in addition|additionally|another reason|the main reason|this is because)\b|\b(because|the reason is|which means)\b/i;
 const EVIDENCE =
-  /\[[^\]]+\]\([^)]+\)|\[\[[^\]]+\]\]|\[\^[^\]]+\]|\(\s*[\p{Lu}][\p{L}-]+(?: et al\.?)?,? \d{4}\s*\)|\b\d+(?:[.,]\d+)?\s?%|\b(?:19|20)\d{2}\b|\b\d{2,}\b|\b(according to|a study|studies|research|survey|data|found that|showed that|reported|measured|experiment|evidence)\b|https?:\/\//iu;
+  /\[\d+(?:,\s*\d+)*\]|!\[[^\]]*\]\(|\[[^\]]+\]\([^)]+\)|\[\[[^\]]+\]\]|\[\^[^\]]+\]|\(\s*[\p{Lu}][\p{L}-]+(?: et al\.?)?,? \d{4}\s*\)|\b\d+(?:[.,]\d+)?\s?%|\b(?:19|20)\d{2}\b|\b\d{2,}\b|\b(according to|a study|studies|research|survey|data|found that|showed that|reported|measured|experiment|evidence)\b|https?:\/\//iu;
 const EXPLICIT = /^(claim|thesis|reason|evidence|objection|rebuttal|counter-?argument)\s*:\s*/i;
 
-const MAX_TEXT = 180;
+const MAX_TEXT = 320;
+
+/** `[^1]` and `[@smith2020]` mean something in the note and nothing on a card. */
+const withoutMarks = (text: string) =>
+  text.replace(/\s*\[\^[^\]]+\]/g, "").replace(/\s*\[@[^\]]+\]/g, "");
+
+/** A picture says what it shows, or its file name; it used to leave an empty card. */
+function namePictures(text: string): string {
+  return text.replace(/!\[([^\]]*)\]\(([^)\s]*)[^)]*\)/g, (_match, alt: string, url: string) => {
+    if (alt.trim()) return `Picture: ${alt.trim()}`;
+    const file = /^data:/i.test(url) ? "" : (url.split(/[?#]/)[0]!.split("/").pop() ?? "");
+    try {
+      return file ? `Picture: ${decodeURIComponent(file)}` : "A picture";
+    } catch {
+      return `Picture: ${file}`;
+    }
+  });
+}
 
 function tidy(text: string): string {
-  const plain = plainText(text).replace(/\s+/g, " ").trim();
+  const plain = plainText(withoutMarks(namePictures(text)))
+    .replace(/\s+/g, " ")
+    .trim();
   return plain.length > MAX_TEXT ? `${plain.slice(0, MAX_TEXT - 1).trimEnd()}…` : plain;
 }
 
@@ -90,12 +129,21 @@ function proseLines(content: string): { title: string | null; lines: Line[] } {
 
   const lines: Line[] = [];
   let fence = false;
+  let footnote = false;
   for (let index = start; index < raw.length; index += 1) {
     const line = raw[index]!;
     if (/^\s*(```|~~~)/.test(line)) {
       fence = !fence;
       continue;
     }
+    // A footnote's own text is the bibliography, not something said in the
+    // essay. It runs on over the indented lines after it.
+    if (/^\s{0,3}\[\^[^\]]+\]:/.test(line)) {
+      footnote = true;
+      continue;
+    }
+    if (footnote && /^(?: {2,}|\t)\S/.test(line)) continue;
+    if (line.trim()) footnote = false;
     // A table row, a flashcard, or the `/command` being typed to make this map.
     if (fence || /^\s*\|/.test(line) || line.includes("::") || /^\s*\/\S*\s*$/.test(line)) {
       continue;
@@ -107,10 +155,19 @@ function proseLines(content: string): { title: string | null; lines: Line[] } {
 
 /** Splits prose into sentences, keeping links and citations whole. */
 function sentences(text: string): string[] {
-  return text
-    .split(/(?<=[.!?])\s+(?=[\p{Lu}"“\[(])/u)
-    .map((sentence) => sentence.trim())
-    .filter((sentence) => sentence.length > 0);
+  const found: string[] = [];
+  for (const part of text.split(/(?<=[.!?])\s+(?=[\p{Lu}"“\[(])/u)) {
+    const sentence = part.trim();
+    if (!sentence) continue;
+    // "It failed. [1]" is one sentence with its citation, not a second one
+    // that says "1".
+    if (found.length > 0 && !/\p{L}/u.test(plainText(sentence)) && !sentence.startsWith("![")) {
+      found[found.length - 1] += ` ${sentence}`;
+    } else {
+      found.push(sentence);
+    }
+  }
+  return found;
 }
 
 /** Reads the shape of the argument out of a note. */
@@ -121,22 +178,31 @@ export function readArgument(content: string, fallbackTitle = "This note"): Argu
   const objections: ArgumentPoint[] = [];
 
   let claim: ArgumentPoint | null = null;
-  let section: "reason" | "objection" | null = null;
+  let section: "reason" | "objection" | "sources" | null = null;
+  let thesis: ArgumentPoint | null = null;
   let currentReason = -1;
   let h1: Line | null = null;
   let firstParagraph: Line | null = null;
 
   for (const entry of lines) {
-    const heading = /^\s*(#{1,6})\s+(.*)$/.exec(entry.text);
+    // A line that is only bold is a heading in all but name.
+    const heading =
+      /^\s*(#{1,6})\s+(.*)$/.exec(entry.text) ?? /^\s*(\*\*)([^*]+)\*\*:?\s*$/.exec(entry.text);
     if (heading) {
-      const level = heading[1]!.length;
       const text = heading[2]!.trim();
-      if (level === 1) {
-        h1 ??= { text, line: entry.line };
+      if (!tidy(text)) continue;
+      // The first title is the claim; a note with several uses them as sections.
+      if (heading[1] === "#" && !h1) {
+        h1 = { text, line: entry.line };
         continue;
       }
       if (OBJECTION_HEADING.test(text)) {
         section = "objection";
+        currentReason = -1;
+        continue;
+      }
+      if (SOURCES_HEADING.test(text) || FRAME_HEADING.test(text)) {
+        section = SOURCES_HEADING.test(text) ? "sources" : null;
         currentReason = -1;
         continue;
       }
@@ -147,6 +213,7 @@ export function readArgument(content: string, fallbackTitle = "This note"): Argu
       continue;
     }
 
+    if (section === "sources") continue;
     const body = entry.text
       .replace(/^\s*>\s?/, "")
       .replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, "")
@@ -158,6 +225,8 @@ export function readArgument(content: string, fallbackTitle = "This note"): Argu
       const explicit = EXPLICIT.exec(sentence);
       const text = explicit ? sentence.slice(explicit[0].length) : sentence;
       const label = explicit?.[1]?.toLowerCase();
+      // Nothing left to show: a rule, stray marks.
+      if (!/[\p{L}\p{N}]/u.test(tidy(text))) continue;
 
       if (label === "claim" || label === "thesis") {
         claim = { role: "claim", text: tidy(text), line: entry.line };
@@ -177,6 +246,21 @@ export function readArgument(content: string, fallbackTitle = "This note"): Argu
         reasons.push({ role: "reason", text: tidy(text), line: entry.line });
         currentReason = reasons.length - 1;
         continue;
+      }
+      if (!label && !quoted) {
+        if (!thesis && THESIS.test(sentence)) {
+          thesis = { role: "claim", text: tidy(text), line: entry.line };
+          continue;
+        }
+        if (CONCLUSION.test(sentence)) continue;
+        if (
+          section === null &&
+          OBJECTION.test(sentence) &&
+          !/^(?:but|although|though|yet)\b/i.test(sentence)
+        ) {
+          objections.push({ role: "objection", text: tidy(text), line: entry.line });
+          continue;
+        }
       }
       if (label === "evidence" || quoted || EVIDENCE.test(sentence)) {
         if (section === "objection") {
@@ -200,17 +284,28 @@ export function readArgument(content: string, fallbackTitle = "This note"): Argu
         currentReason = reasons.length - 1;
         continue;
       }
+      const named = section === "reason" ? reasons[currentReason] : undefined;
+      // Under a heading, the first thing said is what the heading means, and any
+      // further "Because…" or "Second…" is more of the same reason.
+      if (named && (!named.detail || REASON.test(sentence))) {
+        named.detail = [named.detail, tidy(text)].filter(Boolean).join(" ");
+        continue;
+      }
       if (section === null && !firstParagraph) {
         firstParagraph = { text: sentence, line: entry.line };
       }
     }
   }
 
-  claim ??= h1
-    ? { role: "claim", text: tidy(h1.text), line: h1.line }
-    : firstParagraph
-      ? { role: "claim", text: tidy(firstParagraph.text), line: firstParagraph.line }
-      : { role: "claim", text: tidy(title ?? fallbackTitle), line: 1 };
+  claim ??= thesis;
+  // "# Positioning" names the subject; the first sentence says what is claimed.
+  const names = h1 !== null && tidy(h1.text).split(/\s+/).length < 4 && firstParagraph !== null;
+  claim ??=
+    h1 && !names
+      ? { role: "claim", text: tidy(h1.text), line: h1.line }
+      : firstParagraph
+        ? { role: "claim", text: tidy(firstParagraph.text), line: firstParagraph.line }
+        : { role: "claim", text: tidy(title ?? fallbackTitle), line: 1 };
 
   return { claim, reasons, evidence, objections };
 }
@@ -225,107 +320,77 @@ export function argumentStats(shape: ArgumentShape): ArgumentStats {
   };
 }
 
-/** JSON Canvas's preset colours: 1 red, 2 orange, 4 green, 5 cyan, 6 purple. */
-const COLOR = { claim: "6", supported: "4", weak: "1", evidence: "5", objection: "2" } as const;
-const WIDTH = 300;
-const GAP = 40;
-
-function height(text: string): number {
-  return Math.min(220, 70 + Math.ceil(text.length / 34) * 22);
-}
-
 /**
  * Lays the argument out as a canvas. Card text is plain — a canvas card shows
  * its text as written — with the role on the first line.
  */
-/** Lays the argument out as a canvas: claim on top, reasons below with their evidence, objections to the side. */
 export function argumentCanvas(shape: ArgumentShape): Canvas {
-  const canvas = emptyCanvas();
   const nodes: CanvasNode[] = [];
   const edges: CanvasEdge[] = [];
-  const freshId = () => newId({ ...canvas, nodes, edges });
+  const freshId = () => newId({ nodes, edges });
 
-  const add = (text: string, x: number, y: number, color: string): string => {
+  // Where cards go is the layout's business; it needs only what belongs to what.
+  const add = (role: ArgumentRole, text: string, color: string): string => {
     const id = freshId();
     nodes.push({
       id,
       type: "text",
-      text,
-      x: Math.round(x),
-      y: Math.round(y),
-      width: WIDTH,
-      height: height(text),
+      text: argumentCardText(role, text),
+      x: 0,
+      y: 0,
+      width: 320,
+      height: 100,
       color,
-    } as CanvasNode);
+    });
     return id;
   };
-  const link = (
-    from: string,
-    to: string,
-    label: string,
-    sides: { from: "top" | "right"; to: "bottom" | "left" } = { from: "top", to: "bottom" },
-    color?: string,
-  ) => {
+  const link = (from: string, to: string, label: string, color?: string) => {
     edges.push({
       id: freshId(),
       fromNode: from,
-      fromSide: sides.from,
       toNode: to,
-      toSide: sides.to,
       toEnd: "arrow",
       label,
       ...(color ? { color } : {}),
-    } as CanvasEdge);
+    });
   };
 
-  const backed = new Set(shape.evidence.map((point) => point.backs));
-  const columns = Math.max(1, shape.reasons.length);
-  const rowWidth = columns * WIDTH + (columns - 1) * GAP;
-  const left = -rowWidth / 2;
-
-  const claimText = `Claim\n\n${shape.claim.text}`;
-  const claimId = add(claimText, -WIDTH / 2, 0, COLOR.claim);
-  const reasonTop = height(claimText) + 120;
-
-  const reasonIds = shape.reasons.map((reason, index) => {
-    const weak = !backed.has(index);
-    const text = weak
-      ? `Reason\n\n${reason.text}\n\n(No evidence yet)`
-      : `Reason\n\n${reason.text}`;
+  const claimId = add("claim", shape.claim.text, ARGUMENT_COLORS.claim);
+  const reasonIds = shape.reasons.map((reason) => {
     const id = add(
-      text,
-      left + index * (WIDTH + GAP),
-      reasonTop,
-      weak ? COLOR.weak : COLOR.supported,
+      "reason",
+      reason.detail ? `${reason.text}\n${reason.detail}` : reason.text,
+      ARGUMENT_COLORS.supported,
     );
-    link(id, claimId, "supports", undefined, weak ? COLOR.weak : undefined);
-    return { id, bottom: reasonTop + height(text) };
+    link(id, claimId, "supports");
+    return id;
   });
-
-  // Evidence stacks under the reason it backs; evidence for the claim itself
-  // goes under the claim, beside the reasons.
-  const stackBottom = new Map<number, number>();
-  const claimEvidenceX = left + columns * (WIDTH + GAP);
   for (const point of shape.evidence) {
-    const index = point.backs ?? -1;
-    const text = `Evidence\n\n${point.text}`;
-    const owner = index >= 0 ? reasonIds[index] : undefined;
-    const x = owner ? left + index * (WIDTH + GAP) : claimEvidenceX;
-    const top = stackBottom.get(index) ?? (owner ? owner.bottom + 80 : reasonTop);
-    const id = add(text, x, top, COLOR.evidence);
-    link(id, owner ? owner.id : claimId, "evidence");
-    stackBottom.set(index, top + height(text) + GAP);
+    const id = add("evidence", point.text, ARGUMENT_COLORS.evidence);
+    link(id, reasonIds[point.backs ?? -1] ?? claimId, "evidence");
   }
-
-  // Objections in a column to the left of everything, pointing at the claim.
-  const objectionX = left - WIDTH - GAP * 3;
-  let objectionY = 0;
   for (const point of shape.objections) {
-    const text = `Objection\n\n${point.text}`;
-    const id = add(text, objectionX, objectionY, COLOR.objection);
-    link(id, claimId, "objects", { from: "right", to: "left" }, COLOR.objection);
-    objectionY += height(text) + GAP;
+    const id = add("objection", point.text, ARGUMENT_COLORS.objection);
+    link(id, claimId, "objects", ARGUMENT_COLORS.objection);
   }
 
-  return { ...canvas, nodes, edges };
+  return layoutArgument({ ...emptyCanvas(), nodes, edges });
+}
+
+/** The map of a note's argument, ready to go into it, and what to say about it. */
+export function mapArgument(content: string, title: string): { markdown: string; notice: string } {
+  // The "/argument" that asked for the map can still be in the text it is read
+  // from, and was once drawn as a reason.
+  const shape = readArgument(content.replace(/^\/[a-z]+(?: [a-z]+){0,3}[ \t]*$/gim, ""), title);
+  const stats = argumentStats(shape);
+  const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  const notice =
+    stats.reasons === 0
+      ? "No reasons found to map. Give each reason its own ## heading, or start sentences with “Because”, “First”, “Moreover” — then map it again."
+      : `Mapped ${count(stats.reasons, "reason")}, ${count(stats.evidence, "piece")} of evidence and ${count(stats.objections, "objection")}.${
+          stats.weak > 0
+            ? ` ${count(stats.weak, "reason has", "reasons have")} no evidence yet, shown in red.`
+            : ""
+        }`;
+  return { markdown: noteMapMarkdown(argumentCanvas(shape)), notice };
 }

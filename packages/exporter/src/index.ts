@@ -1,5 +1,5 @@
 import type { ExportFormat, ExportOptions, Note } from "@forkleaf/types";
-import { serializeDocument, documentStats } from "@forkleaf/markdown-engine";
+import { serializeDocument, documentStats, writeOutCanvases } from "@forkleaf/markdown-engine";
 import {
   renderDiagram,
   extractDiagramLinks,
@@ -432,7 +432,7 @@ function extensionFor(format: ExportFormat): string {
 
 /** Strips markdown syntax, leaving readable prose. */
 export function toPlainText(markdown: string): string {
-  return markdown
+  return writeOutCanvases(markdown)
     .replace(/```[\s\S]*?```/g, (block) => block.replace(/```\w*\n?|```/g, ""))
     .replace(/^#{1,6}\s+/gm, "")
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")

@@ -1,5 +1,6 @@
 import {
   markdownToHtml,
+  writeOutCanvases,
   extractMermaidBlocks,
   serializeDocument,
   type WikilinkResolver,
@@ -139,7 +140,8 @@ export async function toBodyHtml(
   resolveImage?: ImageResolver,
   resolveWikilink?: WikilinkResolver,
 ): Promise<string> {
-  const source = options.includeFrontmatter ? serializeDocument(markdown, frontmatter) : markdown;
+  const written = writeOutCanvases(markdown);
+  const source = options.includeFrontmatter ? serializeDocument(written, frontmatter) : written;
 
   const withDiagrams = options.renderDiagrams
     ? await inlineDiagrams(source, options.theme)

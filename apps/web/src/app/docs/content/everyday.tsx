@@ -706,8 +706,8 @@ export function Canvases() {
         <LI>
           Type <strong>/canvas</strong> on an empty line. The board appears right there in the note
           and stays there; the note stores it as a <Code>```canvas</Code> block. Scrolling over it
-          scrolls the page — Shift-scroll pans the board — and <strong>Taller</strong> gives it more
-          room.
+          scrolls the page — Shift-scroll pans the board — <strong>Taller</strong> gives it more
+          room, and <strong>Full window</strong> all of it.
         </LI>
         <LI>
           ⌘K → <strong>New canvas file</strong> makes <Code>canvases/Canvas 2026-09-13.canvas</Code>{" "}
@@ -734,7 +734,11 @@ export function Canvases() {
           ],
           ["Add a link", "Paste an address into Paste a link… and press Add link"],
           ["Group cards", "Add group, then drag cards inside it. Moving the group moves them."],
-          ["Colour", "Select cards, then pick one of the six colours, or No colour"],
+          [
+            "Colour",
+            "Select cards, then pick one of the six colours, or No colour, from the bar that appears",
+          ],
+          ["Undo", "Undo, or ⌘Z while the board is in use; ⇧⌘Z does it again"],
           ["Delete", "Select, then Delete or Backspace — its arrows go with it"],
         ]}
       />
@@ -748,8 +752,8 @@ export function Canvases() {
           Click an arrow to select it.
         </LI>
         <LI>
-          Drag the background to move the board. Scroll to pan; pinch, or ⌘/Ctrl-scroll, to zoom.{" "}
-          <strong>Fit</strong> shows everything.
+          Drag the background to move the board. Scroll or use the arrow keys to pan; pinch, or
+          ⌘/Ctrl-scroll, to zoom. <strong>Fit</strong> shows everything.
         </LI>
       </UL>
 

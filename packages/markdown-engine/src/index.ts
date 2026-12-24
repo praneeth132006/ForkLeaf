@@ -164,6 +164,8 @@ export {
 } from "./decay";
 
 export * from "./canvas";
+export * from "./argument-board";
+export { writeOutCanvases } from "./canvas-text";
 
 export { cardSeparator, parseCardLine, type CardLine } from "./flashcard-line";
 

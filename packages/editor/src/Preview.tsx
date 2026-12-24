@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useRef } from "react";
-import { markdownToHtml, extractMermaidBlocks } from "@forkleaf/markdown-engine";
+import { markdownToHtml, extractMermaidBlocks, writeOutCanvases } from "@forkleaf/markdown-engine";
 import {
   renderDiagram,
   extractDiagramLinks,
@@ -56,7 +56,7 @@ const TOKEN_PATTERN = new RegExp(`FORKLEAFDIAGRAM${RUN}X(\\d+)TOKEN`, "g");
  * sanitisation — already sanitised by the diagram renderer itself.
  */
 export function Preview({
-  markdown,
+  markdown: written,
   theme,
   className,
   onDiagramClick,
@@ -76,6 +76,8 @@ export function Preview({
   const [diagramLinks, setDiagramLinks] = useState<Map<number, DiagramLink[]>>(new Map());
   const containerRef = useRef<HTMLDivElement>(null);
 
+  // A canvas is JSON; what its cards say can be read here, its coordinates cannot.
+  const markdown = useMemo(() => writeOutCanvases(written), [written]);
   const blocks = useMemo(() => extractMermaidBlocks(markdown), [markdown]);
 
   /**

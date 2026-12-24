@@ -67,6 +67,10 @@ export function Modal({
         // Escape — with no popup left open — closes the dialog.
         if (panel?.querySelector(".cm-tooltip-autocomplete")) return;
 
+        // So does anything inside that has a use of its own for the key: a card
+        // selected on a board, or a text box where Escape means "never mind".
+        if (document.activeElement?.closest("[data-owns-escape]")) return;
+
         // A field being typed into owns Escape next. Escape means "stop
         // editing this", and taking it straight to the dialog meant renaming
         // a box on the diagram canvas and changing your mind about the name

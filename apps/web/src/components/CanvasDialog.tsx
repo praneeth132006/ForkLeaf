@@ -116,10 +116,9 @@ export function CanvasDialog({ path, onClose, load, save, notes, onOpenNote }: C
       title={canvasTitle(path)}
       subtitle={`${path} · JSON Canvas — opens in Obsidian too`}
       onClose={close}
-      wide
-      steady
+      full
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-2 text-[13px]">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 p-4 text-[13px]">
         {loadState.kind === "loading" && (
           <p role="status" className="text-[var(--fl-muted)]">
             Opening the canvas…
@@ -146,6 +145,7 @@ export function CanvasDialog({ path, onClose, load, save, notes, onOpenNote }: C
             <CanvasBoard
               initial={loadState.canvas}
               onChange={onChange}
+              viewportClassName="min-h-0 flex-1"
               notes={notes}
               onOpenNote={(notePath) => {
                 close();

@@ -33,7 +33,7 @@ import { setSpellingEnabled, spellingEnabled, useSpelling } from "@/lib/spelling
 import { useCourseBridge } from "@/lib/course-bridge";
 import { GITHUB_SIGN_IN_URL } from "@/lib/constants";
 import { mapNote, noteMapMarkdown } from "@/lib/note-map";
-import { argumentCanvas, argumentStats, readArgument } from "@/lib/argument-map";
+import { mapArgument } from "@/lib/argument-map";
 import { buildSupportIndex, checkClaim, type SupportIndex } from "@/lib/claims";
 import { badgeMarkdown } from "@/lib/notebook-health";
 import { formatMonthlyPage, monthlyPagePath, summariseMonth } from "@/lib/monthly-learning";
@@ -4388,6 +4388,24 @@ export function EditorWorkspace() {
       });
       if (note && !(sealed && !opened)) {
         list.push({
+          id: "map-argument",
+          label: "Map the argument",
+          group: "Notes",
+          hint: "Adds a map of this note's claim, reasons, evidence and objections at its end",
+          keywords: "argument essay claim reasons evidence objections thesis debate logic map",
+          run: () => {
+            if (noteLocked) {
+              setNotice("This note is locked. Unlock it to add a map.");
+              return;
+            }
+            const body = opened ? opened.body : note.content;
+            const map = mapArgument(body, title);
+            const next = `${body.trimEnd()}\n\n${map.markdown}`;
+            void (opened ? encrypted.save(note.path, next) : notebook.saveNote(next));
+            setNotice(`${map.notice} The map is at the end of the note.`);
+          },
+        });
+        list.push({
           id: "claims",
           label: claimsOn.has(note.path)
             ? "Stop checking claims in this note"
@@ -4945,14 +4963,9 @@ export function EditorWorkspace() {
               ],
               icon: <ExtraGlyph d={TOOL_ICONS.graph} />,
               insert: () => {
-                const shape = readArgument(noteContentRef.current, noteTitleRef.current);
-                const stats = argumentStats(shape);
-                setNotice(
-                  stats.reasons === 0
-                    ? "No reasons found to map. Give each reason its own ## heading, or start sentences with “Because”, “First”, “Moreover” — then map it again."
-                    : `Mapped ${stats.reasons} reason${stats.reasons === 1 ? "" : "s"}, ${stats.evidence} piece${stats.evidence === 1 ? "" : "s"} of evidence and ${stats.objections} objection${stats.objections === 1 ? "" : "s"}.${stats.weak > 0 ? ` ${stats.weak} reason${stats.weak === 1 ? " has" : "s have"} no evidence yet, shown in red.` : ""}`,
-                );
-                return noteMapMarkdown(argumentCanvas(shape));
+                const map = mapArgument(noteContentRef.current, noteTitleRef.current);
+                setNotice(map.notice);
+                return map.markdown;
               },
             },
           ]

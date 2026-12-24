@@ -146,15 +146,37 @@ export function ArgumentMap() {
         and the objections — drawn as a canvas, with the weak reasons in red.
       </Lead>
       <P>
-        Type <strong>/ → Map the argument</strong> where you want the map. It is an ordinary canvas
-        block, so every card can be moved afterwards.
+        Type <strong>/ → Map the argument</strong> where you want the map, or press ⌘K and choose it
+        to put one at the end of the note. A map too wide for the note opens as a list; the full
+        window draws it. It is an ordinary canvas block, so every card can be moved afterwards.
       </P>
+      <UL>
+        <LI>
+          <strong>Full window</strong> gives the map the whole screen; Esc or{" "}
+          <strong>Back to the note</strong> returns.
+        </LI>
+        <LI>
+          <strong>List</strong> shows the same cards as text, reason by reason. Edit, delete or add
+          a reason, evidence or objection there and the map follows.
+        </LI>
+        <LI>
+          Select a card and choose <strong>Reason</strong>, <strong>Evidence</strong> or{" "}
+          <strong>Objection</strong> to give it a part in the argument, or a different one.
+        </LI>
+        <LI>
+          <strong>Tidy up</strong> lays the cards out again after you have moved or added some. It
+          also straightens maps made before this layout.
+        </LI>
+        <LI>
+          <strong>Undo</strong> and <strong>Redo</strong> (⌘Z, ⇧⌘Z) cover every change on the board.
+        </LI>
+      </UL>
       <Table
         head={["Becomes", "From"]}
         rows={[
           [
             "The claim (purple)",
-            "A Claim: or Thesis: line, else the # title, else the first sentence",
+            "A Claim: or Thesis: line, else a sentence such as “this essay argues…”, else the # title (or the first sentence, when the title is a word or two)",
           ],
           ["Reasons", "Each ## section, or sentences starting Because, First, Moreover, Also…"],
           [

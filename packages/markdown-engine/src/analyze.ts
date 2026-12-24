@@ -1,3 +1,4 @@
+import { withoutCanvases } from "./canvas-text";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
@@ -105,11 +106,12 @@ const FORMATTING_TAG_RE = /<\/?(?:mark(?: class="fl-hl-[a-z]+")?|u)>/g;
  * spent on a figure a regular expression already has.
  */
 export function countWords(markdown: string): number {
-  return markdown.replace(FORMATTING_TAG_RE, "").match(WORD_RE)?.length ?? 0;
+  return withoutCanvases(markdown).replace(FORMATTING_TAG_RE, "").match(WORD_RE)?.length ?? 0;
 }
 
 /** Cheap document statistics for the properties panel. */
-export function documentStats(markdown: string): DocumentStats {
+export function documentStats(source: string): DocumentStats {
+  const markdown = withoutCanvases(source);
   const prose = markdown.replace(FORMATTING_TAG_RE, "");
   const words = countWords(markdown);
 

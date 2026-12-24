@@ -137,11 +137,11 @@ describe("CanvasDialog", () => {
   it("writes in a selected card with Enter or the Edit button", async () => {
     open();
     const card = (await screen.findByText("First idea")).closest("[data-node-id]")!;
-    const edit = screen.getByRole("button", { name: "Edit" }) as HTMLButtonElement;
-    expect(edit.disabled).toBe(true);
+    // What acts on a selection is only there while something is selected.
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
 
     fireEvent.pointerDown(card);
-    expect(edit.disabled).toBe(false);
+    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
     fireEvent.keyDown(card, { key: "Enter" });
     expect(await screen.findByLabelText("Card text")).toBeTruthy();
   });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCanvas } from "@forkleaf/markdown-engine";
-import { argumentCanvas, argumentStats, readArgument } from "./argument-map";
+import { argumentCanvas, argumentStats, mapArgument, readArgument } from "./argument-map";
 import { noteMapMarkdown } from "./note-map";
 
 const ESSAY = `---
@@ -99,6 +99,32 @@ describe("readArgument", () => {
     expect(shape.objections.map((point) => point.text)).toEqual(["It costs too much."]);
   });
 
+  it("names a picture instead of leaving an empty piece of evidence", () => {
+    const shape = readArgument(
+      "# Claim\n\n## Step one\n\n![](assets/login%20page.png)\n\n![The admin panel](x.png)\n\n---",
+    );
+    expect(shape.evidence.map((point) => point.text)).toEqual([
+      "Picture: login page.png",
+      "Picture: The admin panel",
+    ]);
+  });
+
+  it("keeps a citation with the sentence it follows", () => {
+    const shape = readArgument(
+      "# Claim\n\n## Why\n\nThe check was skipped. [1](https://example.com)\n\nIt was replayed. [1, 2]",
+    );
+    expect(shape.evidence.map((point) => point.text)).toEqual([
+      "The check was skipped. 1",
+      "It was replayed. [1, 2]",
+    ]);
+  });
+
+  it("takes later titles and lines that are only bold as sections", () => {
+    const shape = readArgument("# Claim\n\n# Setup\n\nA 2024 log.\n\n**Exploit**\n\nIn 2025.");
+    expect(shape.reasons.map((point) => point.text)).toEqual(["Setup", "Exploit"]);
+    expect(shape.evidence.map((point) => point.backs)).toEqual([0, 1]);
+  });
+
   it("leaves code and flashcards out", () => {
     const shape = readArgument(
       "# Claim here\n\n```\nbecause 2024 data\n```\n\nWhy? :: Because 2024",
@@ -163,5 +189,34 @@ describe("argumentCanvas", () => {
     expect(parsed.dropped).toBe(0);
     expect(parsed.canvas.nodes).toHaveLength(canvas.nodes.length);
     expect(parsed.canvas.edges).toHaveLength(canvas.edges.length);
+  });
+
+  it("takes the stated thesis over the title, and leaves the bibliography out", () => {
+    const shape = readArgument(
+      `# Attention\n\nThis essay argues that phones harm focus.[^1]\n\n## Smaller risk of error\n\nPeople who are not interrupted slip less. Second, they finish sooner.\n\n## Possible objections\n\nPhones are useful.\n\n## Conclusion\n\nTherefore we should put them away.\n\n[^1]: Smith (2020), a study of 40% of users.\n`,
+    );
+    expect(shape.claim.text).toBe("This essay argues that phones harm focus.");
+    expect(shape.reasons.map((each) => each.text)).toEqual(["Smaller risk of error"]);
+    expect(shape.reasons[0]!.detail).toContain("Second, they finish sooner.");
+    expect(shape.objections.map((each) => each.text)).toEqual(["Phones are useful."]);
+    expect(shape.evidence).toEqual([]);
+  });
+
+  it("reads an essay with no headings, objection included", () => {
+    const shape = readArgument(
+      "# Positioning\n\nOps teams should keep launch docs in Git. Because it keeps history, nothing is lost. Some say Git is hard to learn.",
+    );
+    expect(shape.claim.text).toBe("Ops teams should keep launch docs in Git.");
+    expect(shape.reasons).toHaveLength(1);
+    expect(shape.objections.map((each) => each.text)).toEqual(["Some say Git is hard to learn."]);
+  });
+
+  it("does not draw the command that asked for the map", () => {
+    const { markdown, notice } = mapArgument(
+      "# Tests save time\n\nBecause bugs surface early, fixes are cheap.\n\n/argument\n",
+      "Tests",
+    );
+    expect(markdown).not.toContain("/argument");
+    expect(notice).toContain("Mapped 1 reason,");
   });
 });

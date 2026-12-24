@@ -9,6 +9,22 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Argument maps you can read
+
+An argument map now reads left to right, and several pieces of evidence share
+one frame and one arrow instead of drawing a line each through the other cards.
+**Full window** opens any canvas over the whole screen, **List** shows an
+argument as text you can edit, and **Tidy up** straightens an old map. Boards
+have Undo and Redo, zoom with two fingers, and open at a size that can be read.
+Pictures in the note are named on their cards rather than leaving them empty.
+
+In a note, a map too wide to read opens as the list; the full window draws it.
+Any card can be made a reason, evidence or an objection, cards can be reached
+with Tab, and Escape drops an edit instead of saving it. Mapping reads the
+thesis an essay states, keeps the bibliography out, and is in ⌘K as well as the
+`/` menu. Exports and the preview write a canvas out in words, where they used to
+print its JSON, and the word count leaves it out.
+
 ### Renamed repositories are followed
 
 Renaming a repository on GitHub, or moving it to another owner, now updates its
