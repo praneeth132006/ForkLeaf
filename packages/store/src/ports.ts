@@ -28,6 +28,12 @@ export interface LocalDatabase {
 
   getNote(id: string): Promise<Note | undefined>;
   putNote(note: Note): Promise<void>;
+  /**
+   * Changes a stored note in one step, so a save landing at the same moment is
+   * never written over by a copy read just before it. Does nothing when the
+   * note is not stored.
+   */
+  updateNote(id: string, change: (note: Note) => Note): Promise<void>;
   deleteNote(id: string): Promise<void>;
   listNotes(workspaceId: string): Promise<Note[]>;
 

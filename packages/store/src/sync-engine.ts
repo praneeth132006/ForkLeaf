@@ -9,7 +9,8 @@ import type {
   SyncStatus,
 } from "@forkleaf/types";
 import type { LocalDatabase, RemoteGateway } from "./ports";
-import { coalesce, describeChanges, changeId } from "./queue";
+import { coalesce, describeChanges, changeId, type CoalesceInput } from "./queue";
+import type { TabChannel } from "./tab-channel";
 import { parseDocument } from "@forkleaf/markdown-engine";
 
 export interface SyncEngineOptions {
@@ -29,6 +30,21 @@ export interface SyncEngineOptions {
   mode?: SyncMode;
   /** Minutes between pushes in `interval` mode. */
   intervalMinutes?: number;
+  /** Tells other tabs what this one changed, and hears the same from them. */
+  channel?: TabChannel;
+  /** Runs a push while no other tab is pushing. Defaults to just running it. */
+  exclusively?: <T>(work: () => Promise<T>) => Promise<T>;
+}
+
+/**
+ * One push at a time across every tab of this browser.
+ *
+ * Two tabs hold the same queue, so without this both would commit the same
+ * edit and the second would report a conflict with the first.
+ */
+export function acrossTabs<T>(work: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  return locks ? (locks.request("forkleaf-sync", work) as Promise<T>) : work();
 }
 
 type Listener = (state: SyncState) => void;
@@ -95,6 +111,12 @@ export class SyncEngine {
   private lastErrorAt: string | null = null;
   private failedAttempts = 0;
   private readonly listeners = new Set<Listener>();
+  private readonly channel: TabChannel | null;
+  private readonly exclusively: <T>(work: () => Promise<T>) => Promise<T>;
+  /** How many queue writes have started and not finished. */
+  private writing = 0;
+  /** Changes inside the commit being sent right now. */
+  private inFlight = new Set<string>();
 
   constructor(options: SyncEngineOptions) {
     this.db = options.db;
@@ -105,6 +127,11 @@ export class SyncEngine {
     this.schedule = options.setTimeout ?? ((fn, ms) => setTimeout(fn, ms));
     this.cancel = options.clearTimeout ?? ((h) => clearTimeout(h as ReturnType<typeof setTimeout>));
     this.isOnline = options.isOnline ?? defaultIsOnline;
+    this.channel = options.channel ?? null;
+    this.exclusively = options.exclusively ?? ((work) => work());
+    this.channel?.on((message) => {
+      if (message.type === "queue-changed") void this.reloadQueue().catch(() => undefined);
+    });
     this.mode = options.mode ?? "auto";
     this.intervalMinutes = options.intervalMinutes ?? 15;
   }
@@ -182,7 +209,7 @@ export class SyncEngine {
     for (const note of await this.db.listNotes(workspaceId)) {
       if (!note.dirty || queued.has(note.path)) continue;
 
-      this.queue = coalesce(this.queue, {
+      await this.enqueue({
         workspaceId,
         path: note.path,
         op: "upsert",
@@ -193,10 +220,7 @@ export class SyncEngine {
       recovered += 1;
     }
 
-    if (recovered > 0) {
-      await this.persistQueue();
-      this.scheduleFlush();
-    }
+    if (recovered > 0) this.scheduleFlush();
     return recovered;
   }
 
@@ -225,7 +249,7 @@ export class SyncEngine {
     for (const asset of await this.db.listAssets(workspaceId)) {
       if (asset.pushed || queued.has(asset.path)) continue;
 
-      this.queue = coalesce(this.queue, {
+      await this.enqueue({
         workspaceId,
         path: asset.path,
         op: "upsert",
@@ -237,10 +261,7 @@ export class SyncEngine {
       recovered += 1;
     }
 
-    if (recovered > 0) {
-      await this.persistQueue();
-      this.scheduleFlush();
-    }
+    if (recovered > 0) this.scheduleFlush();
     return recovered;
   }
 
@@ -401,9 +422,11 @@ export class SyncEngine {
    * Returns as soon as the local write completes.
    */
   async recordUpsert(note: Note, fileContent: string): Promise<void> {
+    const isNew = this.channel !== null && !(await this.db.getNote(note.id));
     await this.db.putNote({ ...note, dirty: true, updatedAt: this.now().toISOString() });
+    this.announceNotes(note.workspaceId, [note.path], isNew);
 
-    this.queue = coalesce(this.queue, {
+    await this.enqueue({
       workspaceId: note.workspaceId,
       path: note.path,
       op: "upsert",
@@ -412,22 +435,23 @@ export class SyncEngine {
       now: this.now().toISOString(),
     });
 
-    await this.persistQueue();
     this.scheduleFlush();
   }
 
   async recordDelete(note: Note): Promise<void> {
     await this.db.deleteNote(note.id);
 
-    this.queue = coalesce(this.queue, {
+    await this.enqueue({
       workspaceId: note.workspaceId,
       path: note.path,
       op: "delete",
       baseSha: note.baseSha,
+      // Its first commit is on the way, so by the time this runs it is there.
+      ...(this.isInFlight(note) ? { existsRemotely: true } : {}),
       now: this.now().toISOString(),
     });
 
-    await this.persistQueue();
+    this.announceNotes(note.workspaceId, [note.path], true);
     this.scheduleFlush();
   }
 
@@ -446,7 +470,7 @@ export class SyncEngine {
    * that refers to it, so the two can never arrive apart.
    */
   async recordAssetUpsert(workspaceId: string, path: string, base64: string): Promise<void> {
-    this.queue = coalesce(this.queue, {
+    await this.enqueue({
       workspaceId,
       path,
       op: "upsert",
@@ -456,12 +480,11 @@ export class SyncEngine {
       now: this.now().toISOString(),
     });
 
-    await this.persistQueue();
     this.scheduleFlush();
   }
 
   async recordAssetDelete(workspaceId: string, path: string): Promise<void> {
-    this.queue = coalesce(this.queue, {
+    await this.enqueue({
       workspaceId,
       path,
       op: "delete",
@@ -474,7 +497,6 @@ export class SyncEngine {
       now: this.now().toISOString(),
     });
 
-    await this.persistQueue();
     this.scheduleFlush();
   }
 
@@ -486,7 +508,7 @@ export class SyncEngine {
    * rewritten as part of the move; an image has neither.
    */
   async recordAssetMove(workspaceId: string, from: string, to: string): Promise<void> {
-    this.queue = coalesce(this.queue, {
+    await this.enqueue({
       workspaceId,
       path: from,
       op: "move",
@@ -498,7 +520,6 @@ export class SyncEngine {
       now: this.now().toISOString(),
     });
 
-    await this.persistQueue();
     this.scheduleFlush();
   }
 
@@ -512,18 +533,46 @@ export class SyncEngine {
       updatedAt: this.now().toISOString(),
     });
 
-    this.queue = coalesce(this.queue, {
-      workspaceId: note.workspaceId,
-      path: note.path,
-      op: "rename",
-      toPath,
-      content: fileContent,
-      baseSha: note.baseSha,
-      now: this.now().toISOString(),
-    });
+    const now = this.now().toISOString();
+    if (note.baseSha === null && this.isInFlight(note)) {
+      // A brand new note renamed while its first commit is being sent. The old
+      // name is about to exist on GitHub, so it has to be removed there too.
+      await this.enqueue(
+        {
+          workspaceId: note.workspaceId,
+          path: note.path,
+          op: "delete",
+          baseSha: null,
+          existsRemotely: true,
+          now,
+        },
+        {
+          workspaceId: note.workspaceId,
+          path: toPath,
+          op: "upsert",
+          content: fileContent,
+          baseSha: null,
+          now,
+        },
+      );
+    } else {
+      await this.enqueue({
+        workspaceId: note.workspaceId,
+        path: note.path,
+        op: "rename",
+        toPath,
+        content: fileContent,
+        baseSha: note.baseSha,
+        now,
+      });
+    }
 
-    await this.persistQueue();
+    this.announceNotes(note.workspaceId, [note.path, toPath], true);
     this.scheduleFlush();
+  }
+
+  private isInFlight(note: Note): boolean {
+    return this.inFlight.has(changeId(note.workspaceId, note.path));
   }
 
   // ─── Flushing ─────────────────────────────────────────────────────────────
@@ -591,9 +640,13 @@ export class SyncEngine {
       // One commit per workspace: a batch cannot span two repositories.
       // Parked changes are skipped — they have already had their attempts and
       // retrying them on every flush would hold up everything behind them.
-      for (const [workspaceId, changes] of groupByWorkspace(this.pushable())) {
-        await this.flushWorkspace(workspaceId, changes);
-      }
+      await this.exclusively(async () => {
+        // Another tab may have pushed some of this while we waited our turn.
+        if (this.channel) await this.adoptStoredQueue();
+        for (const [workspaceId, changes] of groupByWorkspace(this.pushable())) {
+          await this.flushWorkspace(workspaceId, changes);
+        }
+      });
 
       this.lastSyncedAt = this.now().toISOString();
       this.lastError = null;
@@ -736,6 +789,7 @@ export class SyncEngine {
    */
   private async push(workspaceId: string, changes: PendingChange[]): Promise<void> {
     try {
+      for (const change of changes) this.inFlight.add(change.id);
       const result = await this.gateway.commit({
         workspaceId,
         message: describeChanges(changes),
@@ -750,7 +804,9 @@ export class SyncEngine {
       });
 
       await this.settle(workspaceId, changes, result);
+      for (const change of changes) this.inFlight.delete(change.id);
     } catch (err) {
+      for (const change of changes) this.inFlight.delete(change.id);
       if (changes.length > 1 && isContentRejection(err)) {
         const middle = Math.ceil(changes.length / 2);
         const failures: unknown[] = [];
@@ -798,19 +854,53 @@ export class SyncEngine {
     result: { blobShas: Record<string, string> },
   ): Promise<void> {
     for (const change of changes) {
-      this.queue = this.queue.filter((c) => c.id !== change.id);
-      await this.db.deleteQueueItem(change.id);
-
       const path =
         change.op === "rename" || change.op === "move"
           ? (change.toPath ?? change.path)
           : change.path;
       const newSha = result.blobShas[path];
+
+      // Edited again while the commit was being sent. That edit is a change of
+      // its own now, based on what has just been committed; dropping it with
+      // the one that was sent left the last words typed on this device only,
+      // under a status saying everything was saved.
+      const queued = this.queue.find((c) => c.id === change.id);
+      const editedSince =
+        queued !== undefined &&
+        (queued.queuedAt !== change.queuedAt || queued.content !== change.content);
+
+      if (editedSince && newSha) {
+        const next: PendingChange =
+          change.op === "rename" && queued.op === "rename" && queued.toPath === path
+            ? {
+                id: changeId(workspaceId, path),
+                workspaceId,
+                path,
+                op: "upsert",
+                content: queued.content ?? "",
+                baseSha: newSha,
+                queuedAt: queued.queuedAt,
+                attempts: 0,
+              }
+            : { ...queued, baseSha: newSha };
+        this.queue = this.queue.map((c) => (c === queued ? next : c));
+        if (next.id !== queued.id) await this.db.deleteQueueItem(queued.id);
+        await this.db.putQueueItem(next);
+      } else if (!editedSince) {
+        this.queue = this.queue.filter((c) => c.id !== change.id);
+        await this.db.deleteQueueItem(change.id);
+      }
+
       if (change.op === "delete" || !newSha) continue;
 
-      const note = await this.db.getNote(`${workspaceId}::${path}`);
-      if (note) {
-        await this.db.putNote({ ...note, baseSha: newSha, dirty: false });
+      const id = `${workspaceId}::${path}`;
+      if (await this.db.getNote(id)) {
+        await this.db.updateNote(id, (note) => ({
+          ...note,
+          baseSha: newSha,
+          // Clean only if nothing was written after this change was queued.
+          dirty: editedSince || (note.updatedAt !== null && note.updatedAt > change.queuedAt),
+        }));
         continue;
       }
 
@@ -819,6 +909,7 @@ export class SyncEngine {
       const asset = await this.db.getAsset(`${workspaceId}::${path}`);
       if (asset && !asset.pushed) await this.db.putAsset({ ...asset, pushed: true });
     }
+    this.announceQueue();
   }
 
   /**
@@ -989,14 +1080,60 @@ export class SyncEngine {
 
   // ─── Internals ────────────────────────────────────────────────────────────
 
-  private async persistQueue(): Promise<void> {
-    const live = new Set(this.queue.map((c) => c.id));
-    for (const stale of await this.db.listQueue()) {
-      if (!live.has(stale.id)) await this.db.deleteQueueItem(stale.id);
+  /**
+   * Folds changes into the queue and stores the difference.
+   *
+   * Only what changed is written. Rewriting the whole queue each time made an
+   * import of a thousand notes half a million writes, and deleting every stored
+   * change this tab did not know about threw away the ones another tab had
+   * just queued.
+   */
+  private async enqueue(...inputs: CoalesceInput[]): Promise<void> {
+    const before = this.queue;
+    this.queue = inputs.reduce((queue, input) => coalesce(queue, input), before);
+    const after = this.queue;
+
+    this.writing += 1;
+    try {
+      const known = new Set(before);
+      const kept = new Set(after.map((change) => change.id));
+      for (const change of before) {
+        if (!kept.has(change.id)) await this.db.deleteQueueItem(change.id);
+      }
+      for (const change of after) {
+        if (!known.has(change)) await this.db.putQueueItem(change);
+      }
+    } finally {
+      this.writing -= 1;
     }
-    for (const change of this.queue) {
-      await this.db.putQueueItem(change);
-    }
+    this.announceQueue();
+  }
+
+  private announceQueue(): void {
+    this.channel?.post({ type: "queue-changed", workspaceId: "" });
+  }
+
+  private announceNotes(workspaceId: string, paths: string[], structure: boolean): void {
+    this.channel?.post({ type: "notes-changed", workspaceId, paths, structure });
+  }
+
+  /**
+   * Takes the stored queue as the truth, after another tab changed it.
+   *
+   * Left alone while this tab is writing or pushing: what is in memory is then
+   * newer than what would be read, and the next message or push reads again.
+   */
+  async reloadQueue(): Promise<void> {
+    if (this.writing > 0 || this.flushing) return;
+    await this.adoptStoredQueue();
+    if (!this.flushing) this.setStatus(this.restingStatus());
+  }
+
+  private async adoptStoredQueue(): Promise<void> {
+    const shown = this.queue;
+    const stored = await this.db.listQueue();
+    if (this.writing > 0 || this.queue !== shown) return;
+    this.queue = stored.sort((a, b) => a.queuedAt.localeCompare(b.queuedAt));
   }
 
   /**

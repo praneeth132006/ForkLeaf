@@ -26,7 +26,13 @@ export type TabMessage =
   /** "I have let go." Sent by each tab that acts on `release-db`. */
   | { type: "released-db" }
   /** Notes were written locally. Other tabs holding them should re-read. */
-  | { type: "notes-changed"; workspaceId: string; paths: string[] }
+  | {
+      type: "notes-changed";
+      workspaceId: string;
+      paths: string[];
+      /** True when a note was made, moved or deleted, so the tree changed too. */
+      structure?: boolean;
+    }
   /** The pending-change queue moved: something was queued, pushed or dropped. */
   | { type: "queue-changed"; workspaceId: string }
   /** A repository was connected or disconnected. */

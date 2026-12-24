@@ -10,6 +10,7 @@ import {
   parseDocument,
   serializeDocument,
   deriveTitle,
+  extname,
   joinPath,
   slugifyFilename,
   uniquePath,
@@ -34,6 +35,10 @@ export interface NoteRepositoryOptions {
    * Returns null in local mode, where there is no account to name.
    */
   author?: () => string | null;
+  /**
+   * Called when a save found words written elsewhere, and where they are kept.
+   */
+  onKeptCopy?: (path: string, copyPath: string) => void;
 }
 
 /**
@@ -70,6 +75,9 @@ function frontmatterTimestamp(frontmatter: NoteFrontmatter): string | null {
 /** Markdown carries front matter; every other text file is kept exactly as written. */
 const isMarkdownPath = (path: string) => /\.(md|mdx|markdown)$/i.test(path);
 
+/** How many notes' last written text to remember. More than can be open. */
+const MAX_REMEMBERED = 50;
+
 export class NoteRepository {
   private readonly db: LocalDatabase;
   private readonly gateway: RemoteGateway;
@@ -84,6 +92,10 @@ export class NoteRepository {
    * once rather than on every check for news.
    */
   private readonly trees = new Map<string, TreeRecord>();
+  /** The last text this tab wrote for each note, to tell its own writes apart. */
+  private readonly written = new Map<string, string>();
+  /** Saves under way, by note, so two of the same note never overlap. */
+  private readonly saving = new Map<string, Promise<unknown>>();
 
   constructor(options: NoteRepositoryOptions) {
     this.db = options.db;
@@ -91,6 +103,54 @@ export class NoteRepository {
     this.sync = options.sync;
     this.now = options.now ?? (() => new Date());
     this.author = options.author ?? (() => null);
+    this.onKeptCopy = options.onKeptCopy ?? (() => undefined);
+  }
+
+  private readonly onKeptCopy: (path: string, copyPath: string) => void;
+
+  /** True while a save of this note has not reached storage yet. */
+  isSaving(id: string): boolean {
+    return this.saving.has(id);
+  }
+
+  /** Runs saves of one note in the order they were asked for. */
+  private async inTurn<T>(id: string, work: () => Promise<T>): Promise<T> {
+    const turn = (this.saving.get(id) ?? Promise.resolve()).then(work, work);
+    this.saving.set(id, turn);
+    try {
+      return await turn;
+    } finally {
+      if (this.saving.get(id) === turn) this.saving.delete(id);
+    }
+  }
+
+  /**
+   * Keeps a version of a note this tab never saw, as a note of its own.
+   *
+   * Two tabs with the same note open normally show each other's typing as it
+   * is saved. When they type in the same instant, or the browser cannot pass
+   * messages between tabs, the save about to happen would replace words nobody
+   * here has read — so those are put beside it first.
+   */
+  private async keepOtherVersion(stored: Note): Promise<void> {
+    const extension = extname(stored.path);
+    const stem = stored.path.slice(0, stored.path.length - extension.length);
+    const path = uniquePath(
+      `${stem} (other tab)${extension}`,
+      await this.storedPaths(stored.workspaceId),
+    );
+    const copy: Note = {
+      ...stored,
+      id: noteId(stored.workspaceId, path),
+      path,
+      baseSha: null,
+      dirty: true,
+    };
+    await this.sync.recordUpsert(
+      copy,
+      isMarkdownPath(path) ? serializeDocument(copy.content, copy.frontmatter) : copy.content,
+    );
+    this.onKeptCopy(stored.path, path);
   }
 
   /**
@@ -296,7 +356,16 @@ export class NoteRepository {
   }
 
   /** Saves an edit locally and queues it for GitHub. Returns immediately. */
-  async saveNote(note: Note, content: string, frontmatter?: NoteFrontmatter): Promise<Note> {
+  saveNote(note: Note, content: string, frontmatter?: NoteFrontmatter): Promise<Note> {
+    const id = noteId(note.workspaceId, note.path);
+    return this.inTurn(id, () => this.writeNote(note, content, frontmatter));
+  }
+
+  private async writeNote(
+    note: Note,
+    content: string,
+    frontmatter?: NoteFrontmatter,
+  ): Promise<Note> {
     // A canvas, or any file that is not markdown, is saved exactly as written:
     // provenance stamped at the top of a JSON file is a broken file.
     const markdown = isMarkdownPath(note.path);
@@ -307,8 +376,24 @@ export class NoteRepository {
     // Overwriting the database with the UI's stale baseSha causes the next
     // sync to falsely detect a conflict. Read the current baseSha from the
     // store first.
-    const current = await this.db.getNote(`${note.workspaceId}::${note.path}`);
+    const id = noteId(note.workspaceId, note.path);
+    const current = await this.db.getNote(id);
     const baseSha = current?.baseSha ?? note.baseSha;
+
+    if (
+      current &&
+      current.content.trim() !== "" &&
+      // Not the text this save started from, not the last thing written here,
+      // and not already what is being saved: somebody else wrote it.
+      current.content !== note.content &&
+      current.content !== this.written.get(id) &&
+      current.content !== content
+    ) {
+      await this.keepOtherVersion(current);
+    }
+    // What storage holds if the write below fails, so the next try does not
+    // take this tab's own starting text for somebody else's.
+    if (!this.written.has(id)) this.written.set(id, current?.content ?? note.content);
 
     const updated: Note = {
       ...note,
@@ -325,6 +410,11 @@ export class NoteRepository {
       updated,
       markdown ? serializeDocument(content, nextFrontmatter) : content,
     );
+    this.written.delete(id);
+    this.written.set(id, content);
+    if (this.written.size > MAX_REMEMBERED) {
+      this.written.delete(this.written.keys().next().value!);
+    }
     return updated;
   }
 

@@ -36,6 +36,11 @@ export class MemoryDatabase implements LocalDatabase {
     this.notes.set(note.id, clone(note)!);
   }
 
+  async updateNote(id: string, change: (note: Note) => Note): Promise<void> {
+    const note = this.notes.get(id);
+    if (note) this.notes.set(id, clone(change(clone(note)!))!);
+  }
+
   async deleteNote(id: string): Promise<void> {
     this.notes.delete(id);
   }

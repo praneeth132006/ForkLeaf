@@ -10,6 +10,7 @@ export { refreshTree } from "./refresh-tree";
 export { coalesce, describeChanges, changeId, type CoalesceInput } from "./queue";
 export {
   SyncEngine,
+  acrossTabs,
   plainly,
   codeOf,
   remedyFor,
@@ -40,3 +41,4 @@ export {
   type SearchSnippet,
 } from "./search-index";
 export { MeaningIndex, type MeaningDoc, type MeaningHit } from "./meaning-index";
+export { TabChannel, tabChannel, type TabMessage } from "./tab-channel";
