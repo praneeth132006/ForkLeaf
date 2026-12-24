@@ -1352,9 +1352,9 @@ export function useNotebook(request: NotebookRequest = {}) {
     async (path: string) => {
       const notes = repoRef.current;
       const workspace = state.activeWorkspace;
-      if (!notes || !workspace) return;
+      if (!notes || !workspace) return [];
 
-      await notes.deletePath(workspace.id, path, shaFor(state.tree, path));
+      const kept = await notes.deletePath(workspace.id, path, shaFor(state.tree, path));
 
       // A path left in the locked list would lock the next note created at it,
       // which is a haunting rather than a feature.
@@ -1369,6 +1369,7 @@ export function useNotebook(request: NotebookRequest = {}) {
       // whenever the deleted one was written.
       putCreated(withoutCreated(state.createdAt, path));
       rememberTabs(workspace.id, open, activePath);
+      return kept ? [kept] : [];
     },
     [
       state.tree,
@@ -1382,6 +1383,44 @@ export function useNotebook(request: NotebookRequest = {}) {
       patch,
       rememberTabs,
     ],
+  );
+
+  /** What was deleted from this notebook lately, newest first. */
+  const recentlyDeleted = useCallback(async () => {
+    const workspace = state.activeWorkspace;
+    if (!workspace) return [];
+    return (await repoRef.current?.bin.list(workspace.id)) ?? [];
+  }, [state.activeWorkspace]);
+
+  const readDeleted = useCallback(async (id: string) => repoRef.current?.bin.read(id), []);
+
+  /** Puts deleted items back, and returns where each one landed. */
+  const restoreDeleted = useCallback(
+    async (ids: readonly string[]): Promise<string[]> => {
+      const notes = repoRef.current;
+      const workspace = state.activeWorkspace;
+      if (!notes || !workspace) return [];
+
+      let tree = stateRef.current.tree;
+      const landed: string[] = [];
+      for (const id of ids) {
+        const path = await notes.restoreDeleted(workspace.id, id, collectPaths(tree));
+        if (!path) continue;
+        landed.push(path);
+        if (/\.(md|markdown|mdx|pdf)$/i.test(path)) tree = insertIntoTree(tree, path);
+      }
+      patch({ tree });
+      return landed;
+    },
+    [state.activeWorkspace, patch],
+  );
+
+  const forgetDeleted = useCallback(
+    async (ids: readonly string[]) => {
+      const workspace = state.activeWorkspace;
+      if (workspace) await repoRef.current?.bin.forget(workspace.id, ids);
+    },
+    [state.activeWorkspace],
   );
 
   const deleteNote = useCallback(async (note: Note) => deleteNoteAt(note.path), [deleteNoteAt]);
@@ -1701,7 +1740,7 @@ export function useNotebook(request: NotebookRequest = {}) {
       const folder = normaliseFolder(path);
       const notes = repoRef.current;
       const workspace = state.activeWorkspace;
-      if (!notes || !workspace || !folder) return;
+      if (!notes || !workspace || !folder) return [];
 
       patch({ busy: "Deleting folder…" });
       try {
@@ -1710,7 +1749,11 @@ export function useNotebook(request: NotebookRequest = {}) {
         // beside them, so a folder deleted here was still on github.com
         // holding files — and, with no note left in it, no longer reachable
         // from the app that made it.
-        await notes.deleteFolderContents(workspace.id, folder, collectPaths(state.tree));
+        const kept = await notes.deleteFolderContents(
+          workspace.id,
+          folder,
+          collectPaths(state.tree),
+        );
 
         putEmptyFolders(
           state.emptyFolders.filter(
@@ -1730,6 +1773,7 @@ export function useNotebook(request: NotebookRequest = {}) {
         putTreeOrder(withoutManual(state.treeOrder, folder));
         rememberTabs(workspace.id, open, activePath);
         await refreshTree();
+        return kept;
       } finally {
         patch({ busy: null });
       }
@@ -2596,6 +2640,10 @@ export function useNotebook(request: NotebookRequest = {}) {
       createNote,
       deleteNote,
       deleteNoteAt,
+      recentlyDeleted,
+      readDeleted,
+      restoreDeleted,
+      forgetDeleted,
       renameNote,
       createFolder,
       togglePinned,
@@ -2667,6 +2715,10 @@ export function useNotebook(request: NotebookRequest = {}) {
       createNote,
       deleteNote,
       deleteNoteAt,
+      recentlyDeleted,
+      readDeleted,
+      restoreDeleted,
+      forgetDeleted,
       renameNote,
       createFolder,
       togglePinned,

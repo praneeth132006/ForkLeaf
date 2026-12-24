@@ -143,6 +143,10 @@ export class MemoryDatabase implements LocalDatabase {
   async putMeta<T>(key: string, value: T): Promise<void> {
     this.meta.set(key, clone(value));
   }
+
+  async deleteMeta(key: string): Promise<void> {
+    this.meta.delete(key);
+  }
 }
 
 function clone<T>(value: T): T | undefined {

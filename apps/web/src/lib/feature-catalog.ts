@@ -655,6 +655,14 @@ export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
         tags: ["new", "github"],
       },
       {
+        id: "recently-deleted",
+        title: "Recently deleted",
+        summary:
+          "Notes, folders and pictures you delete wait on this device for 30 days, with Undo right after.",
+        how: "⌘K → Recently deleted",
+        tags: ["new"],
+      },
+      {
         id: "deleted",
         title: "Bring back a deleted note",
         summary:

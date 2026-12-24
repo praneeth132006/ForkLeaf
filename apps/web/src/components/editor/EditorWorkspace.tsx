@@ -99,6 +99,7 @@ import {
 import { FreshnessDialog } from "@/components/FreshnessDialog";
 import { TasksDialog } from "@/components/TasksDialog";
 import { DeletedNotesDialog } from "@/components/DeletedNotesDialog";
+import { RecentlyDeletedDialog } from "@/components/RecentlyDeletedDialog";
 import { GraphDialog } from "@/components/GraphDialog";
 import { FolderViewsDialog, type FolderView } from "@/components/FolderViewsDialog";
 import { FlashcardsDialog } from "@/components/FlashcardsDialog";
@@ -720,6 +721,7 @@ export function EditorWorkspace() {
     | "freshness"
     | "tasks"
     | "deleted"
+    | "recently-deleted"
     | "graph"
     | "folder-views"
     | "flashcards"
@@ -767,6 +769,8 @@ export function EditorWorkspace() {
    */
   const [viewingFile, setViewingFile] = useState<RepoTarget | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** The last deletion, while there is a button on screen to take it back. */
+  const [undo, setUndo] = useState<{ text: string; ids: string[] } | null>(null);
   // Dismissing the repo chooser has to be remembered, because the condition
   // that raises it stays true until a repository is actually connected.
   const [repoChoiceDismissed, setRepoChoiceDismissed] = useState(false);
@@ -3075,6 +3079,33 @@ export function EditorWorkspace() {
     [loadAllNotes, notebook],
   );
 
+  /** What a deletion means here, which depends on where the notebook lives. */
+  const afterDeleting = workspace?.isLocal
+    ? "It waits in Recently deleted on this device for 30 days, and after that it is gone for good."
+    : "It is deleted from the repository too, where git history keeps it. A copy also waits in Recently deleted on this device for 30 days.";
+
+  const offerUndo = useCallback((path: string, ids: string[]) => {
+    setNotice(null);
+    setUndo({
+      ids,
+      text: ids.length > 0 ? `Deleted “${path}”.` : `Deleted “${path}”. No copy could be kept.`,
+    });
+  }, []);
+
+  const undoDelete = useCallback(async () => {
+    if (!undo) return;
+    setUndo(null);
+    const [first] = await notebook.restoreDeleted(undo.ids);
+    if (!first) {
+      notebook.reportError("That could not be brought back. Look in Recently deleted.");
+      return;
+    }
+    setNotice(
+      undo.ids.length > 1 ? `Brought back ${undo.ids.length} files.` : `Brought back ${first}.`,
+    );
+    if (undo.ids.length === 1 && isMarkdown(first)) await notebook.openNote(first);
+  }, [undo, notebook]);
+
   const handleDeleteFolder = useCallback(
     (path: string) => {
       setPrompt({
@@ -3082,13 +3113,14 @@ export function EditorWorkspace() {
         label: "",
         destructive: true,
         confirmLabel: "Delete",
-        body: `“${path}” and every note inside it will be deleted. On a connected repository this is committed to GitHub, so it stays recoverable from your git history.`,
+        body: `“${path}” and everything inside it will be deleted. ${afterDeleting}`,
         onConfirm: async () => {
-          await notebook.deleteFolder(path);
+          const kept = await notebook.deleteFolder(path);
+          offerUndo(path, kept);
         },
       });
     },
-    [notebook],
+    [notebook, afterDeleting, offerUndo],
   );
 
   /**
@@ -3151,16 +3183,17 @@ export function EditorWorkspace() {
         label: "",
         destructive: true,
         confirmLabel: "Delete",
-        body: `“${path}” will be deleted. On a connected repository this is committed to GitHub, so it stays recoverable from your git history.`,
+        body: `“${path}” will be deleted. ${afterDeleting}`,
         onConfirm: async () => {
           // By path, not by opening it first: reading the note reaches for
           // GitHub, and a note GitHub will not hand over — expired sign-in, no
           // connection — used to make Delete do nothing at all.
-          await notebook.deleteNoteAt(path);
+          const kept = await notebook.deleteNoteAt(path);
+          offerUndo(path, kept);
         },
       });
     },
-    [notebook],
+    [notebook, afterDeleting, offerUndo],
   );
 
   /**
@@ -3254,6 +3287,12 @@ export function EditorWorkspace() {
     // every keystroke; depending on it here would re-run this on each one.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notebook.note?.path]);
+
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), 15_000);
+    return () => clearTimeout(timer);
+  }, [undo]);
 
   useEffect(() => {
     if (!notice) return;
@@ -4231,6 +4270,14 @@ export function EditorWorkspace() {
 
     if (workspace) {
       list.push({
+        id: "recently-deleted",
+        label: "Recently deleted",
+        group: "Notes",
+        hint: "Notes deleted on this device in the last 30 days, and a way to bring them back",
+        keywords: "restore undelete recover deleted removed trash bin lost undo",
+        run: () => setDialog("recently-deleted"),
+      });
+      list.push({
         id: "freshness",
         label: "Check which of my notes have gone stale",
         group: "Notes",
@@ -5043,6 +5090,7 @@ export function EditorWorkspace() {
       ...tool("history", "History", TOOL_ICONS.clock),
       ...tool("replay", "History", TOOL_ICONS.clock),
       ...tool("blame", "History", TOOL_ICONS.clock),
+      ...tool("recently-deleted", "History", TOOL_ICONS.clock),
       ...tool("deleted", "History", TOOL_ICONS.clock),
       ...tool("time-machine", "History", TOOL_ICONS.clock),
       ...tool("notebook-replay", "History", TOOL_ICONS.clock),
@@ -5734,6 +5782,27 @@ export function EditorWorkspace() {
                 </button>
               </div>
             ))}
+            {undo && (
+              <div
+                role="status"
+                className="flex items-center gap-2 border-b border-[var(--fl-border)] bg-[var(--fl-elevated)] px-4 py-2 text-sm text-[var(--fl-text)]"
+              >
+                <span className="flex-1">{undo.text}</span>
+                {undo.ids.length > 0 && (
+                  <button type="button" onClick={() => void undoDelete()} className="fl-btn !py-1">
+                    Undo
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setUndo(null)}
+                  aria-label="Dismiss"
+                  className="shrink-0 px-2 text-[var(--fl-muted)]"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
             {notice && (
               <div
                 role="status"
@@ -7220,6 +7289,21 @@ export function EditorWorkspace() {
             setDialog(null);
             notebook.openNote(path);
           }}
+        />
+      )}
+
+      {openDialog === "recently-deleted" && workspace && (
+        <RecentlyDeletedDialog
+          onClose={() => setDialog(null)}
+          load={notebook.recentlyDeleted}
+          read={notebook.readDeleted}
+          onRestore={notebook.restoreDeleted}
+          onForget={notebook.forgetDeleted}
+          onOpenNote={(path) => {
+            setDialog(null);
+            void notebook.openNote(path);
+          }}
+          {...(workspace.isLocal ? {} : { onSearchHistory: () => setDialog("deleted") })}
         />
       )}
 

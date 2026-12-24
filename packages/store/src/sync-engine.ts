@@ -508,6 +508,15 @@ export class SyncEngine {
    * rewritten as part of the move; an image has neither.
    */
   async recordAssetMove(workspaceId: string, from: string, to: string): Promise<void> {
+    // The copy on this device moves as well, or every picture in a folder that
+    // was renamed is looked for where it is not — for good, in a notebook that
+    // lives only here.
+    const asset = await this.db.getAsset(`${workspaceId}::${from}`);
+    if (asset) {
+      await this.db.putAsset({ ...asset, id: `${workspaceId}::${to}`, path: to });
+      await this.db.deleteAsset(asset.id);
+    }
+
     await this.enqueue({
       workspaceId,
       path: from,

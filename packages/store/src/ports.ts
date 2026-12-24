@@ -63,6 +63,7 @@ export interface LocalDatabase {
 
   getMeta<T>(key: string): Promise<T | undefined>;
   putMeta<T>(key: string, value: T): Promise<void>;
+  deleteMeta(key: string): Promise<void>;
 }
 
 /** A repository's file tree as it was last read. */

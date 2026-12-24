@@ -557,14 +557,16 @@ export function HelpDialog({
           />
           <Feature
             title="I deleted a note I needed"
-            what="Git still has it. It was only ever missing a list of what had gone, and a button."
+            what="It is still here. A copy of everything you delete waits on this device for 30 days."
             doThis={
               <>
-                <Mono>⌘K</Mono> → <strong>Bring back a deleted note</strong>, choose how far back to
-                look, and press <strong>Bring it back</strong>.
+                Press <strong>Undo</strong> right after deleting, or later <Mono>⌘K</Mono> →{" "}
+                <strong>Recently deleted</strong>. Deleted longer ago, or on another device:{" "}
+                <Mono>⌘K</Mono> → <strong>Bring back a deleted note</strong> looks through the
+                repository’s history.
               </>
             }
-            then="The note returns at the path it had, with its properties, as a new change — so it is in the history and can be deleted again. A note that was only moved says where it went, so you do not restore a duplicate."
+            then="The note returns at the path it had, with its properties and pictures, as a new change. A note that was only moved says where it went, so you do not restore a duplicate."
           />
           <Feature
             title="Where did this paragraph come from?"

@@ -18,6 +18,7 @@ import {
   referencedPaths,
 } from "@forkleaf/markdown-engine";
 import type { LocalDatabase, RemoteGateway, TreeRecord } from "./ports";
+import { RecentlyDeleted } from "./recently-deleted";
 import { refreshTree } from "./refresh-tree";
 import type { SyncEngine } from "./sync-engine";
 
@@ -103,9 +104,12 @@ export class NoteRepository {
     this.sync = options.sync;
     this.now = options.now ?? (() => new Date());
     this.author = options.author ?? (() => null);
+    this.bin = new RecentlyDeleted(this.db, this.now);
     this.onKeptCopy = options.onKeptCopy ?? (() => undefined);
   }
 
+  /** What was deleted here lately, and can still be put back. */
+  readonly bin: RecentlyDeleted;
   private readonly onKeptCopy: (path: string, copyPath: string) => void;
 
   /** True while a save of this note has not reached storage yet. */
@@ -190,6 +194,7 @@ export class NoteRepository {
     // Only disconnects locally. The GitHub repository is never touched —
     // deleting somebody's repo is not a thing this app should ever do.
     await this.db.deleteWorkspace(id);
+    await this.bin.forgetAll(id);
     this.trees.delete(id);
   }
 
@@ -487,12 +492,11 @@ export class NoteRepository {
    * So a note we cannot read is deleted on the strength of its path and the
    * SHA the tree already reported. That is all the commit needs.
    */
-  async deletePath(workspaceId: string, path: string, sha?: string): Promise<void> {
+  async deletePath(workspaceId: string, path: string, sha?: string): Promise<string | null> {
     const id = noteId(workspaceId, path);
     const stored = await this.db.getNote(id);
     if (stored) {
-      await this.deleteNote(stored);
-      return;
+      return this.deleteNote(stored);
     }
 
     let note: Note | null = null;
@@ -502,7 +506,7 @@ export class NoteRepository {
       // Unreadable, which is not a reason to refuse to delete it.
     }
 
-    await this.deleteNote(
+    return this.deleteNote(
       note ?? {
         id,
         workspaceId,
@@ -516,10 +520,10 @@ export class NoteRepository {
     );
   }
 
-  async deleteNote(note: Note): Promise<void> {
+  /** Returns what to restore it by, or null when no copy could be kept. */
+  async deleteNote(note: Note): Promise<string | null> {
     const current = await this.db.getNote(note.id);
     const target = current ?? note;
-    await this.sync.recordDelete(target);
 
     /**
      * Clean up the pictures this note used — the ones nothing else is using.
@@ -553,9 +557,29 @@ export class NoteRepository {
       }
     }
 
-    for (const assetPath of referencedPaths(target.path, target.content)) {
-      if (stillUsed.has(assetPath)) continue;
+    const leaving = [...referencedPaths(target.path, target.content)].filter(
+      (assetPath) => !stillUsed.has(assetPath),
+    );
 
+    // The copy goes in the bin before anything is taken away.
+    const itself = await this.db.getAsset(target.id);
+    const files = itself ? [itself] : [];
+    for (const assetPath of leaving) {
+      const asset = await this.db.getAsset(`${target.workspaceId}::${assetPath}`);
+      if (asset) files.push(asset);
+    }
+    const isText = target.content !== "" || !itself;
+    const kept = await this.bin.keep(
+      target.workspaceId,
+      target.path,
+      isText ? target : null,
+      files,
+    );
+
+    await this.sync.recordDelete(target);
+    if (itself) await this.db.deleteAsset(itself.id);
+
+    for (const assetPath of leaving) {
       const id = `${target.workspaceId}::${assetPath}`;
       const stored = await this.db.getAsset(id);
 
@@ -580,6 +604,53 @@ export class NoteRepository {
       // else on this device points at it.
       await this.db.deleteAsset(id);
     }
+    return kept;
+  }
+
+  /**
+   * Puts something back from the bin, at the path it had or beside whatever
+   * has taken that path since. Returns where it landed.
+   */
+  async restoreDeleted(
+    workspaceId: string,
+    id: string,
+    taken: readonly string[],
+  ): Promise<string | null> {
+    const item = await this.bin.read(id);
+    if (!item) return null;
+
+    const held = [...taken, ...(await this.storedPaths(workspaceId))];
+    let landed = item.path;
+
+    if (item.raw !== null) {
+      landed = uniquePath(item.path, held);
+      const parsed = isMarkdownPath(landed)
+        ? parseDocument(item.raw)
+        : { content: item.raw, frontmatter: {} as NoteFrontmatter };
+      await this.saveNote(
+        {
+          id: noteId(workspaceId, landed),
+          workspaceId,
+          path: landed,
+          content: parsed.content,
+          frontmatter: parsed.frontmatter,
+          baseSha: null,
+          updatedAt: null,
+          dirty: true,
+        },
+        parsed.content,
+        parsed.frontmatter,
+      );
+    }
+
+    for (const asset of item.assets) {
+      if (await this.db.getAsset(asset.id)) continue;
+      await this.db.putAsset({ ...asset, pushed: false });
+      await this.sync.recordAssetUpsert(workspaceId, asset.path, asset.data);
+    }
+
+    await this.bin.forget(workspaceId, [id]);
+    return landed;
   }
 
   /**
@@ -606,6 +677,10 @@ export class NoteRepository {
     known: string[],
   ): Promise<string[]> {
     const prefix = `${folder}/`;
+    // Images on this device, which a notebook with no repository has nowhere
+    // else to list.
+    const assets = (await this.db.listAssets(workspaceId)).map((asset) => asset.path);
+    known = [...known, ...assets];
     try {
       const all = await this.gateway.listAllPaths(workspaceId);
       const under = all.filter((path) => path.startsWith(prefix));
@@ -625,19 +700,29 @@ export class NoteRepository {
    * Anything else under the folder — images, and any other file a repository
    * may hold — is found by listing the repository and removed by path.
    */
-  async deleteFolderContents(workspaceId: string, folder: string, known: string[]): Promise<void> {
+  async deleteFolderContents(
+    workspaceId: string,
+    folder: string,
+    known: string[],
+  ): Promise<string[]> {
     const markdown = (path: string) => path.toLowerCase().endsWith(".md");
+    const kept: string[] = [];
 
     for (const path of await this.pathsUnder(workspaceId, folder, known)) {
       if (markdown(path)) {
         // By path: a folder is deleted as a whole, and one note inside it that
         // cannot be read is not a reason to abandon the rest halfway through.
-        await this.deletePath(workspaceId, path);
+        const id = await this.deletePath(workspaceId, path);
+        if (id) kept.push(id);
       } else {
+        const asset = await this.db.getAsset(`${workspaceId}::${path}`);
+        const id = asset ? await this.bin.keep(workspaceId, path, null, [asset]) : null;
+        if (id) kept.push(id);
         await this.sync.recordAssetDelete(workspaceId, path);
         await this.db.deleteAsset(`${workspaceId}::${path}`);
       }
     }
+    return kept;
   }
 
   /**

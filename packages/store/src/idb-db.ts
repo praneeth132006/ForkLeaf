@@ -451,6 +451,10 @@ export class IndexedDbDatabase implements LocalDatabase {
   async putMeta<T>(key: string, value: T): Promise<void> {
     await (await this.db).put("meta", { key, value });
   }
+
+  async deleteMeta(key: string): Promise<void> {
+    await (await this.db).delete("meta", key);
+  }
 }
 
 /**

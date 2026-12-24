@@ -9,6 +9,16 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Notes that cannot be lost by accident
+
+Deleting a note or a folder now offers **Undo**, and a copy waits in **Recently
+deleted** for 30 days, pictures included, even in a notebook that lives only in
+this browser. Renaming or dragging a note onto a name that is taken no longer
+replaces the other note. Two tabs on the same notebook show each other's edits,
+and if both type at the same instant both versions are kept. When the browser
+cannot store what you typed, ForkLeaf says so, keeps the text and tries again.
+Renaming a folder on a device-only notebook keeps its pictures.
+
 ### Argument maps you can read
 
 An argument map now reads left to right, and several pieces of evidence share

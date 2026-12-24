@@ -41,4 +41,5 @@ export {
   type SearchSnippet,
 } from "./search-index";
 export { MeaningIndex, type MeaningDoc, type MeaningHit } from "./meaning-index";
+export { KEEP_DELETED_DAYS, type DeletedContent, type DeletedItem } from "./recently-deleted";
 export { TabChannel, tabChannel, type TabMessage } from "./tab-channel";
