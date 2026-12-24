@@ -31,7 +31,7 @@ export interface UserProfile {
  * when the document does not yet exist, which costs one read per session and is
  * the reason this is not a blind `setDoc`.
  */
-export async function upsertUserProfile(githubUser: SessionUser | null): Promise<void> {
+export async function upsertUserProfile(githubUser: SessionUser): Promise<void> {
   const db = firestore();
   const firebaseUser = await ensureFirebaseUser();
   if (!db || !firebaseUser) return;
@@ -39,10 +39,10 @@ export async function upsertUserProfile(githubUser: SessionUser | null): Promise
   const ref = doc(db, "users", firebaseUser.uid);
 
   const profile: Omit<UserProfile, "createdAt"> = {
-    githubId: githubUser?.id ?? null,
-    githubLogin: githubUser?.login ?? null,
-    displayName: githubUser?.name ?? githubUser?.login ?? null,
-    avatarUrl: githubUser?.avatarUrl ?? null,
+    githubId: githubUser.id,
+    githubLogin: githubUser.login,
+    displayName: githubUser.name ?? githubUser.login,
+    avatarUrl: githubUser.avatarUrl ?? null,
     lastSeenAt: serverTimestamp(),
   };
 

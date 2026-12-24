@@ -1,9 +1,11 @@
 "use client";
 
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef, useSyncExternalStore } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { track } from "@/lib/firebase/analytics";
-import { postHogIdentify, startPostHog } from "@/lib/posthog";
+import { postHogConsentChanged, postHogIdentify } from "@/lib/posthog";
+import { analyticsAllowed, onAnalyticsChoice } from "@/lib/analytics-consent";
+import { AnalyticsConsent } from "@/components/AnalyticsConsent";
 import { publicQuery } from "@/lib/analytics-privacy";
 
 /**
@@ -19,11 +21,13 @@ function PageViews() {
   const searchParams = useSearchParams();
   const query = publicQuery(searchParams.toString());
   const lastPage = useRef<string | null>(null);
+  const allowed = useSyncExternalStore(onAnalyticsChoice, analyticsAllowed, () => false);
 
-  // Started here rather than in the layout: this component is already the one
-  // client boundary analytics lives behind, and starting it twice is a no-op.
+  // Nothing runs before the visitor agrees, and it stops when they change
+  // their mind.
   useEffect(() => {
-    startPostHog();
+    postHogConsentChanged();
+    if (!allowed) return;
 
     // Attributed to the GitHub login, which is already public on github.com.
     // Nothing else — no email, no repository names, nothing from the notes.
@@ -36,9 +40,10 @@ function PageViews() {
       .catch(() => {
         /* Analytics is best-effort; a failed read is not worth a retry. */
       });
-  }, []);
+  }, [allowed]);
 
   useEffect(() => {
+    if (!allowed) return;
     const page = `${pathname}?${query ?? ""}`;
     if (lastPage.current === page) return;
     lastPage.current = page;
@@ -48,21 +53,24 @@ function PageViews() {
       // editor is ?note=<path> — and those must not reach analytics.
       page_query: query,
     });
-  }, [pathname, query]);
+  }, [allowed, pathname, query]);
 
   return null;
 }
 
 /**
- * Mounted once in the root layout. Renders nothing.
+ * Mounted once in the root layout. Renders only the question, until answered.
  *
  * `useSearchParams` opts its subtree out of static rendering, so the Suspense
  * boundary is what keeps the rest of the page prerenderable.
  */
 export function Analytics() {
   return (
-    <Suspense fallback={null}>
-      <PageViews />
-    </Suspense>
+    <>
+      <Suspense fallback={null}>
+        <PageViews />
+      </Suspense>
+      <AnalyticsConsent />
+    </>
   );
 }

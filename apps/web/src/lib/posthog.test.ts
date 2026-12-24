@@ -22,7 +22,7 @@ async function load(key?: string, host?: string) {
 }
 
 beforeEach(() => {
-  vi.stubGlobal("window", {});
+  vi.stubGlobal("window", { localStorage: { getItem: () => "yes" } });
 });
 
 afterEach(() => {
@@ -191,5 +191,17 @@ describe("PostHog — delivery regressions", () => {
     expect(() => ph.postHogCapture("note_created")).not.toThrow();
     expect(() => ph.postHogIdentify("octocat")).not.toThrow();
     expect(() => ph.postHogReset()).not.toThrow();
+  });
+});
+
+describe("PostHog — consent", () => {
+  it("is not started for somebody who has not agreed", async () => {
+    vi.stubGlobal("window", { localStorage: { getItem: () => null } });
+    const ph = await load("phc_test");
+    ph.postHogCapture("note_created");
+    ph.postHogIdentify("octocat");
+    ph.postHogConsentChanged();
+    expect(init).not.toHaveBeenCalled();
+    expect(capture).not.toHaveBeenCalled();
   });
 });

@@ -2635,10 +2635,10 @@ export function EditorWorkspace() {
   // second render pass on every sync update.
   const showConflicts = conflicts.length > 0 && !conflictsDismissed;
 
-  // Records who is using ForkLeaf, for the analytics side. Fails silently and
-  // never blocks the editor when Firebase is unconfigured.
+  // The account record. Only for somebody who signed in: a visitor has no
+  // account, and must not be given one by opening the page.
   useEffect(() => {
-    if (!notebook.ready) return;
+    if (!notebook.ready || !user) return;
     void upsertUserProfile(user);
   }, [notebook.ready, user]);
 

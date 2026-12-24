@@ -1,5 +1,6 @@
 import { SiteShell } from "@/components/SiteShell";
 import { A, Code, H2, Lead, LI, Note, OL, P, Table, UL } from "@/components/prose";
+import { AnalyticsSetting } from "@/components/AnalyticsConsent";
 import { LegalPage, CONTACT_EMAIL } from "@/components/LegalPage";
 
 export const metadata = {
@@ -21,8 +22,9 @@ export default function PrivacyPage() {
 
         <Note>
           <strong>The short version.</strong> Your notes are in your browser and in your own GitHub
-          repository. We never store them. We collect anonymous usage events and a small account
-          record. We do not sell anything to anyone, and there are no advertising trackers.
+          repository. We never store them. If you sign in we keep a small account record, and if you
+          agree to it we count which features get used. We do not sell anything to anyone, and there
+          are no advertising trackers.
         </Note>
 
         <H2 id="who">1. Who this covers</H2>
@@ -68,15 +70,20 @@ export default function PrivacyPage() {
           <LI>When your account was created and when it was last active</LI>
         </UL>
         <P>
-          That is the whole record. It exists so a subscription has something to attach to and so
-          the app can show which account you are signed in as.
+          That is the whole record. It exists so the app can show which account you are signed in as
+          and so we can tell how many people use ForkLeaf. It is filed under a random Firebase id,
+          which is created when you sign in and not before: using ForkLeaf without signing in
+          creates no account of any kind.
         </P>
 
         <P>
-          <strong>Usage analytics.</strong> Through Google Firebase Analytics and PostHog we record
-          which screens are opened and which features are used — for example that a note was
-          created, a diagram was inserted, or an export was run. These events contain <em>no</em>{" "}
-          note content, note titles, filenames or repository names.
+          <strong>Usage analytics, only if you say yes.</strong> Nothing is loaded, sent or stored
+          for analytics until you agree, and a browser that sends Do Not Track or Global Privacy
+          Control is never asked. If you do agree, then through Google Firebase Analytics and
+          PostHog we record which screens are opened and which features are used — for example that
+          a note was created, a diagram was inserted, or an export was run — together with the
+          public GitHub username you are signed in with, if you are. These events contain{" "}
+          <em>no</em> note content, note titles, filenames or repository names.
         </P>
 
         <P>
@@ -102,10 +109,11 @@ export default function PrivacyPage() {
 
         <H2 id="cookies">5. Cookies</H2>
         <P>
-          ForkLeaf sets the cookies below, all strictly necessary. Every one of them is
-          <Code>httpOnly</Code> — unreadable to any script on the page — and in production every one
-          carries the <Code>__Host-</Code> prefix, which is a browser&rsquo;s promise that the
-          cookie was written by this site itself and by no other host that shares the domain.
+          ForkLeaf itself sets the cookies below, and signing in does not work without them. Every
+          one of them is <Code>httpOnly</Code> — unreadable to any script on the page — and in
+          production every one carries the <Code>__Host-</Code> prefix, which is a browser&rsquo;s
+          promise that the cookie was written by this site itself and by no other host that shares
+          the domain.
         </P>
         <Table
           head={["Cookie", "Purpose", "Lifetime"]}
@@ -143,13 +151,17 @@ export default function PrivacyPage() {
           ]}
         />
         <P>
-          The analytics named in section 6 set cookies of their own, which are not ours and are not
-          strictly necessary: Google Firebase Analytics sets <Code>_ga</Code> and{" "}
+          Analytics cookies are separate, are not needed for anything to work, and exist only after
+          you have agreed to them: Google Firebase Analytics sets <Code>_ga</Code> and{" "}
           <Code>_ga_&lt;id&gt;</Code>, and PostHog sets <Code>ph_&lt;key&gt;_posthog</Code>. Each
           holds a random identifier for counting returning visits. Unlike ours, these are readable
           to scripts on the page. None is used for advertising, none is shared with an advertising
-          network, and blocking all of them leaves the app working exactly as it does now.
+          network, and saying no leaves the app working exactly the same. This is your current
+          choice, and you can change it here at any time:
         </P>
+        <Note>
+          <AnalyticsSetting />
+        </Note>
         <P>
           Session recording and autocapture — which would read the contents of your notes — are
           switched off in the code rather than left to a setting.
@@ -171,12 +183,27 @@ export default function PrivacyPage() {
             [
               <strong key="b">Google (Firebase)</strong>,
               "Product analytics and the account record",
-              "Anonymous usage events and the account record in section 3",
+              "The account record in section 3 when you sign in, and usage events if you agreed to them",
             ],
             [
               <strong key="posthog">PostHog</strong>,
               "Product and website analytics",
-              "Usage events and your public GitHub login when signed in; no note content or session recordings",
+              "Only if you agreed: usage events, and your public GitHub username when signed in. No note content and no recordings",
+            ],
+            [
+              <strong key="ai">Anthropic, OpenAI, OpenRouter or Google (Gemini)</strong>,
+              "Answers in the Assistant panel",
+              "Only if you add your own key for one of them: your question and the parts of your notes shown beside it, sent straight from your browser",
+            ],
+            [
+              <strong key="speech">Your browser’s maker</strong>,
+              "Turning speech into text",
+              "Only while you dictate, in browsers that do this online, such as Chrome: the sound of your voice",
+            ],
+            [
+              <strong key="pictures">Sites your notes show pictures from</strong>,
+              "Hosting those pictures",
+              "Your IP address and the picture asked for, once you choose to show pictures from that site",
             ],
             [
               <strong key="c">Our hosting provider</strong>,
@@ -186,8 +213,8 @@ export default function PrivacyPage() {
           ]}
         />
         <P>
-          We do not sell personal information, and we do not share it with anyone beyond the
-          processors above.
+          We do not sell personal information, and we do not share it with anyone beyond the parties
+          above.
         </P>
 
         <H2 id="legal">7. Why we are allowed to process it</H2>
@@ -201,9 +228,12 @@ export default function PrivacyPage() {
             a service you asked for.
           </LI>
           <LI>
-            <strong>Legitimate interests</strong> — anonymous analytics and server logs, to keep the
-            service working and to understand which features matter. You can block both without
-            losing functionality.
+            <strong>Consent</strong> — usage analytics. You can take it back in section 5 at any
+            time, as easily as you gave it.
+          </LI>
+          <LI>
+            <strong>Legitimate interests</strong> — server logs, to keep the service working and
+            secure.
           </LI>
         </UL>
 

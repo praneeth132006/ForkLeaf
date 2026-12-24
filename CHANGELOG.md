@@ -9,6 +9,13 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Nothing is counted until you say so
+
+Usage statistics are off until you agree to them, Do Not Track counts as a no,
+and the choice can be changed on the privacy page. Opening ForkLeaf without
+signing in no longer creates an account record. The privacy page now lists every
+party that can receive something, and when.
+
 ### Links that keep up, in every language
 
 Renaming or moving a note or a folder updates the links to it in your other
