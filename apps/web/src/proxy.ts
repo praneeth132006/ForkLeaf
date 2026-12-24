@@ -299,7 +299,10 @@ function isForbiddenCrossOriginWrite(request: NextRequest): boolean {
 export const config = {
   matcher: [
     {
-      // Static assets need no policy, and prefetches are not documents.
+      // Static assets need no policy. Everything else gets one, prefetches
+      // included: those are recognised by request headers anybody can send, and
+      // skipping them let one header switch off both the policy and the
+      // cross-origin check above.
       //
       // `ocr/` and `dictionaries/` are files the text recogniser and the spell
       // checker load into workers. A worker takes the policy of its own script's
@@ -307,10 +310,6 @@ export const config = {
       // stop Tesseract's worker loading its WebAssembly engine at all.
       source:
         "/((?!_next/static|_next/image|favicon.ico|ocr/|dictionaries/|.*\\.(?:png|svg|jpg|jpeg|gif|webp|ico)$).*)",
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
     },
   ],
 };

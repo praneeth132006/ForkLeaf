@@ -1,6 +1,7 @@
 import { type NextRequest } from "next/server";
 import { handle, requireClient, ApiError } from "@/lib/api-helpers";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { readHtmlHead, titleText } from "@/lib/html-head";
 import { assertPublicUrl, UnsafeUrlError, fetchPublic } from "@/lib/safe-fetch";
 
 /**
@@ -69,32 +70,12 @@ async function fetchChecked(start: URL, signal: AbortSignal): Promise<Response |
 
 /** The document's title, read out of at most the first chunk of it. */
 async function readTitle(response: Response): Promise<string | null> {
-  const type = response.headers.get("content-type") ?? "";
-  if (!type.includes("html")) return null;
+  // Stops as soon as the title has gone by; the body can be megabytes.
+  const html = await readHtmlHead(response, MAX_HTML_BYTES, ["</title>", "</head>"]);
+  const title = titleText(html ?? "");
+  if (!title) return null;
 
-  const reader = response.body?.getReader();
-  if (!reader) return null;
-
-  const decoder = new TextDecoder();
-  let html = "";
-
-  try {
-    while (html.length < MAX_HTML_BYTES) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      html += decoder.decode(value, { stream: true });
-      // Stop as soon as the head is complete; the body can be megabytes.
-      if (/<\/head>/i.test(html) || /<title[^>]*>[^<]*<\/title>/i.test(html)) break;
-    }
-  } finally {
-    await reader.cancel().catch(() => {});
-  }
-
-  const match = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
-  if (!match?.[1]) return null;
-
-  return match[1]
+  return title
     .replace(/\s+/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")

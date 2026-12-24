@@ -29,6 +29,13 @@
     "appId": "in.forkleaf.app",
     "productName": "ForkLeaf",
     "copyright": "Copyright \u00a9 ForkLeaf",
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true,
+      "resetAdHocDarwinSignature": true
+    },
     "directories": {
       "output": "release",
       "buildResources": "build"

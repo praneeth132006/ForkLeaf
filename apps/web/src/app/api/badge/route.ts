@@ -7,6 +7,7 @@ import { runCheck, type RepositoryFile } from "@/lib/notebook-check";
 import { COLOURS, badgeSvg, healthBadge, healthOf } from "@/lib/notebook-health";
 import { mapPool } from "@/lib/pool";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { withTimeLimit } from "@/lib/time-limit";
 import { collectFilePaths } from "@/lib/tree";
 
 /**
@@ -25,6 +26,8 @@ export const maxDuration = 60;
 export const MAX_NOTES = 400;
 const MAX_NOTE_CHARS = 512 * 1024;
 const REVIEWS_READ = 100;
+/** Far more than an honest notebook needs; see `lib/time-limit`. */
+const CHECK_MS = 5_000;
 
 const grey = (message: string) => badgeSvg({ label: "notebook", message, color: COLOURS.unknown });
 
@@ -73,7 +76,7 @@ export async function GET(request: NextRequest) {
       return content !== null && content.length <= MAX_NOTE_CHARS ? { path, content } : null;
     });
     const files = read.filter((file): file is RepositoryFile => file !== null);
-    const result = runCheck(files, allPaths);
+    const result = withTimeLimit(CHECK_MS, () => runCheck(files, allPaths));
 
     const reviews = allPaths.includes(SCHEDULE_PATH)
       ? await client.listFileCommits(where, SCHEDULE_PATH, REVIEWS_READ).catch(() => [])

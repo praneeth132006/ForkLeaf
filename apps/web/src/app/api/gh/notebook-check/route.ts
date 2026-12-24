@@ -13,6 +13,7 @@ import { formatReport, runCheck, type RepositoryFile } from "@/lib/notebook-chec
 import { mapPool } from "@/lib/pool";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { getLiveSession } from "@/lib/session";
+import { TimeLimitError, withTimeLimit } from "@/lib/time-limit";
 import { collectFilePaths } from "@/lib/tree";
 
 /**
@@ -37,6 +38,9 @@ export const maxDuration = 60;
 export const MAX_NOTES = 400;
 /** A note bigger than this is not a note anybody is linking from by hand. */
 export const MAX_NOTE_CHARS = 512 * 1024;
+
+/** Far more than an honest notebook needs; see `lib/time-limit`. */
+const CHECK_MS = 5_000;
 
 const RATE_LIMIT = { name: "notebook-check", limit: 10, windowMs: 5 * 60_000 };
 const BEARER = /^Bearer\s+([\w.-]{20,255})$/;
@@ -100,8 +104,16 @@ export async function GET(request: NextRequest) {
     const files = read.filter((file): file is RepositoryFile => file !== null);
     const skipped = markdown.length - files.length;
 
-    const result = runCheck(files, allPaths);
     const repository = `${owner}/${repo}`;
+    const { result, report } = checked(() => {
+      const result = runCheck(files, allPaths);
+      const report = formatReport(result, {
+        repository,
+        ref: SHA.test(head) ? head.slice(0, 7) : head,
+        skipped,
+      });
+      return { result, report };
+    });
 
     return {
       repository,
@@ -111,11 +123,17 @@ export async function GET(request: NextRequest) {
       skipped,
       counts: result.survey.counts,
       notes: result.survey.notes,
-      markdown: formatReport(result, {
-        repository,
-        ref: SHA.test(head) ? head.slice(0, 7) : head,
-        skipped,
-      }),
+      markdown: report,
     };
   });
+}
+
+/** The check, given up on when a notebook takes unreasonably long to read. */
+function checked<T>(work: () => T): T {
+  try {
+    return withTimeLimit(CHECK_MS, work);
+  } catch (error) {
+    if (!(error instanceof TimeLimitError)) throw error;
+    throw new ApiError(422, "validation", "This notebook takes too long to check.");
+  }
 }

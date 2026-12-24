@@ -6,6 +6,7 @@ import type { RepoRef } from "@forkleaf/types";
 import { ApiError, assertName, handle, withRateLimitAdvice } from "@/lib/api-helpers";
 import { getLiveSession } from "@/lib/session";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { TimeLimitError, timeAllowance } from "@/lib/time-limit";
 
 /**
  * The diagrams a pull request changes.
@@ -28,6 +29,9 @@ const FILE_LIMIT = 40;
 
 /** Diagram sources are sent to the client; a runaway file should not be. */
 const MAX_SOURCE_CHARS = 20_000;
+
+/** For comparing every diagram in one request; see `lib/time-limit`. */
+const COMPARE_MS = 5_000;
 
 export async function GET(request: NextRequest) {
   return handle(async () => {
@@ -76,6 +80,16 @@ export async function GET(request: NextRequest) {
     const baseRef = ref(pull.base);
     const headRef = ref(pull.head);
 
+    const allowance = timeAllowance(COMPARE_MS);
+    const limited = <T>(work: () => T): T => {
+      try {
+        return allowance(work);
+      } catch (error) {
+        if (!(error instanceof TimeLimitError)) throw error;
+        throw new ApiError(422, "validation", "These diagrams take too long to compare.");
+      }
+    };
+
     const files = await Promise.all(
       markdown.slice(0, FILE_LIMIT).map(async (file) => {
         // A renamed file is one file, read from two paths.
@@ -90,35 +104,39 @@ export async function GET(request: NextRequest) {
             : client.readFileAtCommit(headRef, file.path, pull.headSha),
         ]);
 
-        const beforeBlocks = blocksIn(before);
-        const afterBlocks = blocksIn(after);
+        const diagrams = limited(() => {
+          const beforeBlocks = blocksIn(before);
+          const afterBlocks = blocksIn(after);
 
-        const diagrams = pairDiagrams(beforeBlocks, afterBlocks)
-          .map((pair) => {
-            const status =
-              pair.before === null ? "added" : pair.after === null ? "removed" : "edited";
+          return (
+            pairDiagrams(beforeBlocks, afterBlocks)
+              .map((pair) => {
+                const status =
+                  pair.before === null ? "added" : pair.after === null ? "removed" : "edited";
 
-            // Summarised here rather than only in the browser so the JSON is
-            // useful on its own — to a bot posting a comment, or to anything
-            // else that wants the answer without rendering a picture.
-            const summary =
-              pair.before !== null && pair.after !== null
-                ? summarizeDiff(diffDiagrams(pair.before, pair.after))
-                : status === "added"
-                  ? "New diagram"
-                  : "Diagram removed";
+                // Summarised here rather than only in the browser so the JSON is
+                // useful on its own — to a bot posting a comment, or to anything
+                // else that wants the answer without rendering a picture.
+                const summary =
+                  pair.before !== null && pair.after !== null
+                    ? summarizeDiff(diffDiagrams(pair.before, pair.after))
+                    : status === "added"
+                      ? "New diagram"
+                      : "Diagram removed";
 
-            return {
-              beforeIndex: pair.beforeIndex,
-              afterIndex: pair.afterIndex,
-              before: pair.before,
-              after: pair.after,
-              status,
-              summary,
-            };
-          })
-          // A diagram nobody touched is noise in a review.
-          .filter((entry) => entry.summary !== "No change");
+                return {
+                  beforeIndex: pair.beforeIndex,
+                  afterIndex: pair.afterIndex,
+                  before: pair.before,
+                  after: pair.after,
+                  status,
+                  summary,
+                };
+              })
+              // A diagram nobody touched is noise in a review.
+              .filter((entry) => entry.summary !== "No change")
+          );
+        });
 
         return {
           path: file.path,

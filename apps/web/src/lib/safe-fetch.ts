@@ -88,9 +88,11 @@ function isPrivateIPv6(ip: string): boolean {
     return isPrivateIPv4(embeddedIPv4(g[6]!, g[7]!));
   if (g[0] === 0x2002) return isPrivateIPv4(embeddedIPv4(g[1]!, g[2]!));
 
-  if ((g[0]! & 0xffc0) === 0xfe80) return true; // link-local
-  if ((g[0]! & 0xfe00) === 0xfc00) return true; // unique local
-  if ((g[0]! & 0xff00) === 0xff00) return true; // multicast
+  // Public addresses are all handed out from 2000::/3. Everything else is
+  // link-local, unique local, site-local, multicast, a private NAT64 prefix or
+  // not in use, and naming only the ones we thought of missed two.
+  if ((g[0]! & 0xe000) !== 0x2000) return true;
+  if (g[0] === 0x2001 && g[1] === 0) return true; // Teredo, a tunnel to IPv4
   if (g[0] === 0x2001 && g[1] === 0x0db8) return true; // documentation
 
   return false;

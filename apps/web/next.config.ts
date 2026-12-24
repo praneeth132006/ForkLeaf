@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Nobody needs telling what this runs on.
+  poweredByHeader: false,
+
   /**
    * The floating "N" badge in the corner of every dev page.
    *

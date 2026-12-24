@@ -62,6 +62,16 @@ export interface AssistantPanelProps {
   onClose: () => void;
 }
 
+/**
+ * An answer's pictures are never fetched.
+ *
+ * A note can hold text somebody else wrote, and that text can ask the model to
+ * end its answer with an image whose address carries the rest of the note. The
+ * browser would send it the moment the answer was drawn, with nobody clicking
+ * anything. The description of the picture is still shown.
+ */
+const ANSWER_OPTIONS = { resolveImageSrc: () => "" };
+
 /** Openers that only make sense with a note, and read as things you would ask. */
 const STARTERS = [
   { label: "Summarise this note", prompt: "Summarise this note in five bullet points." },
@@ -620,7 +630,7 @@ export function AssistantPanel({
                 <div
                   className="fl-prose fl-assistant-answer text-[13px] break-words text-[var(--fl-text)]"
                   // Safe: `markdownToHtml` sanitises its output.
-                  dangerouslySetInnerHTML={{ __html: markdownToHtml(message.text) }}
+                  dangerouslySetInnerHTML={{ __html: markdownToHtml(message.text, ANSWER_OPTIONS) }}
                 />
               )}
 

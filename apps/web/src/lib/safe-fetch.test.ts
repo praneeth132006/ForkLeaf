@@ -154,3 +154,14 @@ describe("assertPublicUrl", () => {
     vi.doUnmock("node:dns/promises");
   });
 });
+
+describe("IPv6 addresses outside the public range", () => {
+  it.each(["fec0::1", "64:ff9b:1::7f00:1", "fe80::1", "fd00::1", "ff02::1", "100::1", "2001::1"])(
+    "refuses %s",
+    (address) => expect(isPrivateAddress(address, 6)).toBe(true),
+  );
+
+  it("still allows a public one", () => {
+    expect(isPrivateAddress("2606:4700:4700::1111", 6)).toBe(false);
+  });
+});
