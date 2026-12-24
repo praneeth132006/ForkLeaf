@@ -26,6 +26,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const APP_URL = new URL(process.env.FORKLEAF_URL || "https://www.forkleaf.in");
 const START_PATH = "/editor";
 const OFFLINE_PAGE = join(HERE, "offline.html");
+const ICON = join(HERE, "..", "build", "icon.png");
 
 /**
  * Hosts allowed to load inside the window, besides ForkLeaf itself.
@@ -70,6 +71,9 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     if (await moveToApplications()) return;
     if (app.isPackaged) app.setAsDefaultProtocolClient(SCHEME);
+    // Run from source, the app is Electron's own bundle, and macOS shows that
+    // bundle's logo: it ignores a window's `icon`. An installed app has its own.
+    if (!app.isPackaged) app.dock?.setIcon(ICON);
     Menu.setApplicationMenu(buildMenu());
     limitPermissions();
     createWindow();
@@ -120,7 +124,7 @@ function createWindow(path = START_PATH) {
     // The app's own dark background, so the window never flashes white while
     // the first page loads.
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#0b0b0c" : "#ffffff",
-    icon: join(HERE, "..", "build", "icon.png"),
+    icon: ICON,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

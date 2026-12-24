@@ -21,6 +21,12 @@ The favicon is `apps/web/src/app/icon.svg`, which Next.js picks up automatically
 `apps/web/src/app/apple-icon.png` is the touch icon. Both are copies of the files
 above — regenerate them together so the tab icon never drifts from the brand.
 
+The desktop app's `apps/desktop/build/icon.png` is a copy of
+`forkleaf-icon-1024.png`. Outside the rounded tile, the 1024 and 512 icons are
+transparent: Windows and Linux draw the file as it is, so white corners would
+show. The 180 icon is a full square with no transparency, because iOS rounds the
+corners itself and fills any gaps.
+
 ## Colours
 
 | Token        | Value     | Use                  |
