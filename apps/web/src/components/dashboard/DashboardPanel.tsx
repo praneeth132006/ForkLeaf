@@ -233,9 +233,9 @@ export function DashboardPanel({
   // the editor rather than leaving the person on the dashboard to find it.
   const connect = useCallback(
     async (workspace: Workspace) => {
-      await library.addWorkspace(workspace, { refresh: false });
+      const connected = await library.addWorkspace(workspace, { refresh: false });
       track("repo_connected");
-      router.push(`/editor?ws=${encodeURIComponent(workspace.id)}`);
+      router.push(`/editor?ws=${encodeURIComponent(connected.id)}`);
     },
     [library, router],
   );

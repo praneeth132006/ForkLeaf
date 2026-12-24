@@ -1008,6 +1008,33 @@ describe("listTreeSince", () => {
     expect(calls.some((call) => call.url.includes("git/trees"))).toBe(false);
   });
 
+  it("says so when the repository answers to another name now", async () => {
+    const url = "https://api.github.com/repos/octo/renamed/git";
+    const ask = (known: string | null, routes: Record<string, unknown>) =>
+      new GitHubClient({ token: "t", fetch: fakeGitHub(routes).fetchImpl }).listTreeSince(
+        repo,
+        known,
+      );
+    const renamed = { owner: "octo", repo: "renamed" };
+
+    expect(
+      await ask(null, {
+        "GET /repos/octo/notes/git/trees/heads%2Fmain?recursive=1": {
+          ...listing("head-sha"),
+          url: `${url}/trees/head-sha`,
+        },
+      }),
+    ).toMatchObject({ version: "head-sha", renamed });
+    expect(
+      await ask("head-sha", {
+        "GET /repos/octo/notes/git/ref/heads/main": {
+          url: `${url}/refs/heads/main`,
+          object: { sha: "head-sha" },
+        },
+      }),
+    ).toEqual({ version: "head-sha", unchanged: true, renamed });
+  });
+
   it("lists the new head when it has", async () => {
     const { fetchImpl } = fakeGitHub({
       "GET /repos/octo/notes/git/trees/head-sha?recursive=1": listing("head-sha"),

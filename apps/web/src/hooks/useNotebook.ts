@@ -11,7 +11,6 @@ import {
   type RemoteGateway,
 } from "@forkleaf/store";
 import {
-  workspaceId,
   compareTreeEntries,
   DEFAULT_SYNC_PREFERENCE,
   type LocalAsset,
@@ -48,6 +47,11 @@ import {
   ownedBy,
   visibleWorkspaces,
 } from "@/lib/workspaces";
+import {
+  idForRepository,
+  saveRepositoryRename,
+  withRepositoryRenamed,
+} from "@/lib/repository-rename";
 import { forgetLock, isPathLocked, lockedKey, renameLock, toggleLock } from "@/lib/locks";
 import { assetBlob, assetFrom, assetObjectUrl, blobAsBase64, isImagePath } from "@/lib/assets";
 import { entryFrom, pdfTextId } from "@/lib/pdf-index";
@@ -102,6 +106,8 @@ export interface NotebookState {
    * apart.
    */
   treeFor: string | null;
+  /** Bumped to read the open workspace again from the start. See the load effect. */
+  loads: number;
   /**
    * Every note the user currently has open, in tab order. Notes stay loaded
    * when you switch between them, so moving between two files you are editing
@@ -291,6 +297,7 @@ export function useNotebook(request: NotebookRequest = {}) {
     activeWorkspace: null,
     tree: [],
     treeFor: null,
+    loads: 0,
     openNotes: [],
     activePath: null,
     opening: null,
@@ -403,6 +410,25 @@ export function useNotebook(request: NotebookRequest = {}) {
         }
         const gateway: RemoteGateway =
           session.mode === "github" ? new GitHubGateway() : new LocalGateway();
+
+        // Renamed on GitHub: the new name goes on screen and into storage, and
+        // whatever is open stays open.
+        if (gateway instanceof GitHubGateway) {
+          gateway.onRenamed = (from, to) => {
+            void saveRepositoryRename(db, from, to)
+              .catch(() => {})
+              .then(() => {
+                if (cancelled) return;
+                setState((current) => ({
+                  ...current,
+                  workspaces: current.workspaces.map((w) => withRepositoryRenamed(w, from, to)),
+                  activeWorkspace:
+                    current.activeWorkspace &&
+                    withRepositoryRenamed(current.activeWorkspace, from, to),
+                }));
+              });
+          };
+        }
 
         const sync = new SyncEngine({ db, gateway });
         // Read through a ref rather than captured: signing in or out mid-
@@ -597,8 +623,12 @@ export function useNotebook(request: NotebookRequest = {}) {
   );
 
   // ── Load the tree whenever the workspace changes ────────────────────────
+  // Keyed on which workspace is open rather than on the object describing it:
+  // a repository renamed on GitHub is the same workspace, and starting over
+  // would replace the note being typed in with the copy last saved.
+  const activeId = state.activeWorkspace?.id;
   useEffect(() => {
-    const workspace = state.activeWorkspace;
+    const workspace = stateRef.current.activeWorkspace;
     const notes = repoRef.current;
     if (!workspace || !notes) return;
 
@@ -791,7 +821,7 @@ export function useNotebook(request: NotebookRequest = {}) {
     return () => {
       cancelled = true;
     };
-  }, [state.activeWorkspace, requested.path, requested.workspaceId, patch, rememberTabs]);
+  }, [activeId, state.loads, requested.path, requested.workspaceId, patch, rememberTabs]);
 
   // ── Flush pending changes when the connection returns ───────────────────
   useEffect(() => {
@@ -1589,6 +1619,7 @@ export function useNotebook(request: NotebookRequest = {}) {
     setState((previous) => ({
       ...previous,
       activeWorkspace: workspace,
+      loads: previous.loads + 1,
       openNotes: [],
       activePath: null,
       opening: null,
@@ -1628,7 +1659,7 @@ export function useNotebook(request: NotebookRequest = {}) {
 
       const next: Workspace = {
         ...current,
-        id: workspaceId(nextRepo),
+        id: idForRepository(nextRepo, await notes.listWorkspaces()),
         name: repo ? repo.repo : current.name,
         repo: nextRepo,
         lastOpenedAt: new Date().toISOString(),
@@ -1700,7 +1731,10 @@ export function useNotebook(request: NotebookRequest = {}) {
       const notes = repoRef.current;
       if (!notes) return;
 
-      const owned = ownedBy(workspace, sessionRef.current?.user?.id ?? null);
+      const id = workspace.isLocal
+        ? workspace.id
+        : idForRepository(workspace.repo, await notes.listWorkspaces());
+      const owned = ownedBy({ ...workspace, id }, sessionRef.current?.user?.id ?? null);
 
       await notes.addWorkspace(owned);
       if (gatewayRef.current instanceof GitHubGateway) {
@@ -1710,6 +1744,7 @@ export function useNotebook(request: NotebookRequest = {}) {
       patch({
         workspaces: [...state.workspaces.filter((w) => w.id !== owned.id), owned],
         activeWorkspace: owned,
+        loads: stateRef.current.loads + 1,
         openNotes: [],
         activePath: null,
         tree: [],

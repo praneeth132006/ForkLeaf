@@ -59,6 +59,7 @@ interface ApiRepo {
 }
 
 interface ApiRef {
+  url?: string;
   object: { sha: string };
 }
 
@@ -156,6 +157,7 @@ interface ApiTreeEntry {
 
 interface ApiTree {
   sha: string;
+  url?: string;
   tree: ApiTreeEntry[];
   truncated: boolean;
 }
@@ -1048,11 +1050,15 @@ export class GitHubClient {
 
   /** Resolves a branch name to its head commit SHA. */
   async getBranchHead(repo: RepoRef): Promise<string> {
+    return (await this.branchRef(repo)).object.sha;
+  }
+
+  private async branchRef(repo: RepoRef): Promise<ApiRef> {
     const { data } = await this.transport.request<ApiRef>(
       `/repos/${repo.owner}/${repo.repo}/git/ref/heads/${encodeURIComponent(repo.branch)}`,
     );
     if (!data) throw new GitHubError("not-found", `Branch ${repo.branch} not found`);
-    return data.object.sha;
+    return data;
   }
 
   /**
@@ -1096,22 +1102,36 @@ export class GitHubClient {
    *
    * With nothing known, the branch is read by name, and GitHub reports which
    * commit it answered for, so a first visit costs one request rather than two.
+   *
+   * `renamed` is the repository's name now, present only when it is not the
+   * one that was asked for. GitHub redirects old names without a word, and
+   * this is the only sign of it the caller gets.
    */
   async listTreeSince(
     repo: RepoRef,
     known: string | null,
     options: { include?: "notes" | "all" } = {},
-  ): Promise<{ version: string; tree: TreeNode[] } | { version: string; unchanged: true }> {
+  ): Promise<
+    ({ version: string; tree: TreeNode[] } | { version: string; unchanged: true }) & {
+      renamed?: { owner: string; repo: string };
+    }
+  > {
     if (known) {
-      const head = await this.getBranchHead(repo);
-      if (head === known) return { version: head, unchanged: true };
+      const ref = await this.branchRef(repo);
+      const head = ref.object.sha;
+      const renamed = renamedFrom(repo, ref.url);
+      if (head === known) return { version: head, unchanged: true, ...renamed };
       const tree = await this.recursiveTree(repo, head);
-      return { version: head, tree: this.nodesIn(repo, tree, options.include) };
+      return { version: head, tree: this.nodesIn(repo, tree, options.include), ...renamed };
     }
 
     // `heads/`, so a tag with the branch's name cannot be read instead.
     const tree = await this.recursiveTree(repo, encodeURIComponent(`heads/${repo.branch}`));
-    return { version: tree.sha, tree: this.nodesIn(repo, tree, options.include) };
+    return {
+      version: tree.sha,
+      tree: this.nodesIn(repo, tree, options.include),
+      ...renamedFrom(repo, tree.url),
+    };
   }
 
   /** One recursive listing, by commit or by encoded branch name. */
@@ -1928,4 +1948,15 @@ function sortTree(nodes: TreeNode[]): void {
   for (const node of nodes) {
     if (node.children) sortTree(node.children);
   }
+}
+
+/** The name in one of GitHub's own URLs, when it is not the name that was asked for. */
+function renamedFrom(
+  asked: RepoRef,
+  url: string | undefined,
+): { renamed?: { owner: string; repo: string } } {
+  const match = /\/repos\/([\w.-]+)\/([\w.-]+)\/git\//.exec(url ?? "");
+  if (!match) return {};
+  const [, owner, repo] = match as unknown as [string, string, string];
+  return owner === asked.owner && repo === asked.repo ? {} : { renamed: { owner, repo } };
 }

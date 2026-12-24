@@ -46,7 +46,10 @@ export interface RepoRef {
  * Users can have several and switch between them.
  */
 export interface Workspace {
-  /** Stable local id: `${owner}/${repo}@${branch}:${directory}`. */
+  /**
+   * Stable local id, spelled `${owner}/${repo}@${branch}:${directory}` when the
+   * repository was connected. It does not follow a rename; `repo` does.
+   */
   id: string;
   name: string;
   repo: RepoRef;

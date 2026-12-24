@@ -9,6 +9,12 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Renamed repositories are followed
+
+Renaming a repository on GitHub, or moving it to another owner, now updates its
+name in ForkLeaf by itself. Notes, unpushed changes, open tabs and settings stay
+where they were. Connecting it again no longer lists it twice.
+
 ### Large repositories open quickly
 
 The file list is now kept with the version it was read from, so opening a
