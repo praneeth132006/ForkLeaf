@@ -15,6 +15,8 @@ import {
   slugifyFilename,
   uniquePath,
   rewriteRelativeLinks,
+  retargetLinks,
+  aliasesOf,
   referencedPaths,
 } from "@forkleaf/markdown-engine";
 import type { LocalDatabase, RemoteGateway, TreeRecord } from "./ports";
@@ -740,14 +742,16 @@ export class NoteRepository {
     from: string,
     to: string,
     known: string[],
-  ): Promise<void> {
+  ): Promise<Map<string, string>> {
     const markdown = (path: string) => path.toLowerCase().endsWith(".md");
+    const moved = new Map<string, string>();
 
     const moving = await this.pathsUnder(workspaceId, from, known);
     await this.refuseCollisions(workspaceId, from, to, moving, known);
 
     for (const path of moving) {
       const target = `${to}${path.slice(from.length)}`;
+      moved.set(path, target);
 
       if (markdown(path)) {
         let note: Note | null = (await this.db.getNote(noteId(workspaceId, path))) ?? null;
@@ -772,6 +776,7 @@ export class NoteRepository {
         await this.sync.recordAssetMove(workspaceId, path, target);
       }
     }
+    return moved;
   }
 
   /**
@@ -820,6 +825,41 @@ export class NoteRepository {
       : stored.content;
     await this.sync.recordRename(freshNote, toPath, content);
     return { ...freshNote, id: noteId(freshNote.workspaceId, toPath), path: toPath };
+  }
+
+  /**
+   * Rewrites the links in other notes after something was renamed or moved.
+   *
+   * Works on the notes held on this device, which is every note that has been
+   * read here. Returns the ones that changed, as they now are.
+   */
+  async retargetLinks(
+    workspaceId: string,
+    moved: ReadonlyMap<string, string>,
+    /** Everything in the notebook now, so a short name is only used if unique. */
+    paths: readonly string[],
+    /** Notes on screen, whose text may be ahead of what is stored. */
+    open: readonly Note[] = [],
+  ): Promise<Note[]> {
+    const notes = new Map((await this.db.listNotes(workspaceId)).map((note) => [note.path, note]));
+    for (const note of open) if (notes.has(note.path)) notes.set(note.path, note);
+
+    const known = [...notes.values()].map((note) => ({
+      path: note.path,
+      title: deriveTitle(note.content, note.frontmatter.title, note.path),
+      aliases: aliasesOf(note.frontmatter),
+      content: note.content,
+    }));
+    const unread = paths
+      .filter((path) => isMarkdownPath(path) && !notes.has(path))
+      .map((path) => ({ path, title: deriveTitle("", undefined, path), content: "" }));
+
+    const changed: Note[] = [];
+    for (const [path, content] of retargetLinks([...known, ...unread], moved)) {
+      const note = notes.get(path)!;
+      changed.push(await this.saveNote(note, content, note.frontmatter));
+    }
+    return changed;
   }
 
   /** The path of every note held on this device for a workspace. */

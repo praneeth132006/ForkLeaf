@@ -9,6 +9,14 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Links that keep up, in every language
+
+Renaming or moving a note or a folder updates the links to it in your other
+notes and says how many changed. Links find a note by its `aliases` too, and by
+the end of its path, so `[[Archive/Index]]` survives an import into a folder.
+File names in Japanese, Hindi, Korean, Persian and other scripts keep their
+letters, and the word count reads them correctly.
+
 ### Rich view leaves the rest of the note alone
 
 Typing in Rich view used to rewrite the whole file: footnotes, callouts, HTML,

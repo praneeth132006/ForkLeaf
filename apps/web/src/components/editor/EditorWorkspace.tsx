@@ -2905,6 +2905,10 @@ export function EditorWorkspace() {
     loadNotes: loadNotesForSave,
   });
 
+  const sayRelinked = useCallback((count: number) => {
+    if (count > 0) setNotice(`Updated the links in ${count} ${count === 1 ? "note" : "notes"}.`);
+  }, []);
+
   const handleRename = useCallback(
     (path: string) => {
       const currentName = (path.split("/").pop() ?? path).replace(/\.mdx?$/i, "");
@@ -2920,14 +2924,16 @@ export function EditorWorkspace() {
             notebook.note?.path === path ? notebook.note : await notebook.openNoteAndReturn(path);
           if (!target) return;
 
-          await notebook.renameNote(
-            target,
-            joinPath(dirname(path), `${slugifyFilename(value)}${extname(path) || ".md"}`),
+          sayRelinked(
+            await notebook.renameNote(
+              target,
+              joinPath(dirname(path), `${slugifyFilename(value)}${extname(path) || ".md"}`),
+            ),
           );
         },
       });
     },
-    [notebook],
+    [notebook, sayRelinked],
   );
 
   /**
@@ -2960,7 +2966,7 @@ export function EditorWorkspace() {
       if (!note) return;
 
       try {
-        await notebook.renameNote(note, target);
+        sayRelinked(await notebook.renameNote(note, target));
         if (target !== wanted) {
           setNotice(`There was already a ${name} there, so this one is now ${target}.`);
         }
@@ -2968,7 +2974,7 @@ export function EditorWorkspace() {
         notebook.reportError(error instanceof Error ? error.message : "The note was not moved.");
       }
     },
-    [notebook],
+    [notebook, sayRelinked],
   );
 
   /**
@@ -3030,12 +3036,12 @@ export function EditorWorkspace() {
       if (target === path) return;
 
       try {
-        await notebook.renameFolder(path, target);
+        sayRelinked(await notebook.renameFolder(path, target));
       } catch (error: unknown) {
         notebook.reportError(error instanceof Error ? error.message : "The folder was not moved.");
       }
     },
-    [notebook],
+    [notebook, sayRelinked],
   );
 
   const handleRenameFolder = useCallback(
@@ -3053,11 +3059,11 @@ export function EditorWorkspace() {
           if (!name || name === currentName) return;
 
           const parent = path.split("/").slice(0, -1).join("/");
-          await notebook.renameFolder(path, parent ? `${parent}/${name}` : name);
+          sayRelinked(await notebook.renameFolder(path, parent ? `${parent}/${name}` : name));
         },
       });
     },
-    [notebook],
+    [notebook, sayRelinked],
   );
 
   /**

@@ -206,6 +206,25 @@ describe("the same notebook in another tab", () => {
   });
 });
 
+describe("renaming a note", () => {
+  it("brings links in other notes along, on screen and in storage", async () => {
+    await db.putNote(saved("old-name.md"));
+    await db.putNote({ ...saved("a.md"), content: "See [[old name]]." });
+    const notebook = await start();
+    await act(() => notebook.current.openNote("a.md"));
+
+    let changed = 0;
+    await act(async () => {
+      const note = (await db.getNote(`${WS}::old-name.md`))!;
+      changed = await notebook.current.renameNote(note, "new-name.md");
+    });
+
+    expect(changed).toBe(1);
+    expect(notebook.current.note?.content).toBe("See [[new-name]].");
+    expect((await db.getNote(`${WS}::a.md`))?.content).toBe("See [[new-name]].");
+  });
+});
+
 describe("coming back to a notebook", () => {
   it("shows saved tabs and the folders without waiting for GitHub", async () => {
     await db.putNote(saved("b.md"));

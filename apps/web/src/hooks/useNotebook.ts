@@ -1425,10 +1425,31 @@ export function useNotebook(request: NotebookRequest = {}) {
 
   const deleteNote = useCallback(async (note: Note) => deleteNoteAt(note.path), [deleteNoteAt]);
 
-  const renameNote = useCallback(
-    async (note: Note, toPath: string) => {
+  /**
+   * Points the notebook's links at where things are now, and answers with how
+   * many notes that changed. A failure leaves links to mend by hand, which is
+   * no reason to say the rename itself failed.
+   */
+  const followMove = useCallback(
+    async (moved: ReadonlyMap<string, string>, paths: string[]): Promise<number> => {
       const notes = repoRef.current;
-      if (!notes) return;
+      const workspace = stateRef.current.activeWorkspace;
+      if (!notes || !workspace) return 0;
+      const open = stateRef.current.openNotes;
+      const changed = await notes
+        .retargetLinks(workspace.id, moved, paths, open)
+        .catch(() => [] as Note[]);
+      for (const note of changed) patchOpenNote(note.path, note);
+      return changed.length;
+    },
+    [patchOpenNote],
+  );
+
+  /** Resolves to how many other notes had a link brought up to date. */
+  const renameNote = useCallback(
+    async (note: Note, toPath: string): Promise<number> => {
+      const notes = repoRef.current;
+      if (!notes) return 0;
 
       // Throws when another note has that name, which the caller says out loud.
       const renamed = await notes.renameNote(note, toPath, { taken: collectPaths(state.tree) });
@@ -1444,8 +1465,9 @@ export function useNotebook(request: NotebookRequest = {}) {
       );
       const activePath = state.activePath === note.path ? renamed.path : state.activePath;
 
+      const tree = insertIntoTree(removeFromTree(state.tree, note.path), toPath);
       patch({
-        tree: insertIntoTree(removeFromTree(state.tree, note.path), toPath),
+        tree,
         openNotes: open,
         activePath,
       });
@@ -1457,9 +1479,10 @@ export function useNotebook(request: NotebookRequest = {}) {
       putTreeOrder(withPathRenamed(state.treeOrder, note.path, renamed.path));
 
       if (state.activeWorkspace) rememberTabs(state.activeWorkspace.id, open, activePath);
-      return renamed;
+      return followMove(new Map([[note.path, renamed.path]]), collectPaths(tree));
     },
     [
+      followMove,
       state.tree,
       state.openNotes,
       state.activePath,
@@ -1640,12 +1663,12 @@ export function useNotebook(request: NotebookRequest = {}) {
    * because nothing is left in it.
    */
   const renameFolder = useCallback(
-    async (from: string, to: string) => {
+    async (from: string, to: string): Promise<number> => {
       const source = normaliseFolder(from);
       const target = normaliseFolder(to);
       const notes = repoRef.current;
       const workspace = state.activeWorkspace;
-      if (!notes || !workspace || !source || !target || source === target) return;
+      if (!notes || !workspace || !source || !target || source === target) return 0;
 
       patch({ busy: "Renaming folder…" });
       try {
@@ -1654,7 +1677,8 @@ export function useNotebook(request: NotebookRequest = {}) {
         // and left their `assets` directory behind at the old path — a folder
         // that had been "moved" was still half there on github.com, and the
         // images every note in it used were in the half that stayed.
-        await notes.moveFolderContents(workspace.id, source, target, collectPaths(state.tree));
+        const paths = collectPaths(state.tree);
+        const everything = await notes.moveFolderContents(workspace.id, source, target, paths);
 
         putEmptyFolders(
           state.emptyFolders.map((folder) =>
@@ -1708,6 +1732,10 @@ export function useNotebook(request: NotebookRequest = {}) {
         }
 
         await refreshTree();
+        return await followMove(
+          everything,
+          paths.map((path) => everything.get(path) ?? path),
+        );
       } finally {
         patch({ busy: null });
       }
@@ -1730,6 +1758,7 @@ export function useNotebook(request: NotebookRequest = {}) {
       putLocked,
       rememberTabs,
       refreshTree,
+      followMove,
       patch,
     ],
   );
