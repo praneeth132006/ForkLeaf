@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useSyncExternalStore } from "react";
+import { readListMarker, writeListMarker } from "@/lib/list-marker";
 import { AnalyticsSetting } from "@/components/AnalyticsConsent";
 import { Dialog } from "@/components/Dialog";
 import { usePalette, useTheme } from "@/hooks/useTheme";
@@ -79,6 +80,7 @@ export function SettingsDialog({
   const keeping = useSyncExternalStore(onKeepsNotebook, keepsNotebook, () => true);
   const simple = useSyncExternalStore(onSimpleMode, simpleMode, () => false);
   const [scheduler, setScheduler] = useState<Scheduler>(readScheduler);
+  const [bullet, setBullet] = useState(readListMarker);
   const [places, setPlaces] = useState({ templates: templateFolder(), journal: journalFolder() });
   const choosePlace = (which: "templates" | "journal", folder: string) => {
     setNoteFolder(which, folder);
@@ -151,6 +153,19 @@ export function SettingsDialog({
             label="Underline terms my notes define"
             on={glossary.on}
             onChange={glossary.toggle}
+          />
+          <Choice
+            label="Bullets in a note's first list"
+            value={bullet}
+            options={[
+              { value: "-", label: "- dash" },
+              { value: "*", label: "* star" },
+              { value: "+", label: "+ plus" },
+            ]}
+            onChange={(value) => {
+              writeListMarker(value);
+              setBullet(value);
+            }}
           />
           <Folder
             label="Folder for templates"

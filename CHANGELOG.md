@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Lists keep their bullets
+
+A list written with * or + stays that way when you change it in Rich view. Settings has the bullet for a note's first list.
+
 ### Hide parts of a picture
 
 Cover the labels on a picture, and each one becomes a flashcard that shows the picture with that part hidden. The boxes move with the note.

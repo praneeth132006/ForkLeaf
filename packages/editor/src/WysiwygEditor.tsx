@@ -63,6 +63,7 @@ import { caretBelow, CARET_ROOM, keepCaretInView } from "./caret";
 import { type ActionContext } from "./insert-actions";
 import { rememberBlock } from "./block-recents";
 import { useMenuAria } from "./menu-aria";
+import { listMarkerFor } from "./list-marker";
 import { filterSlashItems, groupSlashItems, insertTextOf, type SlashItem } from "./slash-items";
 
 /**
@@ -75,6 +76,7 @@ function markdownStorage(editor: Editor) {
     editor.storage as unknown as {
       markdown: MarkdownStorage & {
         serializer: { serialize: (content: unknown) => string };
+        options: { bulletListMarker: string };
         parser: {
           parse: (markdown: string) => string;
           md: { parse: (markdown: string, env: object) => BlockToken[] };
@@ -96,7 +98,7 @@ export function markdownOf(editor: Editor): string {
 }
 
 function sourceKeeperFor(editor: Editor): SourceKeeper {
-  const { serializer, parser } = markdownStorage(editor);
+  const { serializer, parser, options } = markdownStorage(editor);
   const reader = ProseDOMParser.fromSchema(editor.schema);
   return new SourceKeeper({
     tokens: (markdown) => parser.md.parse(markdown, {}),
@@ -107,7 +109,10 @@ function sourceKeeperFor(editor: Editor): SourceKeeper {
       );
       return [...reader.parse(html.body).children];
     },
-    write: (nodes) => serializer.serialize(editor.schema.topNodeType.create(null, nodes)),
+    write: (nodes, source) => {
+      options.bulletListMarker = listMarkerFor(source);
+      return serializer.serialize(editor.schema.topNodeType.create(null, nodes));
+    },
   });
 }
 

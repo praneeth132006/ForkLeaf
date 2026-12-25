@@ -196,6 +196,12 @@ describe("what Rich view writes for something new", () => {
     expect(note.saved()).toBe("one $x_1$ costs $5-$10 ");
   });
 
+  it("keeps the bullets a list is written with", async () => {
+    const note = await mount("* milk\n* eggs\n\nend");
+    note.type("eggs", "!");
+    expect(note.saved()).toBe("* milk\n* eggs!\n\nend");
+  });
+
   it("gives a checkbox only to the items that have one", async () => {
     const note = await mount("- milk\n- [ ] eggs\n- [x] flour\n\nend");
     expect(note.editor.view.dom.querySelectorAll('input[type="checkbox"]')).toHaveLength(2);

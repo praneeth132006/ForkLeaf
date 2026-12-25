@@ -27,8 +27,8 @@ export interface SourceReader {
   tokens: (markdown: string) => BlockToken[];
   /** The top-level nodes a piece of markdown becomes on its own. */
   nodes: (markdown: string) => ProseNode[];
-  /** Markdown for some nodes that have no original text. */
-  write: (nodes: ProseNode[]) => string;
+  /** Markdown for some nodes that have no original text, in the manner of the file. */
+  write: (nodes: ProseNode[], source: string) => string;
 }
 
 interface Unit {
@@ -100,7 +100,7 @@ export class SourceKeeper {
     };
     const flush = (next: number) => {
       if (changed.length === 0) return;
-      const text = this.reader.write(changed).replace(/^\n+|\n+$/g, "");
+      const text = this.reader.write(changed, this.source).replace(/^\n+|\n+$/g, "");
       if (text) {
         // The blocks this stands in for, when it plainly replaces them: then
         // what separated them from their neighbours still applies.
