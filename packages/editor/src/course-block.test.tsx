@@ -63,6 +63,23 @@ describe("a course in the note", () => {
     expect(await screen.findByText(/Every lesson is done/)).toBeTruthy();
   });
 
+  it("makes a folder and its first lesson when there is none", async () => {
+    const course: CourseBridge = {
+      ...bridge({ lessons: [], quiz: [] }),
+      folders: async () => [],
+      currentFolder: () => null,
+      createFolder: vi.fn(async (name: string) => name),
+      addLesson: vi.fn(),
+    };
+    await mount("```course\nfolder:\n```", course);
+    fireEvent.change(await screen.findByLabelText("Name of a new folder"), {
+      target: { value: "physics" },
+    });
+    fireEvent.click(screen.getByText("New folder"));
+    fireEvent.click(await screen.findByText("Add the first lesson"));
+    expect(course.addLesson).toHaveBeenCalledWith("physics");
+  });
+
   it("opens a lesson", async () => {
     const course = bridge();
     await mount(BLOCK, course);

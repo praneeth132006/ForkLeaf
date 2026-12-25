@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Courses
+
+With no folders yet, a course block lets you make one and add its first lesson.
+
 ### Diagrams and code blocks
 
 Save a diagram as a PNG or SVG from its corner. Signed out, a code block says “Sign in to run” instead of failing after you press Run.

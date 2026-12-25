@@ -2209,6 +2209,7 @@ export function EditorWorkspace() {
 
   /** A course block turns a folder's notes into ordered lessons with a quiz. */
   const treeForCourse = notebook.tree;
+  const { createFolder: makeCourseFolder, createNote: makeLesson } = notebook;
   const courseStore = useMemo(
     () =>
       workspace
@@ -2224,10 +2225,20 @@ export function EditorWorkspace() {
                   content: entry.content,
                 })),
             openNote: openNoteForCanvas,
+            createFolder: async (name: string) => (await makeCourseFolder(name)) ?? null,
+            addLesson: (folder: string) => void makeLesson("Lesson 1", folder),
             currentFolder: () => currentFolder || null,
           }
         : null,
-    [workspace, treeForCourse, allNotesForCanvas, openNoteForCanvas, currentFolder],
+    [
+      workspace,
+      treeForCourse,
+      allNotesForCanvas,
+      openNoteForCanvas,
+      currentFolder,
+      makeCourseFolder,
+      makeLesson,
+    ],
   );
   const courseBridge = useCourseBridge(courseStore);
 

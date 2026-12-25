@@ -14,6 +14,8 @@ export interface CourseStore {
   folders: () => readonly string[];
   allNotes: () => Promise<readonly LessonSource[]>;
   openNote: (path: string) => void;
+  createFolder: (name: string) => Promise<string | null>;
+  addLesson: (folder: string) => void;
   /** The folder of the note being edited, or null at the top of the notebook. */
   currentFolder: () => string | null;
 }
@@ -55,6 +57,8 @@ export function useCourseBridge(store: CourseStore | null): CourseBridge | undef
           })),
         };
       },
+      createFolder: async (name) => (await storeRef.current?.createFolder(name)) ?? null,
+      addLesson: (folder) => storeRef.current?.addLesson(folder),
       open: (path) => storeRef.current?.openNote(path),
       currentFolder: () => storeRef.current?.currentFolder() ?? null,
     };
