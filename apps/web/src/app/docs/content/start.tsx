@@ -94,10 +94,10 @@ export function GettingStarted() {
           audiences, no copy-paste.
         </LI>
         <LI>
-          <strong>Capture a web page as a source</strong> — command palette. Records the address,
-          the moment you read it, and an archived copy from the Wayback Machine, written into the
-          note as an ordinary blockquote. A cited page that later disappears is still readable,
-          which is the difference between a citation and a dead link.
+          <strong>Capture a web page as a source</strong> — in ⌘K. Records the address, the moment
+          you read it, and an archived copy from the Wayback Machine, written into the note as an
+          ordinary blockquote. A cited page that later disappears is still readable, which is the
+          difference between a citation and a dead link.
         </LI>
         <LI>
           <strong>Link a note to the file it describes</strong> — write{" "}

@@ -121,9 +121,8 @@ export function Reading() {
       <UL>
         <LI>
           <strong>The document button</strong> beside <strong>New Note</strong> in the sidebar, or{" "}
-          <strong>Open a PDF…</strong> in the command palette (<Code>⌘K</Code>). Chromium browsers
-          only — Firefox and Safari have no file picker ForkLeaf can use, which is why the next one
-          exists.
+          <strong>Open a PDF…</strong> in search (<Code>⌘K</Code>). Chromium browsers only — Firefox
+          and Safari have no file picker ForkLeaf can use, which is why the next one exists.
         </LI>
         <LI>
           <strong>Drag one onto the window.</strong> Works in every browser.
@@ -162,9 +161,9 @@ export function Reading() {
           just this once.
         </LI>
         <LI>
-          <strong>Open PDFs beside the note instead</strong> in the command palette — from now on.
-          The setting is remembered on this device, and <strong>Open in tab</strong> in the
-          reader&rsquo;s own header gives the room back when you want it.
+          <strong>Open PDFs beside the note instead</strong> in ⌘K — from now on. The setting is
+          remembered on this device, and <strong>Open in tab</strong> in the reader&rsquo;s own
+          header gives the room back when you want it.
         </LI>
       </UL>
       <P>
@@ -266,7 +265,7 @@ export function Reading() {
       </P>
       <P>
         The padlock in the editor header locks the note on screen. <Code>⌘⇧L</Code> does the same,
-        and so does <strong>Lock this note against editing</strong> in the command palette.
+        and so does <strong>Lock this note against editing</strong> in ⌘K.
       </P>
 
       <H3 id="locking-what">What a lock stops</H3>
