@@ -17,34 +17,41 @@ const JOBS: { name: string; title: string; href: string }[] = [
 
 export function Toolkit() {
   return (
-    <section id="toolkit" className="fl-anchor mx-auto w-full max-w-6xl px-6 py-24">
-      <SectionHeading
-        eyebrow="The toolkit"
-        title="And everything around the writing"
-        body="All of it is in the app today. Notes, study and export work without an account; GitHub adds backup, history and publishing."
-      />
-      <ul className="mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <section
+      id="toolkit"
+      className="fl-anchor mx-auto grid w-full max-w-6xl gap-12 fl-gutter py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
+    >
+      <div>
+        <SectionHeading
+          title="And everything around the writing"
+          body="All of it is in the app today. Notes, study and export work without an account; GitHub adds backup, history and publishing."
+        />
+        <Link href="/features" className="fl-btn fl-btn-ghost mt-8 !rounded-full !px-6">
+          See every feature
+        </Link>
+      </div>
+
+      <ul className="border-t border-[var(--fl-border)]">
         {JOBS.map((job) => (
-          <li key={job.name}>
+          <li key={job.name} className="border-b border-[var(--fl-border)]">
             <Link
               href={job.href}
-              className="fl-card block h-full p-5 transition-colors hover:border-[var(--fl-border-strong)]"
+              className="group grid items-baseline gap-x-6 gap-y-1 py-5 sm:grid-cols-[10rem_minmax(0,1fr)_auto]"
             >
-              <span className="block text-[12px] font-semibold uppercase tracking-[0.16em] text-[var(--fl-accent)]">
+              <span className="font-display font-medium text-[1.6rem] leading-none tracking-[-0.03em] text-[var(--fl-text)] transition-colors group-hover:text-[var(--fl-accent)]">
                 {job.name}
               </span>
-              <span className="mt-2 block text-[15.5px] font-medium leading-snug text-[var(--fl-text)]">
-                {job.title}
+              <span className="text-[16px] text-[var(--fl-muted)]">{job.title}</span>
+              <span
+                aria-hidden="true"
+                className="hidden text-[var(--fl-muted)] transition-transform group-hover:translate-x-1 group-hover:text-[var(--fl-accent)] sm:block"
+              >
+                →
               </span>
             </Link>
           </li>
         ))}
       </ul>
-      <p className="mt-8 text-center">
-        <Link href="/features" className="fl-btn fl-btn-ghost !rounded-full !px-6">
-          See every feature
-        </Link>
-      </p>
     </section>
   );
 }

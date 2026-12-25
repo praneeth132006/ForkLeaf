@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { DesktopTarget } from "@/lib/desktop-download";
 
 /**
- * The desktop app, offered under the hero's buttons.
+ * The desktop app, offered under the hero's preview.
  *
  * One link for the computer the visitor is on, and the others beside it in
  * small type. Which computer that is can only be told in the browser, so the

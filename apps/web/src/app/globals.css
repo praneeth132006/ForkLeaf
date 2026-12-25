@@ -5,21 +5,16 @@
 @source "../../../../packages/editor/src/**/*.{ts,tsx}";
 
 /* ── Type scale ────────────────────────────────────────────────────────────
-   Four faces, each with one job. Instrument Sans carries the interface;
-   Instrument Serif the display headings, deliberately only used large because
-   it has a single weight and reads as a voice rather than a system; JetBrains
-   Mono the code; and Newsreader the documents themselves — see `--font-reading`
-   below. */
+   Two faces. Hanken Grotesk carries everything that is read, and JetBrains
+   Mono the code. Display headings and documents have names of their own so
+   either can change without hunting for it. */
 @theme {
-  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --font-sans: var(--font-hanken-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 
-  /* The face notes are written and read in, distinct from the chrome around
-     them. A text serif with real optical sizing, so a paragraph and a heading
-     are drawn with different contrast rather than one being a scaled copy of
-     the other. */
-  --font-reading: var(--font-newsreader), ui-serif, Georgia, "Times New Roman", serif;
+  /* The face notes are written and read in. */
+  --font-reading: var(--font-sans);
 
   /* ── Corner radius ──────────────────────────────────────────────────────
      Tailwind's own scale, softened by roughly half a step throughout.
@@ -41,11 +36,10 @@
    Every component references these semantic tokens rather than raw hex, so
    the two blocks below re-theme the entire app.
 
-   The dark theme is the reference design: true black, with a muted slate-blue
-   accent that carries emphasis without shouting — a notes app is somewhere
-   people sit for an hour, and a saturated accent is exhausting at that length.
-   Light mode is the same relationships inverted, with the slate darkened to
-   stay legible on white. */
+   The dark theme is the reference design: true black, with one clear
+   ocean blue for emphasis and nothing else competing with it. Light is fitted
+   to it, never the other way round: the same blue at its deep
+   end for the accent and the text, on paper with a breath of sea glass in it. */
 :root {
   /* The surface ramp.
 
@@ -54,53 +48,59 @@
      the hairline was doing all of the separating on its own. Widened so the
      steps read as steps: a panel is now distinguishable from the page with
      the border covered up. */
-  --fl-bg: #fbfbf8;
+  --fl-bg: #f4f8f8;
   --fl-surface: #ffffff;
-  --fl-elevated: #eff1ea;
+  --fl-elevated: #e7eef0;
   /* Hairlines have to be *seen*. These were #e4e6e0 / #cfd3ca, which on a
      white card is a border you find by squinting — and the dark pair was
      worse. Raised until every panel, field and dialog edge reads at a glance
      without turning the page into a grid. */
-  --fl-border: #d2d6cb;
-  --fl-border-strong: #b0b5a8;
+  --fl-border: #cbd7db;
+  --fl-border-strong: #a2b3ba;
   /* The edge of something to type in or tick. Three to one against the page,
      so the field can be found without the words inside it. */
-  --fl-field: #868c7f;
+  --fl-field: #72858d;
   /* Lines that carry meaning rather than separate surfaces: a diagram's
      outlines and arrows. Close to body text, because an arrow you cannot
      follow is not an arrow. */
-  --fl-ink-line: #5a6156;
-  --fl-text: #12150f;
-  --fl-muted: #63695f;
+  --fl-ink-line: #4d5a6b;
+  --fl-text: #111927;
+  --fl-muted: #546070;
 
   /* The accent carries one job: marking the single thing on a screen worth
-     pressing. The old pair was desaturated far enough that the primary
-     button read as grey, and a primary action that does not look primary is
-     not one. One notch of chroma, no more — this is still a surface people
-     sit in front of for an hour. Contrast is 6.76:1 either way against
-     white, so the button and its label both clear AA. */
-  --fl-accent: #2f5f87;
-  --fl-accent-hover: #26506f;
+     pressing. 5.6:1 on the page, 6:1 under its own label. */
+  --fl-accent: #0a66a8;
+  --fl-accent-hover: #085289;
   --fl-accent-contrast: #ffffff;
-  --fl-accent-soft: rgba(47, 95, 135, 0.12);
+  --fl-accent-soft: rgba(10, 102, 168, 0.1);
   /* Selected text, which has to be *seen* — `--fl-accent-soft` is a tint for
      hover states, and at a tenth of an opacity it left a selection you had to
      hunt for. Strong enough to read at a glance, light enough to keep the text
      on top of it legible. */
-  --fl-selection: rgba(47, 95, 135, 0.32);
+  --fl-selection: rgba(64, 150, 214, 0.3);
 
-  --fl-warn: #a76a0a;
+  --fl-warn: #98600a;
   --fl-danger: #c2372d;
   /* Work that has safely landed — saved, synced, committed. The one green in
      the palette, and the only place the leaf in the name is answered by
      anything on screen. Kept for state, never for decoration. */
-  --fl-ok: #3f7d53;
+  --fl-ok: #2a724e;
 
-  --fl-inverse-bg: #0a0c0a;
-  --fl-inverse-text: #e9ece7;
+  --fl-inverse-bg: #0b111c;
+  --fl-inverse-text: #eef2f6;
 
-  --fl-shadow: 0 1px 2px rgba(18, 21, 15, 0.05), 0 8px 24px -12px rgba(18, 21, 15, 0.14);
-  --fl-shadow-lg: 0 2px 4px rgba(18, 21, 15, 0.06), 0 24px 48px -20px rgba(18, 21, 15, 0.22);
+  --fl-shadow: 0 1px 2px rgba(17, 25, 39, 0.05), 0 8px 24px -12px rgba(17, 25, 39, 0.14);
+  --fl-shadow-lg: 0 2px 4px rgba(17, 25, 39, 0.06), 0 24px 48px -20px rgba(17, 25, 39, 0.22);
+
+  /* The branches on the home page, and the deep panels they run past. The main
+     line is the accent, so it follows the colour a reader picks; the branches
+     only have to be told apart. */
+  --fl-line-a: var(--fl-accent);
+  --fl-line-b: #2f9e8a;
+  --fl-line-c: #e58a66;
+  --fl-line-d: #8f80d8;
+  --fl-line-e: #d8a53a;
+  --fl-plate: color-mix(in oklab, var(--fl-accent) 68%, #04142b);
 
   color-scheme: light;
 }
@@ -122,12 +122,12 @@
   --fl-muted: #949494;
 
   /* Same reasoning as the light pair: enough blue left in it to be a colour
-     rather than another grey. 7.66:1 on the panel surface. */
-  --fl-accent: #7fa8d4;
-  --fl-accent-hover: #9bbde2;
-  --fl-accent-contrast: #08111c;
-  --fl-accent-soft: rgba(127, 168, 212, 0.15);
-  --fl-selection: rgba(127, 168, 212, 0.4);
+     rather than another grey. 8.7:1 on the panel surface. */
+  --fl-accent: #6fb7ee;
+  --fl-accent-hover: #8dc7f3;
+  --fl-accent-contrast: #06121c;
+  --fl-accent-soft: rgba(111, 183, 238, 0.14);
+  --fl-selection: rgba(111, 183, 238, 0.36);
 
   --fl-warn: #d4b94f;
   --fl-danger: #d4544f;
@@ -138,6 +138,14 @@
 
   --fl-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 8px 24px -12px rgba(0, 0, 0, 0.9);
   --fl-shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.7), 0 24px 48px -20px rgba(0, 0, 0, 1);
+
+  /* See the light theme's note. Copper is the one warm line. */
+  --fl-line-a: var(--fl-accent);
+  --fl-line-b: #62c4a6;
+  --fl-line-c: #e08f63;
+  --fl-line-d: #a994e6;
+  --fl-line-e: #d9b45c;
+  --fl-plate: color-mix(in oklab, var(--fl-accent) 20%, #04142b);
 
   color-scheme: dark;
 }
@@ -181,12 +189,15 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Instrument Sans reads loose at display sizes; a touch of negative tracking
-   keeps large headings tight next to the serif. */
-h1,
-h2,
-h3 {
-  letter-spacing: -0.018em;
+/* Hanken Grotesk reads loose at display sizes; a touch of negative tracking
+   keeps large headings tight. In the base layer, so a heading that sets its own
+   tracking gets it. */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.022em;
+  }
 }
 
 /* Visible focus for keyboard users, suppressed for mouse clicks.
@@ -316,6 +327,108 @@ svg {
   min-height: 0;
 }
 
+/* The editor is one page on one background. The note is the only raised
+   surface; the notes list and the side panel lie on the background beside it.
+   Each is a card again when it is a drawer over the note, and needs an edge. */
+.fl-page {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+@media (min-width: 768px) {
+  .fl-rail-left {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+}
+
+@media (min-width: 1200px) {
+  .fl-rail-right {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+}
+
+/* A column that waits outside the window until the mouse reaches its edge, then
+   slides over the note as a card. Declared after the rails, which it undoes. */
+@media (min-width: 768px) {
+  .fl-peek {
+    position: fixed;
+    inset-block: 0.5rem;
+    z-index: 40;
+    background: var(--fl-surface);
+    border-color: var(--fl-border);
+    box-shadow: var(--fl-shadow-lg);
+  }
+
+  .fl-peek-left {
+    left: 0.5rem;
+    visibility: hidden;
+    transform: translateX(calc(-100% - 1.5rem));
+    transition:
+      transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0s 200ms;
+  }
+
+  .fl-peek-left.fl-peek-out {
+    visibility: visible;
+    transform: none;
+    transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .fl-peek-right {
+    right: 0.5rem;
+    animation: fl-peek-right 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes fl-peek-right {
+  from {
+    transform: translateX(calc(100% + 1.5rem));
+  }
+}
+
+/* The branch beside a note names a commit when it is pointed at, and all of
+   them at once where there is room between them. */
+.fl-note-branch {
+  animation: fl-fade-in 200ms ease;
+}
+
+.fl-commit-name {
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.fl-note-branch[data-roomy]:hover .fl-commit-name,
+.fl-note-branch button:hover .fl-commit-name,
+.fl-note-branch button:focus-visible .fl-commit-name {
+  opacity: 1;
+}
+
+.fl-note-branch button:hover .fl-commit-name {
+  color: var(--fl-text);
+}
+
+@keyframes fl-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fl-peek-left,
+  .fl-peek-left.fl-peek-out {
+    transition: none;
+  }
+
+  .fl-peek-right,
+  .fl-note-branch {
+    animation: none;
+  }
+}
+
 /* ── Reusable surfaces ─────────────────────────────────────────────────────
    A small set of classes so the same card/button/input treatment is not
    re-derived from utilities in a dozen components and then drifting apart. */
@@ -437,6 +550,17 @@ select:focus-visible {
   border-color: var(--fl-field);
 }
 
+/* Browsers draw their own arrow hard against a dropdown's right edge, and take
+   no notice of its padding. One arrow, drawn here, with room on both sides. */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23808a96' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.625rem center !important;
+  background-size: 0.75rem !important;
+  padding-inline-end: 1.875rem !important;
+}
+
 /* Nothing to press is smaller than a fingertip on a touch screen. */
 @media (pointer: coarse) {
   .fl-btn,
@@ -454,6 +578,25 @@ select:focus-visible {
   }
 }
 
+/* A picture made for one theme. */
+.fl-only-dark,
+[data-theme="dark"] .fl-only-light {
+  display: none;
+}
+
+[data-theme="dark"] .fl-only-dark {
+  display: contents;
+}
+
+/* The wash of accent inside an icon's shape. */
+.fl-tint {
+  fill: color-mix(in srgb, var(--fl-accent) 18%, transparent);
+}
+
+[data-theme="dark"] .fl-tint {
+  fill: color-mix(in srgb, var(--fl-accent) 26%, transparent);
+}
+
 /* Faint dot grid behind the landing hero. Purely decorative. */
 .fl-dotgrid {
   background-image: radial-gradient(circle at 1px 1px, var(--fl-border-strong) 1px, transparent 0);
@@ -464,21 +607,19 @@ select:focus-visible {
    Shared by the preview pane, the WYSIWYG surface and the HTML export, so a
    note looks the same however it is being viewed. */
 .fl-prose {
-  /* The one place the reading face is used. `.fl-prose` is shared by the
+  /* The reading face. `.fl-prose` is shared by the
      rich-text surface, the preview pane and the HTML export, so a note is set
      in the same type however it is being looked at — including after it leaves
      the app. */
   font-family: var(--font-reading);
-  font-optical-sizing: auto;
   color: var(--fl-text);
   line-height: 1.7;
-  /* Slightly larger than the sans it replaced: a serif at the same nominal
-     size reads smaller, because its lowercase is shorter relative to the em. */
-  font-size: calc(1.125rem * var(--fl-reading-scale, 1));
+  /* A step up from the interface: this is the text somebody sits with. */
+  font-size: calc(1.0625rem * var(--fl-reading-scale, 1));
 }
 
 /* Interface type inside a document stays interface type. Code is code, and a
-   task-list checkbox is a control — neither belongs in a reading serif. */
+   task-list checkbox is a control — neither is set as prose. */
 .fl-prose code,
 .fl-prose pre,
 .fl-prose kbd,
@@ -907,6 +1048,14 @@ select:focus-visible {
   border: none;
   border-top: 1px solid var(--fl-border);
   margin: 2rem 0;
+}
+
+/* Selected, a divider is still a line. The outline every other block gets
+   drew a long empty box around something one pixel tall. */
+.fl-prose hr.ProseMirror-selectednode {
+  outline: none;
+  border-top-color: var(--fl-accent);
+  box-shadow: 0 1px 0 var(--fl-accent);
 }
 
 /* A formula in Rich view, and the box its TeX is edited in. */
@@ -1512,6 +1661,244 @@ summary.fl-callout-title {
 
 .fl-scrollbar-none::-webkit-scrollbar {
   display: none;
+}
+
+/* ── The hero's backdrop ───────────────────────────────────────────────────
+   The page's own background washed with sea glass, deepest behind the product
+   and gone again before the next section starts. */
+.fl-hero {
+  --fl-hero-wash: color-mix(in oklab, var(--fl-accent) 14%, var(--fl-bg));
+  background: linear-gradient(
+    to bottom,
+    var(--fl-bg),
+    var(--fl-hero-wash) 62%,
+    var(--fl-hero-wash) 74%,
+    var(--fl-bg)
+  );
+}
+
+/* Black swallows a tint that would show on paper. */
+[data-theme="dark"] .fl-hero {
+  --fl-hero-wash: color-mix(in oklab, var(--fl-accent) 34%, var(--fl-bg));
+}
+
+/* The accent at full depth, for a section that should stand out. Mixed from it, so a plate follows the colour the reader picked. */
+.fl-plate {
+  --fl-plate-text: #f6f9fc;
+  --fl-plate-muted: rgba(246, 249, 252, 0.8);
+  --fl-plate-line: rgba(246, 249, 252, 0.45);
+  background: radial-gradient(
+    120% 90% at 50% 0%,
+    color-mix(in oklab, var(--fl-plate) 90%, #ffffff),
+    var(--fl-plate) 70%
+  );
+}
+
+.fl-btn-on-plate {
+  background: var(--fl-plate-text);
+  color: #0b1a2b;
+}
+
+.fl-btn-on-plate:hover {
+  background: #ffffff;
+}
+
+.fl-btn-plate-ghost {
+  border: 1px solid var(--fl-plate-line);
+  color: var(--fl-plate-text);
+}
+
+.fl-btn-plate-ghost:hover {
+  border-color: var(--fl-plate-text);
+}
+
+/* ── The branches ──────────────────────────────────────────────────────────
+   Drawn over the home page by `BranchMap`. */
+
+/* The space the lines run in. A wide screen keeps a gutter each side: main on
+   the left, the branches on the right. Anything narrower has main alone. */
+.fl-gutter {
+  padding-left: 2.75rem;
+  padding-right: 1.5rem;
+}
+
+@media (min-width: 1180px) {
+  .fl-gutter {
+    padding-inline: max(1.5rem, calc(6.5rem - (100vw - 72rem) / 2));
+  }
+}
+
+.fl-map {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.fl-map svg {
+  display: block;
+}
+
+.fl-map [data-tone] {
+  --line: var(--fl-line-a);
+  --tone: var(--line);
+}
+
+.fl-map [data-tone="b"] {
+  --line: var(--fl-line-b);
+}
+
+.fl-map [data-tone="c"] {
+  --line: var(--fl-line-c);
+}
+
+.fl-map [data-tone="d"] {
+  --line: var(--fl-line-d);
+}
+
+.fl-map [data-tone="e"] {
+  --line: var(--fl-line-e);
+}
+
+.fl-map-plate [data-tone="a"] {
+  --line: #ffffff;
+}
+
+/* Not read yet: the same line, faint. Mixed rather than made see-through, or
+   the lines would show through their own joints. */
+.fl-map-ahead [data-tone] {
+  --tone: color-mix(in oklab, var(--line) 26%, var(--fl-bg));
+}
+
+/* True black swallows a faint line that would show on paper. */
+[data-theme="dark"] .fl-map-ahead [data-tone] {
+  --tone: color-mix(in oklab, var(--line) 44%, var(--fl-bg));
+}
+
+.fl-map-ahead .fl-map-plate [data-tone],
+[data-theme="dark"] .fl-map-ahead .fl-map-plate [data-tone] {
+  --tone: color-mix(in oklab, var(--line) 30%, var(--fl-plate));
+}
+
+.fl-map path {
+  stroke: var(--tone);
+  stroke-width: 4px;
+}
+
+.fl-map path.fl-map-main {
+  stroke-width: 5px;
+}
+
+.fl-map circle,
+.fl-map svg g rect {
+  fill: var(--fl-bg);
+  stroke: var(--tone);
+  stroke-width: 3px;
+}
+
+.fl-map .fl-map-plate circle {
+  fill: var(--fl-plate);
+}
+
+.fl-map-commit {
+  r: 5px;
+}
+
+.fl-map-joint {
+  r: 6.5px;
+}
+
+.fl-map-end {
+  r: 9px;
+}
+
+@media (min-width: 1180px) {
+  .fl-map path {
+    stroke-width: 6px;
+  }
+
+  .fl-map path.fl-map-main {
+    stroke-width: 9px;
+  }
+
+  .fl-map circle,
+  .fl-map svg g rect {
+    stroke-width: 4px;
+  }
+
+  .fl-map-commit {
+    r: 7px;
+  }
+
+  .fl-map-joint {
+    r: 10px;
+  }
+
+  .fl-map-end {
+    r: 14px;
+  }
+}
+
+.fl-map-name,
+.fl-map-note {
+  position: absolute;
+  white-space: nowrap;
+  line-height: 1;
+  color: var(--fl-text);
+}
+
+.fl-map-name {
+  padding: 6px 11px;
+  border: 2px solid var(--tone);
+  border-radius: 99px;
+  background: var(--fl-bg);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.fl-map-note {
+  font-size: 13.5px;
+}
+
+/* The hero's branch is drawn again for each slide, and its commits land one
+   after another while the slide plays. */
+.fl-map-live path {
+  stroke-dasharray: 1;
+  animation: fl-map-draw 1.5s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.fl-map-live circle,
+.fl-map [data-live] {
+  animation: fl-map-arrive 320ms ease-out both;
+  animation-delay: calc(250ms + var(--order) * 420ms);
+}
+
+@keyframes fl-map-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fl-map-arrive {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fl-map-live path,
+  .fl-map-live circle,
+  .fl-map [data-live] {
+    animation: none;
+  }
 }
 
 /* ── The hero's product showcase ───────────────────────────────────────────

@@ -28,7 +28,7 @@ export default async function OpenGraphImage() {
         flexDirection: "column",
         justifyContent: "space-between",
         padding: "72px 80px",
-        background: "linear-gradient(135deg, #0b0f0c 0%, #12201a 100%)",
+        background: "linear-gradient(135deg, #06090f 0%, #0b1f33 100%)",
         color: "#f0f0f0",
         fontFamily: "sans-serif",
       }}
@@ -42,17 +42,17 @@ export default async function OpenGraphImage() {
         <span style={{ fontSize: 68, fontWeight: 700, lineHeight: 1.08, letterSpacing: -2 }}>
           Notes that outlive the app that made them.
         </span>
-        <span style={{ fontSize: 32, color: "#a8b3ab", lineHeight: 1.35 }}>
+        <span style={{ fontSize: 32, color: "#a6b2c0", lineHeight: 1.35 }}>
           Markdown notes stored in your own GitHub repository. Offline-first, real git history, no
           lock-in.
         </span>
       </div>
 
-      <div style={{ display: "flex", gap: 16, fontSize: 24, color: "#3ecf8e" }}>
+      <div style={{ display: "flex", gap: 16, fontSize: 24, color: "#6fb7ee" }}>
         <span>Free</span>
-        <span style={{ color: "#4a5a50" }}>·</span>
+        <span style={{ color: "#46566a" }}>·</span>
         <span>Open source</span>
-        <span style={{ color: "#4a5a50" }}>·</span>
+        <span style={{ color: "#46566a" }}>·</span>
         <span>forkleaf.in</span>
       </div>
     </div>,

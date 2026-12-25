@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { EditorToolbar, type ToolbarSurface } from "./EditorToolbar";
 import { insertActionsFor } from "./insert-actions";
-import { hiddenTools } from "./toolbar-fit";
+import { COMFORTABLE_WIDTH, hiddenTools } from "./toolbar-fit";
 
 afterEach(() => {
   cleanup();
@@ -39,6 +39,29 @@ describe("hiddenTools", () => {
     const phone = hiddenTools(300);
     expect(phone.has("link")).toBe(true);
     for (const id of ["undo", "bold", "italic", "task"]) expect(phone.has(id)).toBe(false);
+  });
+});
+
+describe("the bar with all the room it wants", () => {
+  it("shows the writing tools, keeps the rest in More, and ends with what the app adds", () => {
+    const shown = hiddenTools(COMFORTABLE_WIDTH);
+    for (const id of ["link", "image", "table", "ordered", "underline"])
+      expect(shown.has(id)).toBe(false);
+    expect(shown.has("diagram")).toBe(true);
+
+    render(
+      <EditorToolbar
+        actions={insertActionsFor("rich")}
+        onRun={() => {}}
+        surface={surface()}
+        end={<button type="button">Source</button>}
+      />,
+    );
+    const bar = screen.getByRole("toolbar", { name: "Formatting" });
+    expect(bar.contains(screen.getByLabelText("Table"))).toBe(true);
+    expect(screen.queryByLabelText("Diagram")).toBeNull();
+    // Beside the toolbar, not in it: the arrow keys there belong to its tools.
+    expect(bar.contains(screen.getByText("Source"))).toBe(false);
   });
 });
 

@@ -50,20 +50,16 @@ const ROUTES = [
 
 export function Support() {
   return (
-    <section id="support" className="border-t border-[var(--fl-border)] py-24">
-      <div className="mx-auto w-full max-w-6xl px-6">
+    <section id="support" className="fl-anchor py-24">
+      <div className="mx-auto w-full max-w-6xl fl-gutter">
         <SectionHeading
-          eyebrow="Support"
           title="If something breaks, here is who to tell"
           body="ForkLeaf is free and open source, and it is also somebody's notes. Every route below reaches a person; the first one that fits is the right one."
         />
 
-        <div className="mt-12 grid gap-4 sm:grid-cols-2">
+        <div className="mt-12 grid gap-x-10 gap-y-10 border-t border-[var(--fl-border)] pt-9 sm:grid-cols-2 lg:grid-cols-4">
           {ROUTES.map((route) => (
-            <div
-              key={route.title}
-              className="flex flex-col rounded-2xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-6"
-            >
+            <div key={route.title} className="flex min-w-0 flex-col">
               <h3 className="text-[17px] font-semibold text-[var(--fl-text)]">{route.title}</h3>
               <p className="mt-2.5 flex-1 text-[15px] leading-relaxed text-[var(--fl-muted)]">
                 {route.body}
@@ -89,7 +85,7 @@ export function Support() {
           ))}
         </div>
 
-        <p className="mt-8 text-[14.5px] leading-relaxed text-[var(--fl-muted)]">
+        <p className="mt-12 max-w-3xl text-[14.5px] leading-relaxed text-[var(--fl-muted)]">
           One person answers this inbox, so a reply takes as long as it takes — usually a couple of
           days. Nothing you send is needed to recover your work in the meantime: your notes are
           Markdown files in your own repository, and{" "}

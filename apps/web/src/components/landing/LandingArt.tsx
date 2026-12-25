@@ -535,7 +535,7 @@ export function FlashcardArt() {
         <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
           Due today
         </p>
-        <p className="mt-1.5 font-serif text-[1.375rem] leading-tight text-[var(--fl-text)]">
+        <p className="mt-1.5 font-display font-medium text-[1.15rem] leading-tight text-[var(--fl-text)] tracking-[-0.03em]">
           Why is the sky blue?
         </p>
         <div className="mt-3 flex flex-wrap gap-1.5">

@@ -57,76 +57,63 @@ const AUDIENCES = [
 ] as const;
 
 /**
- * The category half of the "why this" argument: the three things a reader
- * already has open, and the audiences the answer is aimed at.
+ * The three things a reader already has open, what is wrong with each, and
+ * what changes. One row each, so the answer lines up under the answers.
  *
- * No section wrapper and no heading of its own — it is one block inside
- * {@link Why}, which owns both. It used to be a section, directly above a
- * second section making the same argument against named products; two full
- * headings for one question read as two answers, and a reader who had been
- * told "here is the honest case for moving" once did not need to be told it
- * again four hundred pixels later.
+ * No section wrapper and no heading of its own: {@link Why} owns both.
  */
 export function PositioningBlock() {
   return (
-    <>
-      <p className="mt-10 max-w-2xl text-[15px] leading-relaxed text-[var(--fl-muted)]">
-        First by category — the three things you already have open, what each is genuinely good at,
-        and the specific thing ForkLeaf does differently.
-      </p>
-
-      <div className="mt-8 grid gap-4 lg:grid-cols-3">
-        {COMPARISONS.map((row) => (
-          <article key={row.them} className="fl-card flex flex-col p-6">
-            <h3 className="text-[16px] font-semibold tracking-tight text-[var(--fl-text)]">
+    <div className="mt-14 border-t border-[var(--fl-border)]">
+      {COMPARISONS.map((row) => (
+        <article
+          key={row.them}
+          className="grid gap-x-12 gap-y-5 border-b border-[var(--fl-border)] py-9 lg:grid-cols-[minmax(0,4fr)_minmax(0,4fr)_minmax(0,5fr)]"
+        >
+          <div>
+            <h3 className="font-display font-medium text-[1.45rem] leading-[1.14] tracking-[-0.03em] text-[var(--fl-text)]">
               {row.them}
             </h3>
-            <p className="mt-2 text-[14px] leading-relaxed text-[var(--fl-muted)]">
+            <p className="mt-2 text-[15px] leading-relaxed text-[var(--fl-muted)]">
               {row.theirStrength}
             </p>
-
-            <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
-              The catch
-            </p>
-            <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--fl-muted)]">
+          </div>
+          <div>
+            <p className="text-[14px] font-semibold text-[var(--fl-text)]">The catch</p>
+            <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--fl-muted)]">
               {row.theCatch}
             </p>
+          </div>
+          <div>
+            <p className="text-[14px] font-semibold text-[var(--fl-accent)]">With ForkLeaf</p>
+            <p className="mt-1.5 text-[17px] leading-relaxed text-[var(--fl-text)]">{row.ours}</p>
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
 
-            <div className="mt-5 flex-1 rounded-xl border border-[var(--fl-accent)]/35 bg-[var(--fl-accent-soft)] p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-accent)]">
-                With ForkLeaf
-              </p>
-              <p className="mt-1.5 text-[14px] leading-relaxed text-[var(--fl-text)]">{row.ours}</p>
-            </div>
-          </article>
+/** Who the answer is aimed at. On `/compare`, with the full table. */
+export function AudienceBlock() {
+  return (
+    <div className="mt-20 border-t border-[var(--fl-border)] pt-12">
+      <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--fl-text)]">
+        It is probably for you if…
+      </h2>
+
+      <dl className="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2">
+        {AUDIENCES.map((audience) => (
+          <div key={audience.who}>
+            <dt className="text-[15.5px] font-semibold tracking-tight text-[var(--fl-text)]">
+              {audience.who}
+            </dt>
+            <dd className="mt-1.5 max-w-md text-[14.5px] leading-relaxed text-[var(--fl-muted)]">
+              {audience.why}
+            </dd>
+          </div>
         ))}
-      </div>
-
-      {/* ── Who it is for ──────────────────────────────────────────────── */}
-      <div className="mt-16 border-t border-[var(--fl-border)] pt-12">
-        <h3 className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--fl-text)]">
-          It is probably for you if…
-        </h3>
-
-        <dl className="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2">
-          {AUDIENCES.map((audience) => (
-            <div key={audience.who} className="flex gap-3.5">
-              <span
-                aria-hidden="true"
-                className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--fl-accent)]"
-              />
-              <div>
-                <dt className="text-[15.5px] font-semibold tracking-tight text-[var(--fl-text)]">
-                  {audience.who}
-                </dt>
-                <dd className="mt-1.5 max-w-md text-[14.5px] leading-relaxed text-[var(--fl-muted)]">
-                  {audience.why}
-                </dd>
-              </div>
-            </div>
-          ))}
-        </dl>
-      </div>
-    </>
+      </dl>
+    </div>
   );
 }

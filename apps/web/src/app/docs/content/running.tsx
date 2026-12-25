@@ -72,7 +72,7 @@ export function Troubleshooting() {
       <Def term="Pressing / does nothing">
         The menu only opens at the start of a line or after a space — never mid-word, so URLs and
         file paths are left alone. Put the caret on an empty line and try again. If you would rather
-        click, the <strong>Insert</strong> button on the toolbar has the same list.
+        click, the <strong>+</strong> button on the toolbar has the same list.
       </Def>
       <Def term="A diagram shows “Empty diagram — click to edit”">
         The block exists but has no source yet. Click it to open the studio and pick a template.

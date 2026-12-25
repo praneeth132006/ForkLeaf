@@ -438,7 +438,7 @@ function Sitting({
       </div>
 
       <p
-        className="font-serif text-[1.375rem] leading-snug text-[var(--fl-text)]"
+        className="font-display font-medium text-[1.15rem] leading-snug text-[var(--fl-text)] tracking-[-0.03em]"
         id="exam-question"
       >
         {question.prompt}
@@ -520,7 +520,7 @@ function Results({
     <div className="grid gap-4 text-[13px]">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
         <span
-          className="font-serif text-[2.5rem] leading-none text-[var(--fl-text)]"
+          className="font-display font-medium text-[2.1rem] leading-none text-[var(--fl-text)] tracking-[-0.03em]"
           data-testid="exam-score"
         >
           {summary.percent}%

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { EVERYTHING } from "@/lib/plans";
 import { SPONSOR_URL } from "@/lib/constants";
-import { SectionHeading } from "./SectionHeading";
 
 /**
  * Pricing — or rather, the absence of it.
@@ -17,52 +16,35 @@ import { SectionHeading } from "./SectionHeading";
  */
 export function Pricing() {
   return (
-    <section id="pricing" className="fl-anchor mx-auto w-full max-w-6xl px-6 py-24">
-      <SectionHeading
-        eyebrow="Pricing"
-        title="Free. All of it. No tiers."
-        body="Your notes sit in your own GitHub account, so there is no storage for us to charge you for and no paywall between you and your writing. If ForkLeaf ever disappears, your notes are already in your repository and keep working without it."
-      />
-
-      {/* One card, full width, with the sponsorship as a band underneath.
-          It used to be a two-column grid, and the sponsorship column was a
-          GitHub iframe: a fixed 225px box that cannot inherit the page's theme
-          and cannot be styled, sitting in a card stretched to match the tall
-          feature list beside it. The result was a pale widget floating in a
-          well of dead space. A band has no height to match and nothing to
-          embed. */}
-      <div className="mt-12">
-        <article className="fl-card flex flex-col border-[var(--fl-accent)] p-7 shadow-[var(--fl-shadow)] sm:p-9">
-          <h3 className="text-[17px] font-semibold tracking-tight text-[var(--fl-text)]">
-            Everything
-          </h3>
-          <p className="mt-1 text-[14px] text-[var(--fl-muted)]">
-            The whole application, for everyone.
+    <section id="pricing" className="fl-anchor mx-auto w-full max-w-6xl fl-gutter py-24">
+      <div className="grid items-center gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
+        <div>
+          <h2 className="font-display text-[clamp(6.9rem,19.7vw,15.6rem)] font-medium leading-[0.84] tracking-[-0.045em] text-[var(--fl-accent)]">
+            Free.
+          </h2>
+          <p className="mt-10 max-w-lg font-display font-medium text-[1.6rem] leading-[1.16] tracking-[-0.03em] text-[var(--fl-text)]">
+            All of it, for everyone, forever. There are no tiers.
           </p>
+        </div>
 
-          <p className="mt-5 flex items-baseline gap-1.5">
-            <span className="text-4xl font-semibold tracking-tight text-[var(--fl-text)]">
-              Free
-            </span>
-            <span className="text-[14px] text-[var(--fl-muted)]">forever</span>
+        <div>
+          <p className="text-[17px] leading-relaxed text-[var(--fl-muted)]">
+            Your notes sit in your own GitHub account, so there is no storage for us to charge you
+            for and no paywall between you and your writing. If ForkLeaf ever disappears, your notes
+            are already in your repository and keep working without it.
           </p>
-
-          <Link
-            href="/editor"
-            className="fl-btn fl-btn-primary mt-6 w-full sm:w-auto sm:self-start sm:!px-8"
-          >
-            Start writing
-          </Link>
-
-          <ul className="mt-8 grid gap-x-8 gap-y-3 text-[14px] text-[var(--fl-muted)] sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-7 grid gap-3 text-[15.5px] text-[var(--fl-text)]">
             {EVERYTHING.map((feature) => (
-              <li key={feature} className="flex gap-2.5">
+              <li key={feature} className="flex gap-3">
                 <Check />
                 <span>{feature}</span>
               </li>
             ))}
           </ul>
-        </article>
+          <Link href="/editor" className="fl-btn fl-btn-primary mt-9 !rounded-full !px-7 !py-3.5">
+            Start writing
+          </Link>
+        </div>
       </div>
 
       <Sponsor />
@@ -84,8 +66,8 @@ export function Pricing() {
  */
 function Sponsor() {
   return (
-    <aside className="mt-4 rounded-[18px] border border-[var(--fl-border)] bg-[var(--fl-elevated)]">
-      <div className="flex flex-col gap-6 p-7 sm:p-8 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
+    <aside className="mt-20 border-y border-[var(--fl-border)]">
+      <div className="flex flex-col gap-6 py-8 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
         <div className="flex gap-4">
           <span
             aria-hidden="true"

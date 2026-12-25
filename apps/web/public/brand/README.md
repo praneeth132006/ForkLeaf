@@ -6,16 +6,16 @@ The mark is a git fork whose branches terminate in leaves, over the root commit.
 
 | File                           | Use                                                                                                           |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `forkleaf-mark.svg`            | The mark alone, leaf green (`#3ecf8e`). For dark backgrounds.                                                 |
-| `forkleaf-mark-light-bg.svg`   | The mark in forest green (`#16794c`). For white or light backgrounds.                                         |
+| `forkleaf-mark.svg`            | The mark alone, ocean (`#6fb7ee`). For dark backgrounds.                                                      |
+| `forkleaf-mark-light-bg.svg`   | The mark in deep ocean (`#0a66a8`). For white or light backgrounds.                                           |
 | `forkleaf-mark-black.svg`      | Single-colour ink black. For print, stamps, and anywhere colour is unavailable.                               |
 | `forkleaf-mark-white.svg`      | Single-colour white. For photos and coloured backgrounds.                                                     |
 | `forkleaf-logo.svg`            | Mark plus wordmark, for dark backgrounds.                                                                     |
 | `forkleaf-logo-light-bg.svg`   | Mark plus wordmark, for light backgrounds.                                                                    |
-| `forkleaf-icon-1024.png`       | App icon: green mark on an ink-black rounded tile. Use this for app stores, social avatars, GitHub org icons. |
+| `forkleaf-icon-1024.png`       | App icon: ocean mark on an ink-black rounded tile. Use this for app stores, social avatars, GitHub org icons. |
 | `forkleaf-icon-512.png`        | Same, 512×512.                                                                                                |
 | `forkleaf-icon-180.png`        | Same, 180×180. Also served as the Apple touch icon.                                                           |
-| `forkleaf-icon-light-1024.png` | Forest-green mark on a white tile, for light-only contexts.                                                   |
+| `forkleaf-icon-light-1024.png` | Deep-ocean mark on a white tile, for light-only contexts.                                                     |
 
 The favicon is `apps/web/src/app/icon.svg`, which Next.js picks up automatically;
 `apps/web/src/app/apple-icon.png` is the touch icon. Both are copies of the files
@@ -29,17 +29,18 @@ corners itself and fills any gaps.
 
 ## Colours
 
-| Token        | Value     | Use                  |
-| ------------ | --------- | -------------------- |
-| Leaf green   | `#3ecf8e` | The accent, on dark  |
-| Forest green | `#16794c` | The accent, on light |
-| Ink black    | `#0a0c0a` | The canvas           |
-| Paper        | `#fcfcfa` | The light canvas     |
+| Token      | Value     | Use                                      |
+| ---------- | --------- | ---------------------------------------- |
+| Ocean      | `#6fb7ee` | The mark, and the app's accent, on dark  |
+| Deep ocean | `#0a66a8` | The mark, and the app's accent, on light |
+| Ink black  | `#0a0e14` | Behind the mark                          |
+| Mist       | `#f4f8f8` | The app's light canvas                   |
+| True black | `#000000` | The app's dark canvas                    |
 
 ## Type
 
-Instrument Sans for interface and body, Instrument Serif for display headings,
-JetBrains Mono for code. All three are on Google Fonts.
+Hanken Grotesk for interface, body and display headings,
+JetBrains Mono for code. Both are on Google Fonts.
 
 ## Clear space and minimum size
 
@@ -50,5 +51,5 @@ the solid icon tile instead at small sizes.
 ## Do not
 
 Recolour the mark outside the palette above, add a gradient or a drop shadow to
-it, rotate it, stretch it, or set the wordmark in a face other than Instrument
-Sans.
+it, rotate it, stretch it, or set the wordmark in a face other than Hanken
+Grotesk.

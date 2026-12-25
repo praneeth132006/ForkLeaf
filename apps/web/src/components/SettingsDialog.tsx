@@ -2,6 +2,13 @@
 
 import React, { useState, useSyncExternalStore } from "react";
 import { readListMarker, writeListMarker } from "@/lib/list-marker";
+import {
+  EDGE_COLUMNS,
+  onEdgeColumns,
+  readEdgeColumns,
+  writeEdgeColumns,
+  type EdgeColumns,
+} from "@/lib/edge-columns";
 import { AnalyticsSetting } from "@/components/AnalyticsConsent";
 import { Dialog } from "@/components/Dialog";
 import { usePalette, useTheme } from "@/hooks/useTheme";
@@ -72,6 +79,7 @@ export function SettingsDialog({
     () => readDisplaySize("uiSize"),
     () => "normal" as const,
   );
+  const edges = useSyncExternalStore(onEdgeColumns, readEdgeColumns, () => "off" as const);
   const contrast = useSyncExternalStore(onDisplaySize, readContrast, () => "auto" as const);
   const remote = parseRemoteChoice(
     useSyncExternalStore(onRemoteChoice, readRemoteChoice, () => ""),
@@ -106,15 +114,7 @@ export function SettingsDialog({
             ]}
             onChange={(value) => setTheme(value as "light" | "dark")}
           />
-          <Choice
-            label="Accent colour"
-            value={accents.palette}
-            options={[
-              ...PALETTES.map((palette) => ({ value: palette.id, label: palette.name })),
-              ...(accents.palette === "custom" ? [{ value: "custom", label: "Your own" }] : []),
-            ]}
-            onChange={(value) => accents.choose(value as typeof accents.palette)}
-          />
+          <AccentChoice theme={theme} accents={accents} />
           <Choice
             label="Contrast"
             value={contrast}
@@ -135,6 +135,12 @@ export function SettingsDialog({
             value={uiSize}
             options={DISPLAY_SIZES}
             onChange={(value) => writeDisplaySize("uiSize", value as DisplaySize)}
+          />
+          <Choice
+            label="Hide side columns until the mouse reaches the edge"
+            value={edges}
+            options={EDGE_COLUMNS}
+            onChange={(value) => writeEdgeColumns(value as EdgeColumns)}
           />
           <Toggle
             label="Simple mode: keep GitHub, code and study tools out of the menus. Searching still finds them"
@@ -296,12 +302,12 @@ function Choice({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+    <label className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-x-4">
       <span>{label}</span>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-9 min-w-44 rounded-lg border border-[var(--fl-border-strong)] bg-[var(--fl-surface)] px-2.5 text-[14px]"
+        className="h-9 w-full shrink-0 cursor-pointer rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] pl-3 text-[14px] transition-colors hover:border-[var(--fl-border-strong)] hover:bg-[var(--fl-elevated)] sm:w-56"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -310,6 +316,66 @@ function Choice({
         ))}
       </select>
     </label>
+  );
+}
+
+/** The colours themselves, because a name like "Sage Slate" does not say what it looks like. */
+function AccentChoice({
+  theme,
+  accents,
+}: {
+  theme: "light" | "dark";
+  accents: ReturnType<typeof usePalette>;
+}) {
+  const shown = [
+    ...PALETTES.map(({ id, name, light, dark }) => ({
+      id,
+      name,
+      color: (theme === "dark" ? dark : light).accent,
+    })),
+    ...(accents.palette === "custom" && accents.customHex
+      ? [{ id: "custom" as const, name: "Your own", color: accents.customHex }]
+      : []),
+  ];
+
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="float-left mb-2">Accent colour</legend>
+      <div className="clear-both grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {shown.map(({ id, name, color }) => (
+          <label
+            key={id}
+            className="group flex cursor-pointer flex-col gap-2 rounded-xl border border-[var(--fl-border)] p-2 text-[13px] text-[var(--fl-muted)] transition-colors hover:border-[var(--fl-border-strong)] has-checked:border-[var(--fl-accent)] has-checked:text-[var(--fl-text)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[var(--fl-accent)]"
+          >
+            <input
+              type="radio"
+              name="accent-colour"
+              className="sr-only"
+              checked={accents.palette === id}
+              onChange={() => {
+                if (id !== "custom") accents.choose(id);
+              }}
+            />
+            <span aria-hidden="true" className="h-9 rounded-lg" style={{ background: color }} />
+            <span className="flex items-center justify-between gap-1 px-0.5">
+              {name}
+              <svg
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+                className="h-3.5 w-3.5 opacity-0 group-has-checked:opacity-100"
+                fill="none"
+                stroke="var(--fl-accent)"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m3 8.5 3.5 3.5L13 4.5" />
+              </svg>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

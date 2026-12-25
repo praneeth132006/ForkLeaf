@@ -155,7 +155,8 @@ describe("EditorSidebar — where new things go", () => {
   it("creates a folder inside the folder you are working in", () => {
     const { onCreateFolder } = renderSidebar("Fieldwork/Soil surveys");
 
-    fireEvent.click(screen.getByLabelText("New folder"));
+    fireEvent.click(screen.getByLabelText("More ways to add"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "New folder in Soil surveys" }));
 
     expect(onCreateFolder).toHaveBeenCalledWith("Fieldwork/Soil surveys");
   });
@@ -174,10 +175,27 @@ describe("EditorSidebar — where new things go", () => {
     expect(screen.getByTitle("New note in Fieldwork/Soil surveys (⌘⌥N)")).toBeTruthy();
   });
 
+  it("names every way of bringing a file in, and only the ones that work here", () => {
+    const onImportFiles = vi.fn();
+    const onOpenPdfFile = vi.fn();
+    renderSidebar("", { onImportFiles, onOpenPdfFile });
+    const open = () => fireEvent.click(screen.getByLabelText("More ways to add"));
+
+    open();
+    expect(screen.queryByRole("menuitem", { name: "Open a Markdown file…" })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Import Markdown files…" }));
+    expect(onImportFiles).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("menuitem")).toBeNull();
+
+    open();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Open a PDF…" }));
+    expect(onOpenPdfFile).toHaveBeenCalledOnce();
+  });
+
   it("still offers the repository root explicitly", () => {
     const { onCreateNote } = renderSidebar("Fieldwork/Soil surveys");
 
-    fireEvent.click(screen.getByLabelText("New note in a folder"));
+    fireEvent.click(screen.getByLabelText("More ways to add"));
     fireEvent.click(screen.getByRole("menuitem", { name: "notes" }));
 
     expect(onCreateNote).toHaveBeenCalledWith("");
@@ -372,36 +390,18 @@ describe("EditorSidebar — disconnecting a repository", () => {
 /**
  * How the row behaves when the sidebar is narrow.
  *
- * jsdom has no layout, so this cannot assert where anything lands on screen —
- * what it can hold still is the grouping the wrapping depends on. "New Note"
- * and the folder picker have to be one control, and the three file actions
- * have to share a parent, or the row peels off a square at a time and the
- * button people come here for ends up 70px wide with its label in two lines.
+ * jsdom has no layout, so this cannot assert where anything lands on screen.
+ * What it can hold still is that "New Note" and its arrow are one control, and
+ * that the label never wraps: this button has been 70px wide before now.
  */
 describe("EditorSidebar — the new note row at any width", () => {
-  it("keeps the folder picker attached to New Note", () => {
+  it("keeps the arrow attached to New Note", () => {
     renderSidebar("");
 
     const create = screen.getByTitle("New note at the top of the repository (⌘⌥N)");
-    const picker = screen.getByLabelText("New note in a folder");
+    const picker = screen.getByLabelText("More ways to add");
 
     expect(picker.parentElement).toBe(create.parentElement);
-  });
-
-  it("keeps the three file actions together, apart from New Note", () => {
-    renderSidebar("", {
-      onOpenMarkdownFile: () => {},
-      onOpenPdfFile: () => {},
-    });
-
-    const markdown = screen.getByLabelText("Open a Markdown file from this computer");
-    const pdf = screen.getByLabelText("Open a PDF from this computer");
-    const folder = screen.getByLabelText("New folder");
-    const create = screen.getByTitle("New note at the top of the repository (⌘⌥N)");
-
-    expect(pdf.parentElement).toBe(markdown.parentElement);
-    expect(folder.parentElement).toBe(markdown.parentElement);
-    expect(markdown.parentElement).not.toBe(create.parentElement);
   });
 
   it("never breaks the label of the button it is all built around", () => {

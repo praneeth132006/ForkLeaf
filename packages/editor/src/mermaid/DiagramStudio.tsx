@@ -10,14 +10,12 @@ import {
   mermaidToSequence,
   sequenceToMermaid,
   renderDiagram,
-  LIGHT_THEME,
-  DARK_THEME,
   type DiagramError,
   type Graph,
   type SequenceDiagram,
 } from "@forkleaf/diagrams";
 import { SourceEditor } from "../SourceEditor";
-import { useDocumentTheme } from "../useDocumentTheme";
+import { useDiagramTheme } from "../useDiagramTheme";
 import { mermaidCompletions, mermaidLinter } from "../codemirror/mermaid-language";
 import { autocompletion } from "@codemirror/autocomplete";
 import { TemplateGallery } from "./TemplateGallery";
@@ -111,8 +109,7 @@ export function DiagramStudio({
   initialSplit = DEFAULT_SPLIT,
 }: DiagramStudioProps) {
   const layered = chrome === "layered";
-  const documentTheme = useDocumentTheme();
-  const resolvedTheme = theme ?? documentTheme;
+  const colours = useDiagramTheme(theme);
 
   const [view, setView] = useState<StudioView>(initialView);
   // The gallery of worked examples, reached from the type picker or from
@@ -176,7 +173,7 @@ export function DiagramStudio({
     let cancelled = false;
 
     const timer = setTimeout(async () => {
-      const result = await renderDiagram(code, resolvedTheme === "dark" ? DARK_THEME : LIGHT_THEME);
+      const result = await renderDiagram(code, colours);
       if (cancelled) return;
 
       setError(result.error);
@@ -189,7 +186,7 @@ export function DiagramStudio({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [code, resolvedTheme]);
+  }, [code, colours]);
 
   // ── Source editor wiring ────────────────────────────────────────────────
   // The linter and completions read through refs so the CodeMirror extensions

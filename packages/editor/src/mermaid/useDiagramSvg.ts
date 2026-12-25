@@ -1,14 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  renderDiagram,
-  extractDiagramLinks,
-  LIGHT_THEME,
-  DARK_THEME,
-  type DiagramError,
-} from "@forkleaf/diagrams";
-import { useDocumentTheme } from "../useDocumentTheme";
+import { renderDiagram, extractDiagramLinks, type DiagramError } from "@forkleaf/diagrams";
+import { useDiagramTheme } from "../useDiagramTheme";
 
 /**
  * Renders mermaid source to SVG, debounced.
@@ -23,8 +17,7 @@ export function useDiagramSvg(
   theme?: "light" | "dark",
   debounceMs = 300,
 ): { svg: string | null; error: DiagramError | null; pending: boolean } {
-  const documentTheme = useDocumentTheme();
-  const resolved = theme ?? documentTheme;
+  const colours = useDiagramTheme(theme);
   const [svg, setSvg] = useState<string | null>(null);
   const [error, setError] = useState<DiagramError | null>(null);
   const [pending, setPending] = useState(false);
@@ -47,7 +40,7 @@ export function useDiagramSvg(
       // whether or not this particular surface can be clicked through.
       const { code: source } = extractDiagramLinks(code);
 
-      const result = await renderDiagram(source, resolved === "dark" ? DARK_THEME : LIGHT_THEME);
+      const result = await renderDiagram(source, colours);
       if (cancelled) return;
 
       setError(result.error);
@@ -60,7 +53,7 @@ export function useDiagramSvg(
       clearTimeout(timer);
       setPending(false);
     };
-  }, [code, resolved, debounceMs]);
+  }, [code, colours, debounceMs]);
 
   return { svg, error, pending };
 }

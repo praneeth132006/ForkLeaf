@@ -17,7 +17,7 @@ export interface WalkthroughStep {
  * The tour, in the order somebody would use things.
  *
  * Short on purpose: each step is one control that is hard to guess at, and the
- * rest is found from "All tools" and Help, which are both on it.
+ * rest is found from "All tools" and Help, which are both under the last one.
  */
 export function walkthroughSteps({
   local,
@@ -67,11 +67,6 @@ export function walkthroughSteps({
         : "Press ⌘K, or Ctrl K, to open any note or run any command by typing part of its name.",
     },
     {
-      target: "tools",
-      title: "Every tool in one place",
-      body: "Read PDFs beside a note, study flashcards, check links, publish a page, see older versions, and more.",
-    },
-    {
       target: "assistant",
       title: "Ask about your notes",
       body: "The assistant answers from the note you have open, using the AI provider you choose.",
@@ -86,7 +81,7 @@ export function walkthroughSteps({
     {
       target: "help",
       title: "That is the tour",
-      body: "Help has the guides and shortcuts, and can show you this again.",
+      body: "Every other tool is under ⋯: PDFs, flashcards, link checks and more. So are the theme, and Help, which can show you this again.",
     },
   ];
 }

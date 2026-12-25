@@ -31,6 +31,11 @@ describe("SettingsDialog", () => {
     expect(document.documentElement.dataset.textSize).toBe("larger");
     expect(window.localStorage.getItem("forkleaf:text-size")).toBe("larger");
 
+    fireEvent.change(screen.getByLabelText("Hide side columns until the mouse reaches the edge"), {
+      target: { value: "both" },
+    });
+    expect(window.localStorage.getItem("forkleaf:edge-columns")).toBe("both");
+
     fireEvent.click(screen.getByLabelText("Underline misspelt English words"));
     expect(toggle).toHaveBeenCalled();
 

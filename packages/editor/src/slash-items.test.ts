@@ -74,15 +74,26 @@ describe("filterSlashItems", () => {
 });
 
 describe("a bare slash", () => {
-  it("shows the last choices and the everyday blocks, not every tool", () => {
-    const items = browseSlashItems("rich", [flashcard, review, graph], ["tool:graph", "table"]);
+  it("shows the last choices, then every block, then every tool", () => {
+    const extras = [flashcard, review, graph];
+    const items = browseSlashItems("rich", extras, ["tool:graph", "table"]);
     expect(items.slice(0, 2).map((item) => [item.id, item.group])).toEqual([
       ["tool:graph", "Recent"],
       ["table", "Recent"],
     ]);
-    expect(items.filter((item) => item.id === "table")).toHaveLength(1);
-    expect(items.map((item) => item.id)).not.toContain("tool:flashcards");
-    expect(items.length).toBeLessThan(28);
+    const ids = items.map((item) => item.id);
+    // Nothing is left to be found only by typing its name, and nothing is twice.
+    expect([...ids].sort()).toEqual(
+      slashItems("rich", extras)
+        .map((item) => item.id)
+        .sort(),
+    );
+    expect(ids.indexOf("tool:flashcards")).toBeGreaterThan(ids.indexOf("footnote"));
+  });
+
+  it("lists the six heading sizes in order", () => {
+    const text = browseSlashItems("rich", [], []).filter((item) => item.group === "Text");
+    expect(text.slice(0, 6).map((item) => item.id)).toEqual(["h1", "h2", "h3", "h4", "h5", "h6"]);
   });
 
   it("puts a checklist before a tool that starts with the same letters", () => {

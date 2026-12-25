@@ -140,8 +140,8 @@ ls
       <P>
         Type <Code>/</Code> on an empty line and a menu opens: headings, lists, tables, code blocks,
         images, and diagrams. This works in <strong>all three views</strong> — rich text, split and
-        source. If you would rather click, the <strong>Insert</strong> button on the toolbar has the
-        same list.
+        source. If you would rather click, the <strong>+</strong> button on the toolbar has the same
+        list.
       </P>
       <H3>The three views</H3>
       <Table

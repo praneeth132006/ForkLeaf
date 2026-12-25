@@ -97,6 +97,7 @@ export { DiagramTypePicker, type DiagramTypePickerProps } from "./mermaid/Diagra
 export { TemplateThumbnail } from "./mermaid/TemplateThumbnail";
 export { Cheatsheet, type CheatsheetProps } from "./mermaid/Cheatsheet";
 export { useDiagramSvg } from "./mermaid/useDiagramSvg";
+export { closedShapes } from "./closed-shapes";
 export { useDocumentTheme, type DocumentTheme } from "./useDocumentTheme";
 
 export {

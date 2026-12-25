@@ -106,13 +106,13 @@ const FLOWCHART: Completion[] = [
   },
   {
     label: "style a node",
-    snippet: "style ${1:A} fill:${2:#E8A33D},stroke:#2A3240",
+    snippet: "style ${1:A} fill:${2:#CFE4F5},stroke:#0A66A8",
     detail: "Colour one node",
     section: "Styling",
   },
   {
     label: "classDef",
-    snippet: "classDef ${1:name} fill:${2:#E8A33D},stroke:#2A3240\nclass ${3:A} ${1:name}",
+    snippet: "classDef ${1:name} fill:${2:#CFE4F5},stroke:#0A66A8\nclass ${3:A} ${1:name}",
     detail: "Reusable node style",
     section: "Styling",
   },

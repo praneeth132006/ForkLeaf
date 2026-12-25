@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { closedShapes } from "./closed-shapes";
 import type { Editor } from "@tiptap/core";
 import type { InsertAction } from "./EditorToolbar";
 import type { SourceEditorHandle } from "./SourceEditor";
@@ -729,6 +730,7 @@ function Glyph({ d }: { d: string }) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
+      <path className="fl-tint" d={closedShapes(d)} stroke="none" />
       <path d={d} />
     </svg>
   );

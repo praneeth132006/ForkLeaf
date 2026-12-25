@@ -11,6 +11,10 @@ const BUTTON = 34;
 /** What the whole bar takes, with every button showing. */
 export const FULL_WIDTH = 895;
 
+/** As wide as the bar gets however much room there is. The writing tools show;
+ *  what is used now and then (diagram, highlight, code…) waits in More. */
+export const COMFORTABLE_WIDTH = 525;
+
 /** First to leave the bar, first in this list. Undo, style, bold and to-do stay. */
 const LEAVES_FIRST: readonly { id: string; width: number }[] = [
   { id: "clear", width: BUTTON },

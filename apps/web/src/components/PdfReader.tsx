@@ -308,7 +308,8 @@ export function PdfReader({
     const fit = () => {
       // The gutter keeps the page off the scrollbar and off the panel edge,
       // and is smaller when there is less room to give away.
-      const gutter = container.clientWidth < 520 ? 16 : 48;
+      // Never less than the padding either side, or the page runs past it.
+      const gutter = container.clientWidth < 520 ? 32 : 48;
       const available = container.clientWidth - gutter;
       if (width > 0 && available > 0) setScale(available / width);
     };
@@ -627,7 +628,10 @@ export function PdfReader({
     <section
       ref={frameRef}
       aria-label={`Reading ${title}`}
-      className="flex h-full min-h-0 flex-col bg-[var(--fl-elevated)]"
+      // The full width of wherever it is, not of what is in it: the bar that
+      // appears over a selection would widen the panel, refit the page to it and
+      // move the words out from under the mouse half way along a sentence.
+      className="flex h-full min-h-0 w-full min-w-0 flex-col bg-[var(--fl-elevated)]"
     >
       {/* Wraps rather than scrolls or clips. The reader is a full window in
           one place and a panel beside a note in another, so the header has no
@@ -651,7 +655,7 @@ export function PdfReader({
           </p>
         </div>
 
-        <div className="flex items-center gap-x-1 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
           {status === "ready" && info ? (
             <>
               <PageJump current={current} total={info.pageCount} onGo={goToPage} />
@@ -770,7 +774,10 @@ export function PdfReader({
           />
         ) : null}
 
-        <div ref={scrollRef} className="relative min-w-0 flex-1 overflow-auto p-4">
+        <div
+          ref={scrollRef}
+          className="relative min-w-0 flex-1 overflow-auto p-4 [scrollbar-gutter:stable]"
+        >
           {status === "loading" ? <Notice>Opening the document…</Notice> : null}
           {status === "password" ? (
             <Notice tone="warn">
@@ -997,7 +1004,7 @@ function CiteBar({
 }) {
   return (
     <div className="pointer-events-none sticky bottom-2 z-10 flex justify-center">
-      <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-[var(--fl-border-strong)] bg-[var(--fl-surface)] px-1.5 py-1 shadow-[var(--fl-shadow-lg)]">
+      <div className="pointer-events-auto flex max-w-full flex-wrap items-center justify-center gap-1 rounded-[1.25rem] border border-[var(--fl-border-strong)] bg-[var(--fl-surface)] px-1.5 py-1 shadow-[var(--fl-shadow-lg)]">
         {canCite ? (
           <>
             <BarButton onClick={() => onCite(true)}>{labels.quote}</BarButton>
@@ -1248,7 +1255,7 @@ function PageJump({
         inputMode="numeric"
         className="w-12 rounded border border-[var(--fl-border)] bg-[var(--fl-bg)] px-1 py-0.5 text-center tabular-nums text-[var(--fl-text)]"
       />
-      <span>of {total}</span>
+      <span className="whitespace-nowrap">of {total}</span>
     </form>
   );
 }
@@ -1271,7 +1278,7 @@ function ToolButton({
       aria-label={label}
       aria-pressed={pressed}
       onClick={onClick}
-      className={`rounded px-2 py-1 text-xs text-[var(--fl-text)] hover:bg-[var(--fl-elevated)] ${
+      className={`whitespace-nowrap rounded px-2 py-1 text-xs text-[var(--fl-text)] hover:bg-[var(--fl-elevated)] ${
         pressed ? "bg-[var(--fl-accent-soft)]" : ""
       }`}
     >
@@ -1286,7 +1293,7 @@ function BarButton({ children, onClick, ...rest }: React.ButtonHTMLAttributes<HT
       type="button"
       onClick={onClick}
       {...rest}
-      className="rounded-full px-3 py-1 text-xs text-[var(--fl-text)] hover:bg-[var(--fl-elevated)]"
+      className="whitespace-nowrap rounded-full px-3 py-1 text-xs text-[var(--fl-text)] hover:bg-[var(--fl-elevated)]"
     >
       {children}
     </button>

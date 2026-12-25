@@ -9,6 +9,7 @@ import { SourceEditor, type CursorPosition, type SourceEditorHandle } from "./So
 import { Preview } from "./Preview";
 import {
   EditorToolbar,
+  FLOATING,
   type BlockStyle,
   type FormatMark,
   type TableCommands,
@@ -68,6 +69,9 @@ export interface MarkdownEditorProps {
   className?: string;
   /** Hides the built-in mode switcher when the app renders its own. */
   hideModeSwitcher?: boolean;
+  /** The app's own control at the end of the toolbar. It stays when a locked
+   *  note takes the formatting buttons away. */
+  toolbarEnd?: React.ReactNode;
   /** Hides the insert toolbar, for embedded or read-mostly surfaces. */
   hideToolbar?: boolean;
   /**
@@ -182,6 +186,7 @@ export function MarkdownEditor({
   className,
   hideModeSwitcher = false,
   hideToolbar = false,
+  toolbarEnd,
   onCursorChange,
   revealLine = null,
   images,
@@ -574,8 +579,15 @@ export function MarkdownEditor({
           disabled={isRich && !tiptap}
           status={imageStatus}
           onDismissStatus={() => setImageStatus(null)}
+          end={toolbarEnd}
           {...(surface ? { surface } : {})}
         />
+      )}
+
+      {!hideToolbar && readOnly && toolbarEnd && (
+        <div className="flex shrink-0 justify-center px-2 pb-2 pt-2">
+          <div className={FLOATING}>{toolbarEnd}</div>
+        </div>
       )}
 
       {/* "Just added X — Undo". Sits under the toolbar rather than floating
@@ -637,7 +649,7 @@ export function MarkdownEditor({
             {...(placeholder ? { placeholder } : {})}
             // A wide bottom pad so the last paragraph can be scrolled to the
             // middle of the screen instead of being pinned to the bottom edge.
-            className="relative mx-auto w-full max-w-[46rem] px-6 py-10 pb-[40vh]"
+            className="relative mx-auto w-full max-w-[46rem] px-6 pb-[40vh] pt-7"
           />
         </div>
       )}

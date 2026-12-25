@@ -106,28 +106,41 @@ export const QUESTIONS: { q: string; plain: string; a: React.ReactNode }[] = [
 
 export function Faq() {
   return (
-    <section id="faq" className="fl-anchor mx-auto w-full max-w-6xl px-6 py-24">
-      <SectionHeading
-        eyebrow="Before you sign in"
-        title="The questions worth answering first"
-        body="The rest are in the documentation, which is written for the same reader."
-      />
+    <section
+      id="faq"
+      className="fl-anchor mx-auto grid w-full max-w-6xl gap-x-16 gap-y-12 fl-gutter py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
+    >
+      <div className="self-start lg:sticky lg:top-28">
+        <SectionHeading
+          title="The questions worth answering first"
+          body="The rest are in the documentation, which is written for the same reader."
+        />
 
-      {/* `items-start` matters: grid items stretch to their row's height by
-          default, so opening one card inflated the closed card beside it into a
-          tall box of empty space. Each card should be as tall as its own
-          content and no taller. */}
-      <div className="mt-12 grid items-start gap-3 lg:grid-cols-2">
+        <p className="mt-8 text-[14px] text-[var(--fl-muted)]">
+          More in the{" "}
+          <Link href="/docs/faq" className="fl-link">
+            full FAQ
+          </Link>
+          , the{" "}
+          <Link href="/docs/security" className="fl-link">
+            security model
+          </Link>{" "}
+          and{" "}
+          <Link href="/docs/privacy-and-data" className="fl-link">
+            what data is stored
+          </Link>
+          .
+        </p>
+      </div>
+
+      <div className="border-t border-[var(--fl-border)]">
         {QUESTIONS.map((item) => (
-          <details
-            key={item.q}
-            className="fl-card group p-5 transition-colors hover:border-[var(--fl-border-strong)] [&[open]]:border-[var(--fl-border-strong)]"
-          >
-            <summary className="flex cursor-pointer list-none items-start justify-between gap-4 text-[15.5px] font-medium tracking-tight text-[var(--fl-text)] [&::-webkit-details-marker]:hidden">
+          <details key={item.q} className="group border-b border-[var(--fl-border)] py-6">
+            <summary className="flex cursor-pointer list-none items-start justify-between gap-4 font-display font-medium text-[1.35rem] leading-[1.21] tracking-[-0.03em] text-[var(--fl-text)] transition-colors hover:text-[var(--fl-accent)] [&::-webkit-details-marker]:hidden">
               {item.q}
               <span
                 aria-hidden="true"
-                className="mt-1 shrink-0 text-[var(--fl-muted)] transition-transform duration-200 group-open:rotate-45"
+                className="mt-2 shrink-0 text-[var(--fl-muted)] transition-transform duration-200 group-open:rotate-45"
               >
                 <svg
                   viewBox="0 0 16 16"
@@ -142,26 +155,12 @@ export function Faq() {
               </span>
             </summary>
 
-            <p className="mt-3 text-[14.5px] leading-[1.65] text-[var(--fl-muted)]">{item.a}</p>
+            <p className="mt-4 max-w-2xl text-[16px] leading-[1.65] text-[var(--fl-muted)]">
+              {item.a}
+            </p>
           </details>
         ))}
       </div>
-
-      <p className="mt-8 text-[14px] text-[var(--fl-muted)]">
-        More in the{" "}
-        <Link href="/docs/faq" className="fl-link">
-          full FAQ
-        </Link>
-        , the{" "}
-        <Link href="/docs/security" className="fl-link">
-          security model
-        </Link>{" "}
-        and{" "}
-        <Link href="/docs/privacy-and-data" className="fl-link">
-          what data is stored
-        </Link>
-        .
-      </p>
     </section>
   );
 }

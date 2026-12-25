@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { SectionHeading } from "./SectionHeading";
 
 const POINTS = [
   {
@@ -27,23 +26,19 @@ const LINKS = [
  */
 export function Ownership() {
   return (
-    <section
-      id="ownership"
-      className="fl-anchor border-y border-[var(--fl-border)] bg-[var(--fl-elevated)]"
-    >
-      <div className="mx-auto w-full max-w-6xl px-6 py-24">
-        <SectionHeading
-          eyebrow="Ownership"
-          title="Most notes apps ask you to trust them. This one is arranged so you don't have to."
-        />
+    <section id="ownership" className="fl-anchor fl-plate relative overflow-hidden">
+      <div className="relative mx-auto w-full max-w-5xl fl-gutter py-24 lg:py-32">
+        <h2 className="max-w-4xl text-balance font-display text-[clamp(2.15rem,4.9vw,3.9rem)] font-medium leading-[1.04] tracking-[-0.045em] text-[var(--fl-plate-text)]">
+          Most notes apps ask you to trust them. This one is arranged so you don&rsquo;t have to.
+        </h2>
 
-        <div className="mt-12 grid gap-8 md:grid-cols-3">
+        <div className="mt-14 grid gap-x-10 gap-y-8 md:grid-cols-3">
           {POINTS.map((point) => (
             <div key={point.title}>
-              <h3 className="text-[17px] font-semibold tracking-tight text-[var(--fl-text)]">
+              <h3 className="text-[17px] font-semibold tracking-tight text-[var(--fl-plate-text)]">
                 {point.title}
               </h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-[var(--fl-muted)]">
+              <p className="mt-2 text-[15px] leading-relaxed text-[var(--fl-plate-muted)]">
                 {point.body}
               </p>
             </div>
@@ -56,7 +51,7 @@ export function Ownership() {
             and "grant access to all your repositories" is what they see. An
             explanation that only exists in the docs arrives after they have
             already closed the tab. */}
-        <div className="mt-12 rounded-2xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-6 sm:p-7">
+        <div className="mt-16 rounded-2xl bg-[var(--fl-surface)] p-6 shadow-[var(--fl-shadow-lg)] sm:p-9">
           <h3 className="text-[17px] font-semibold tracking-tight text-[var(--fl-text)]">
             Before you press sign in: what GitHub will ask you to grant
           </h3>
@@ -112,12 +107,12 @@ export function Ownership() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-wrap gap-2">
+        <div className="mt-8 flex flex-wrap gap-x-8 gap-y-3">
           {LINKS.map((link) => (
             <Link
               key={link.label}
               href={link.href}
-              className="rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] px-3.5 py-2 text-[14px] text-[var(--fl-text)] transition-colors hover:border-[var(--fl-accent)] hover:text-[var(--fl-accent)]"
+              className="text-[15px] font-medium text-[var(--fl-plate-text)] underline decoration-[var(--fl-plate-line)] underline-offset-4 hover:decoration-current"
             >
               {link.label} →
             </Link>

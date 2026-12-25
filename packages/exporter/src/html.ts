@@ -574,20 +574,20 @@ export function pageStyles(theme: "light" | "dark"): string {
 function palette(theme: "light" | "dark") {
   return theme === "dark"
     ? {
-        bg: "#14181F",
-        fg: "#EDEAE2",
-        muted: "#8A93A3",
-        rule: "#2A3240",
-        accent: "#3FA796",
-        code: "#1E2530",
+        bg: "#101010",
+        fg: "#F0F0F0",
+        muted: "#949494",
+        rule: "#333333",
+        accent: "#6FB7EE",
+        code: "#1A1A1A",
       }
     : {
         bg: "#FFFFFF",
-        fg: "#22262E",
-        muted: "#6B7280",
-        rule: "#E5E3DC",
-        accent: "#2F7F72",
-        code: "#F5F3ED",
+        fg: "#111927",
+        muted: "#546070",
+        rule: "#CBD7DB",
+        accent: "#0A66A8",
+        code: "#EEF3F5",
       };
 }
 

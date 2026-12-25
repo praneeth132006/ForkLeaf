@@ -36,41 +36,84 @@ export interface MermaidTheme {
   fontFamily: string;
 }
 
+/**
+ * The app's own colours: its surfaces and text, with Ocean for the lines. A
+ * diagram on screen is given the reader's accent instead; see `accentTheme`.
+ */
 export const LIGHT_THEME: MermaidTheme = {
-  background: "#F1EEE6",
-  primary: "#FFFFFF",
-  primaryText: "#22262E",
-  primaryBorder: "#2A3240",
-  line: "#3FA796",
-  secondary: "#E8A33D",
-  tertiary: "#EDEAE2",
+  background: "#FFFFFF",
+  primary: "#E9F1F7",
+  primaryText: "#111927",
+  primaryBorder: "#0A66A8",
+  line: "#0A66A8",
+  secondary: "#2F9E8A",
+  tertiary: "#F1F6F8",
   fontFamily: "ui-sans-serif, system-ui, sans-serif",
 };
 
 export const DARK_THEME: MermaidTheme = {
-  background: "#14181F",
-  primary: "#1E2530",
-  primaryText: "#EDEAE2",
-  primaryBorder: "#3FA796",
-  line: "#3FA796",
-  secondary: "#E8A33D",
-  tertiary: "#22262E",
+  background: "#101010",
+  primary: "#17212A",
+  primaryText: "#F0F0F0",
+  primaryBorder: "#6FB7EE",
+  line: "#6FB7EE",
+  secondary: "#62C4A6",
+  tertiary: "#1A1A1A",
   fontFamily: "ui-sans-serif, system-ui, sans-serif",
 };
+
+const HEX = /^#[0-9a-f]{6}$/i;
+const channels = (hex: string) =>
+  [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)) as [number, number, number];
+
+function mix(over: string, under: string, amount: number): string {
+  const [a, b] = [channels(over), channels(under)];
+  return `#${a
+    .map((value, n) =>
+      Math.round(value * amount + b[n]! * (1 - amount))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
+/** A theme with the reader's accent for its lines, and a wash of it in its boxes. */
+export function accentTheme(
+  base: MermaidTheme,
+  accent: string,
+  fontFamily = base.fontFamily,
+): MermaidTheme {
+  if (!HEX.test(accent)) return { ...base, fontFamily };
+  const dark = luminance(base.background) < 0.5;
+  return {
+    ...base,
+    fontFamily,
+    line: accent,
+    primaryBorder: accent,
+    primary: mix(accent, base.background, dark ? 0.12 : 0.09),
+  };
+}
+
+function luminance(hex: string): number {
+  const [r, g, b] = channels(hex).map((value) => {
+    const part = value / 255;
+    return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
 
 /**
  * How many colours mermaid asks a scale for. Its own limit, not ours.
  */
 const BRANCH_SCALE_SLOTS = 12;
 
-/**
- * Ink for a label sitting on one of the branch colours.
- *
- * Both of them are mid-tone, so the same near-black reads on them in either
- * theme — following `primaryText` would put cream lettering on amber in dark
- * mode and lose it.
- */
-const BRANCH_INK = "#14181F";
+/** Ink for a label on one of the branch colours: whichever of the two reads better on it. */
+function inkOn(color: string): string {
+  const light = luminance(color);
+  return 1.05 / (light + 0.05) > (light + 0.05) / (luminance("#111927") + 0.05)
+    ? "#FFFFFF"
+    : "#111927";
+}
 
 /**
  * How many colours mermaid asks the git scale for. A mindmap's centre is
@@ -85,12 +128,12 @@ function branchScale(theme: MermaidTheme): Record<string, string> {
 
   for (let slot = 0; slot < BRANCH_SCALE_SLOTS; slot += 1) {
     variables[`cScale${slot}`] = colourOf(slot);
-    variables[`cScaleLabel${slot}`] = BRANCH_INK;
+    variables[`cScaleLabel${slot}`] = inkOn(colourOf(slot));
   }
 
   for (let slot = 0; slot < GIT_SCALE_SLOTS; slot += 1) {
     variables[`git${slot}`] = colourOf(slot);
-    variables[`gitBranchLabel${slot}`] = BRANCH_INK;
+    variables[`gitBranchLabel${slot}`] = inkOn(colourOf(slot));
   }
 
   return variables;
@@ -129,8 +172,21 @@ export async function initMermaid(theme: MermaidTheme = LIGHT_THEME): Promise<vo
      * `<text>`, which *starts* there and runs off to the right of the circle
      * it was measured for. That is why the middle of every mindmap read as a
      * black disc with its title sitting beside it rather than in it.
+     *
+     * No transitions, because a page that shortens them for people who asked
+     * for less motion still starts one when a shape is moved into place, and
+     * mermaid then measures the shape where it was: the frame came out in the
+     * wrong place and cut the drawing off.
+     *
+     * The rest is ours: corners like the app's own cards, and a label on a line
+     * that covers the line instead of being struck through by it.
      */
-    themeCSS: ".mindmap-node.section-root text { text-anchor: middle; }",
+    themeCSS: [
+      ".mindmap-node.section-root text { text-anchor: middle; }",
+      "* { transition: none !important; }",
+      ".node rect.basic { rx: 10px; ry: 10px; }",
+      ".edgeLabel rect, .labelBkg { opacity: 1 !important; }",
+    ].join("\n"),
     themeVariables: {
       background: theme.background,
       primaryColor: theme.primary,
@@ -182,7 +238,7 @@ export async function initMermaid(theme: MermaidTheme = LIGHT_THEME): Promise<vo
       actorBorder: theme.primaryBorder,
       actorTextColor: theme.primaryText,
       actorLineColor: theme.line,
-      signalColor: theme.primaryText,
+      signalColor: theme.line,
       signalTextColor: theme.primaryText,
       labelBoxBkgColor: theme.primary,
       labelBoxBorderColor: theme.primaryBorder,
@@ -248,9 +304,8 @@ const CACHE_LIMIT = 64;
 const cache = new Map<string, RenderResult>();
 
 function cacheKey(code: string, theme: MermaidTheme): string {
-  // The theme is one of two module constants in practice, but keying on its
-  // contents means a caller passing its own palette is still correct.
-  return `${theme.background}|${theme.primary}|${theme.line}|${code}`;
+  // On its contents: the accent is the reader's to choose.
+  return `${theme.background}|${theme.primary}|${theme.line}|${theme.fontFamily}|${code}`;
 }
 
 function remember(key: string, result: RenderResult): RenderResult {
@@ -291,6 +346,18 @@ export async function renderDiagram(
     return cached;
   }
 
+  // One at a time. Mermaid keeps its colours for the whole page, so a second
+  // drawing in other colours, started between these two steps, recoloured this one.
+  const drawing = lastDrawing.then(() => cache.get(key) ?? draw(code, theme, key));
+  // One that could not load mermaid at all must not stop the ones after it.
+  lastDrawing = drawing.catch(() => {});
+  return drawing;
+}
+
+let lastDrawing: Promise<unknown> = Promise.resolve();
+
+/** A diagram that cannot be drawn is a result with an error in it, not a rejection. */
+async function draw(code: string, theme: MermaidTheme, key: string): Promise<RenderResult> {
   if (initializedTheme !== theme) await initMermaid(theme);
 
   const mermaid = (await import("mermaid")).default;

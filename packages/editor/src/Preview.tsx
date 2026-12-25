@@ -7,12 +7,10 @@ import {
   renderDiagram,
   extractDiagramLinks,
   markLinkedNodes,
-  LIGHT_THEME,
-  DARK_THEME,
   type DiagramLink,
   describeDiagram,
 } from "@forkleaf/diagrams";
-import { useDocumentTheme } from "./useDocumentTheme";
+import { useDiagramTheme } from "./useDiagramTheme";
 import { handleLinkClick, type LinkBridge } from "./links";
 
 export interface PreviewProps {
@@ -65,8 +63,7 @@ export function Preview({
   resolveImageSrc,
   links,
 }: PreviewProps) {
-  const documentTheme = useDocumentTheme();
-  const resolved = theme ?? documentTheme;
+  const colours = useDiagramTheme(theme);
   const [diagrams, setDiagrams] = useState<Map<number, string>>(new Map());
   /**
    * The notes each diagram's boxes stand for, by block.
@@ -121,7 +118,6 @@ export function Preview({
     let cancelled = false;
 
     const run = async () => {
-      const palette = resolved === "dark" ? DARK_THEME : LIGHT_THEME;
       const rendered = new Map<number, string>();
 
       const links = new Map<number, DiagramLink[]>();
@@ -133,7 +129,7 @@ export function Preview({
         const linked = extractDiagramLinks(block.code);
         if (linked.links.length > 0) links.set(index, linked.links);
 
-        const { svg } = await renderDiagram(linked.code, palette);
+        const { svg } = await renderDiagram(linked.code, colours);
         if (cancelled) return;
         if (svg) rendered.set(index, svg);
       }
@@ -151,7 +147,7 @@ export function Preview({
     // `blocks` is deliberately absent: it is a new array every render, and
     // `blockKey` is the part of it this pass depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blockKey, resolved]);
+  }, [blockKey, colours]);
 
   // Swap the tokens for rendered SVG once both halves are ready.
   const finalHtml = useMemo(() => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { HeaderIcon } from "@/components/editor/HeaderIcons";
 
 /**
  * What the column beside the note is showing.
@@ -12,36 +13,21 @@ import { useRef } from "react";
  */
 export type SideView = "note" | "chat" | "assistant";
 
-const VIEWS: { id: SideView; label: string; title: string; glyph: React.ReactNode }[] = [
+const VIEWS: { id: SideView; label: string; title: string }[] = [
   {
     id: "note",
     label: "Note",
     title: "Properties, export and history",
-    glyph: (
-      <>
-        <rect x="2.75" y="1.75" width="10.5" height="12.5" rx="1.75" />
-        <path d="M5.5 5.5h5M5.5 8h5M5.5 10.5h3" />
-      </>
-    ),
   },
   {
     id: "chat",
     label: "Chat",
     title: "Talk about this note with collaborators, in GitHub Discussions",
-    glyph: (
-      <path d="M2.5 4.25A1.75 1.75 0 0 1 4.25 2.5h7.5a1.75 1.75 0 0 1 1.75 1.75v5a1.75 1.75 0 0 1-1.75 1.75H7l-3 2.5V11h.25a1.75 1.75 0 0 1-1.75-1.75z" />
-    ),
   },
   {
     id: "assistant",
     label: "Assistant",
     title: "Ask an AI about this note (⌥⌘A)",
-    glyph: (
-      <>
-        <path d="M6.4 2.2 7.5 5l2.8 1.1L7.5 7.2 6.4 10 5.3 7.2 2.5 6.1 5.3 5z" />
-        <path d="M11.6 8.6l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z" />
-      </>
-    ),
   },
 ];
 
@@ -108,18 +94,7 @@ export function SidePanelTabs({
                 : "text-[var(--fl-muted)] hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
             }`}
           >
-            <svg
-              viewBox="0 0 16 16"
-              className="h-3.5 w-3.5 shrink-0"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinejoin="round"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              {item.glyph}
-            </svg>
+            <HeaderIcon name={item.id} className="h-4 w-4" />
             <span className="truncate">{item.label}</span>
             {badge && (
               <span

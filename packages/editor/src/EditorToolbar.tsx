@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { closedShapes } from "./closed-shapes";
 
 import { readRecents, rememberBlock } from "./block-recents";
-import { hiddenTools } from "./toolbar-fit";
+import { COMFORTABLE_WIDTH, hiddenTools } from "./toolbar-fit";
 import { useOneStop } from "./ui/one-stop";
 
 /**
@@ -95,6 +96,8 @@ export interface EditorToolbarProps {
   /** Progress of an image upload, shown at the end of the bar. */
   status?: { busy: boolean; error: string | null } | null;
   onDismissStatus?: () => void;
+  /** The app's own control at the end of the bar, such as the view switch. */
+  end?: React.ReactNode;
 }
 
 const BLOCK_STYLES: { value: BlockStyle; label: string }[] = [
@@ -167,6 +170,7 @@ export function EditorToolbar({
   disabled = false,
   status,
   onDismissStatus,
+  end,
 }: EditorToolbarProps) {
   const inTable = surface?.table != null;
 
@@ -182,16 +186,24 @@ export function EditorToolbar({
     "diagram",
     "code",
   ]);
-  const stripRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  // The bar is only as wide as what is in it, so its own width says nothing
+  // about how much room there is. That is the row's, less what never leaves.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const pinnedRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(COMFORTABLE_WIDTH);
   useEffect(() => {
-    const strip = stripRef.current;
-    if (!strip) return;
-    const measure = () => setWidth(strip.clientWidth);
+    const row = rowRef.current;
+    if (!row) return;
+    const measure = () => {
+      const kept = (pinnedRef.current?.offsetWidth ?? 0) + (endRef.current?.offsetWidth ?? 0);
+      const room = row.clientWidth - kept - ROW_PADDING;
+      if (row.clientWidth > 0) setWidth(Math.max(1, Math.min(room, COMFORTABLE_WIDTH)));
+    };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
-    observer.observe(strip);
+    for (const part of [row, pinnedRef.current, endRef.current]) if (part) observer.observe(part);
     return () => observer.disconnect();
   }, []);
   const hidden = hiddenTools(width);
@@ -215,235 +227,234 @@ export function EditorToolbar({
   const has = (id: string) => !hidden.has(id) && actions.some((action) => action.id === id);
 
   return (
-    <div className="shrink-0 border-b border-[var(--fl-border)]">
-      {/* One row that never wraps: two rows of toolbar above every document
-          cost too much of a small screen. What does not fit moves into More
+    <div
+      ref={rowRef}
+      className="relative z-20 flex shrink-0 flex-col items-center gap-1.5 px-2 pb-2 pt-2"
+    >
+      {/* One floating bar that never wraps. What does not fit moves into More
           (see toolbar-fit), so nothing is ever off the edge unseen. */}
-      <div
-        ref={barRef}
-        role="toolbar"
-        aria-label="Formatting"
-        onKeyDown={moveInBar}
-        className="flex items-center"
-      >
+      <div className={FLOATING}>
         <div
-          ref={stripRef}
-          className="fl-scrollbar-none flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-1.5 py-1.5"
+          ref={barRef}
+          role="toolbar"
+          aria-label="Formatting"
+          onKeyDown={moveInBar}
+          className="flex min-w-0 items-center"
         >
-          {/* ── History ─────────────────────────────────────────────────── */}
-          {surface && (
-            <>
-              <Button
-                label="Undo"
-                hint="⌘Z"
-                disabled={disabled || !surface.canUndo}
-                onClick={surface.undo}
-              >
-                <Glyph d="M3 8h7.5a3 3 0 1 1 0 6H7M3 8l3-3M3 8l3 3" />
-              </Button>
-              {!hidden.has("redo") && (
+          <div className="fl-scrollbar-none flex min-w-0 items-center gap-0.5 overflow-x-auto">
+            {/* ── History ─────────────────────────────────────────────────── */}
+            {surface && (
+              <>
                 <Button
-                  label="Redo"
-                  hint="⌘⇧Z"
-                  disabled={disabled || !surface.canRedo}
-                  onClick={surface.redo}
+                  label="Undo"
+                  hint="⌘Z"
+                  disabled={disabled || !surface.canUndo}
+                  onClick={surface.undo}
                 >
-                  <Glyph d={GLYPHS.redo} />
+                  <Glyph d="M3 8h7.5a3 3 0 1 1 0 6H7M3 8l3-3M3 8l3 3" />
                 </Button>
-              )}
-              <Divider />
-            </>
-          )}
+                {!hidden.has("redo") && (
+                  <Button
+                    label="Redo"
+                    hint="⌘⇧Z"
+                    disabled={disabled || !surface.canRedo}
+                    onClick={surface.redo}
+                  >
+                    <Glyph d={GLYPHS.redo} />
+                  </Button>
+                )}
+                <Divider />
+              </>
+            )}
 
-          {/* ── Block style ─────────────────────────────────────────────── */}
-          {surface && (
-            <>
-              <label className="sr-only" htmlFor="fl-block-style">
-                Paragraph style
-              </label>
-              <select
-                id="fl-block-style"
-                value={surface.blockStyle ?? "paragraph"}
-                disabled={disabled}
-                onMouseDown={(event) => event.stopPropagation()}
-                onChange={(event) => surface.setBlockStyle(event.target.value as BlockStyle)}
-                title="Paragraph style"
-                className="h-8 shrink-0 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] px-2 text-[12.5px] text-[var(--fl-text)] transition-colors hover:border-[var(--fl-border-strong)] disabled:opacity-40"
-              >
-                {BLOCK_STYLES.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              <Divider />
-            </>
-          )}
+            {/* ── Block style ─────────────────────────────────────────────── */}
+            {surface && (
+              <>
+                <label className="sr-only" htmlFor="fl-block-style">
+                  Paragraph style
+                </label>
+                <select
+                  id="fl-block-style"
+                  value={surface.blockStyle ?? "paragraph"}
+                  disabled={disabled}
+                  onMouseDown={(event) => event.stopPropagation()}
+                  onChange={(event) => surface.setBlockStyle(event.target.value as BlockStyle)}
+                  title="Paragraph style"
+                  className="h-8 shrink-0 rounded-lg bg-[var(--fl-surface)] px-1.5 text-[13px] text-[var(--fl-text)] transition-colors hover:bg-[var(--fl-elevated)] disabled:opacity-40"
+                >
+                  {BLOCK_STYLES.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <Divider />
+              </>
+            )}
 
-          {/* ── Inline marks ────────────────────────────────────────────── */}
-          {surface &&
-            MARKS.filter((item) => !hidden.has(MARK_IDS[item.mark])).map((item) => (
+            {/* ── Inline marks ────────────────────────────────────────────── */}
+            {surface &&
+              MARKS.filter((item) => !hidden.has(MARK_IDS[item.mark])).map((item) => (
+                <Button
+                  key={item.mark}
+                  label={item.label}
+                  hint={item.hint}
+                  pressed={surface.isMarkActive(item.mark)}
+                  disabled={disabled}
+                  onClick={() => surface.toggleMark(item.mark)}
+                >
+                  {item.render}
+                </Button>
+              ))}
+
+            {surface && !hidden.has("clear") && (
               <Button
-                key={item.mark}
-                label={item.label}
-                hint={item.hint}
-                pressed={surface.isMarkActive(item.mark)}
+                label="Clear formatting"
+                hint="Back to plain text"
                 disabled={disabled}
-                onClick={() => surface.toggleMark(item.mark)}
+                onClick={surface.clearFormatting}
               >
-                {item.render}
+                <Glyph d={GLYPHS.clear} />
               </Button>
-            ))}
+            )}
 
-          {surface && !hidden.has("clear") && (
-            <Button
-              label="Clear formatting"
-              hint="Back to plain text"
-              disabled={disabled}
-              onClick={surface.clearFormatting}
-            >
-              <Glyph d={GLYPHS.clear} />
-            </Button>
-          )}
+            <Divider />
 
-          <Divider />
-
-          {/* ── Lists ───────────────────────────────────────────────────── */}
-          {has("bullet") && (
-            <Button
-              label="Bulleted list"
-              pressed={surface?.isListActive("bullet") ?? false}
-              disabled={disabled}
-              onClick={() => onRun("bullet")}
-            >
-              <Glyph d="M3.25 4h.01M3.25 8h.01M3.25 12h.01M6.5 4h6.5M6.5 8h6.5M6.5 12h6.5" />
-            </Button>
-          )}
-          {has("ordered") && (
-            <Button
-              label="Numbered list"
-              pressed={surface?.isListActive("ordered") ?? false}
-              disabled={disabled}
-              onClick={() => onRun("ordered")}
-            >
-              <Text>1.</Text>
-            </Button>
-          )}
-          {has("task") && (
-            <Button
-              label="To-do list"
-              pressed={surface?.isListActive("task") ?? false}
-              disabled={disabled}
-              onClick={() => onRun("task")}
-            >
-              <Glyph d="M2.5 4.5h4v4h-4zM3.5 6.5l1 1 2-2.5M9 6.5h5M2.5 11.5h4M9 11.5h5" />
-            </Button>
-          )}
-
-          {surface && !hidden.has("indent") && (
-            <>
-              <Button label="Decrease indent" disabled={disabled} onClick={surface.outdent}>
-                <Glyph d={GLYPHS.outdent} />
-              </Button>
+            {/* ── Lists ───────────────────────────────────────────────────── */}
+            {has("bullet") && (
               <Button
-                label="Increase indent"
-                hint="Tab"
+                label="Bulleted list"
+                pressed={surface?.isListActive("bullet") ?? false}
                 disabled={disabled}
-                onClick={surface.indent}
+                onClick={() => onRun("bullet")}
               >
-                <Glyph d={GLYPHS.indent} />
+                <Glyph d="M3.25 4h.01M3.25 8h.01M3.25 12h.01M6.5 4h6.5M6.5 8h6.5M6.5 12h6.5" />
               </Button>
-            </>
-          )}
+            )}
+            {has("ordered") && (
+              <Button
+                label="Numbered list"
+                pressed={surface?.isListActive("ordered") ?? false}
+                disabled={disabled}
+                onClick={() => onRun("ordered")}
+              >
+                <Text>1.</Text>
+              </Button>
+            )}
+            {has("task") && (
+              <Button
+                label="To-do list"
+                pressed={surface?.isListActive("task") ?? false}
+                disabled={disabled}
+                onClick={() => onRun("task")}
+              >
+                <Glyph d="M2.5 4.5h4v4h-4zM3.5 6.5l1 1 2-2.5M9 6.5h5M2.5 11.5h4M9 11.5h5" />
+              </Button>
+            )}
 
-          <Divider />
+            {surface && !hidden.has("indent") && (
+              <>
+                <Button label="Decrease indent" disabled={disabled} onClick={surface.outdent}>
+                  <Glyph d={GLYPHS.outdent} />
+                </Button>
+                <Button
+                  label="Increase indent"
+                  hint="Tab"
+                  disabled={disabled}
+                  onClick={surface.indent}
+                >
+                  <Glyph d={GLYPHS.indent} />
+                </Button>
+              </>
+            )}
 
-          {/* ── Insert ──────────────────────────────────────────────────── */}
-          {has("link") && (
-            <Button
-              label="Link"
-              hint="⌘K in the document · → to leave"
-              pressed={surface?.isLinkActive?.() ?? false}
-              disabled={disabled}
-              onClick={() => onRun("link")}
-            >
-              <Glyph d="M6.5 9.5 9.5 6.5M6 4.5 7.5 3a2.8 2.8 0 0 1 4 4l-1.5 1.5M10 11.5 8.5 13a2.8 2.8 0 0 1-4-4L6 7.5" />
-            </Button>
-          )}
-          {has("image") && (
-            <Button
-              label="Image"
-              hint="Upload, or paste one straight into the note"
-              disabled={disabled}
-              onClick={() => onRun("image")}
-            >
-              <Glyph d="M2.5 3.5h11v9h-11zM2.5 10l3-3 3 3 2-2 2.5 2.5M10 6h.01" />
-            </Button>
-          )}
-          {has("table") && (
-            <Button
-              label="Table"
-              pressed={inTable}
-              disabled={disabled}
-              onClick={() => onRun("table")}
-            >
-              <Glyph d="M2.5 3.5h11v9h-11zM2.5 6.5h11M6 6.5v6M10 6.5v6" />
-            </Button>
-          )}
-          {has("code") && (
-            <Button label="Code block" disabled={disabled} onClick={() => onRun("code")}>
-              <Text>{"</>"}</Text>
-            </Button>
-          )}
-          {has("divider") && (
-            <Button label="Divider" disabled={disabled} onClick={() => onRun("divider")}>
-              <Glyph d="M2.5 8h11" />
-            </Button>
-          )}
-          {has("diagram") && (
-            <Button
-              label="Diagram"
-              hint="Flowchart, sequence, ERD, Gantt and more"
-              disabled={disabled}
-              onClick={() => onRun("diagram")}
-              wide
-            >
-              <Glyph d="M3 3h4v4H3zM9 9h4v4H9zM5 7v2h4M11 3h2M11 5h2" />
-              <span className="text-[12.5px] font-medium">Diagram</span>
-            </Button>
-          )}
-        </div>
+            <Divider />
 
-        {/* ── Status and hint ─────────────────────────────────────────── */}
-        {/* Outside the scroller: it is a label, not a control, and it should
+            {/* ── Insert ──────────────────────────────────────────────────── */}
+            {has("link") && (
+              <Button
+                label="Link"
+                hint="⌘K in the document · → to leave"
+                pressed={surface?.isLinkActive?.() ?? false}
+                disabled={disabled}
+                onClick={() => onRun("link")}
+              >
+                <Glyph d="M6.5 9.5 9.5 6.5M6 4.5 7.5 3a2.8 2.8 0 0 1 4 4l-1.5 1.5M10 11.5 8.5 13a2.8 2.8 0 0 1-4-4L6 7.5" />
+              </Button>
+            )}
+            {has("image") && (
+              <Button
+                label="Image"
+                hint="Upload, or paste one straight into the note"
+                disabled={disabled}
+                onClick={() => onRun("image")}
+              >
+                <Glyph d="M2.5 3.5h11v9h-11zM2.5 10l3-3 3 3 2-2 2.5 2.5M10 6h.01" />
+              </Button>
+            )}
+            {has("table") && (
+              <Button
+                label="Table"
+                pressed={inTable}
+                disabled={disabled}
+                onClick={() => onRun("table")}
+              >
+                <Glyph d="M2.5 3.5h11v9h-11zM2.5 6.5h11M6 6.5v6M10 6.5v6" />
+              </Button>
+            )}
+            {has("code") && (
+              <Button label="Code block" disabled={disabled} onClick={() => onRun("code")}>
+                <Text>{"</>"}</Text>
+              </Button>
+            )}
+            {has("divider") && (
+              <Button label="Divider" disabled={disabled} onClick={() => onRun("divider")}>
+                <Glyph d="M2.5 8h11" />
+              </Button>
+            )}
+            {has("diagram") && (
+              <Button
+                label="Diagram"
+                hint="Flowchart, sequence, ERD, Gantt and more"
+                disabled={disabled}
+                onClick={() => onRun("diagram")}
+                wide
+              >
+                <Glyph d="M3 3h4v4H3zM9 9h4v4H9zM5 7v2h4M11 3h2M11 5h2" />
+                <span className="text-[12.5px] font-medium">Diagram</span>
+              </Button>
+            )}
+          </div>
+
+          {/* ── Status and hint ─────────────────────────────────────────── */}
+          {/* Outside the scroller: it is a label, not a control, and it should
             not slide away when the ribbon is scrolled. */}
-        <div className="flex shrink-0 items-center gap-2 pl-2 pr-2">
-          {/* Pinned rather than scrolled, because `overflow-x-auto` clips an
+          <div ref={pinnedRef} className="flex shrink-0 items-center gap-2">
+            {/* Pinned rather than scrolled, because `overflow-x-auto` clips an
               absolutely positioned child: inside the strip this menu would
               open into a hidden box. Pinned it is also always reachable,
               which is what you want of the control holding everything the
               ribbon had no room for. */}
-          {overflow.length > 0 && (
-            <OverflowMenu actions={overflow} onRun={runOverflow} disabled={disabled} />
-          )}
-          {status?.busy && (
-            <span className="text-[12px] text-[var(--fl-muted)]" role="status">
-              Adding image…
-            </span>
-          )}
-          <span className="hidden items-center gap-1.5 text-[11.5px] text-[var(--fl-muted)] xl:flex">
-            Press
-            <kbd className="rounded border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-1.5 py-0.5 font-mono text-[11px]">
-              /
-            </kbd>
-            for blocks
-          </span>
+            {overflow.length > 0 && (
+              <OverflowMenu actions={overflow} onRun={runOverflow} disabled={disabled} />
+            )}
+            {status?.busy && (
+              <span className="text-[12px] text-[var(--fl-muted)]" role="status">
+                Adding image…
+              </span>
+            )}
+          </div>
         </div>
+        {end && (
+          <div ref={endRef} className="shrink-0">
+            {end}
+          </div>
+        )}
       </div>
 
       {/* ── Table row, only while the caret is in one ──────────────────── */}
       {surface?.table && (
-        <div className="flex flex-wrap items-center gap-0.5 border-t border-[var(--fl-border)] bg-[var(--fl-surface)] px-1.5 py-1">
+        <div className="flex max-w-full flex-wrap items-center justify-center gap-0.5 rounded-2xl border border-[var(--fl-border)] bg-[var(--fl-surface)] px-1.5 py-1">
           <span className="px-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--fl-muted)]">
             Table
           </span>
@@ -467,7 +478,7 @@ export function EditorToolbar({
       {status?.error && (
         <div
           role="alert"
-          className="flex items-center gap-2 border-t border-[var(--fl-danger)]/30 bg-[var(--fl-danger)]/8 px-3 py-1.5 text-[12.5px] text-[var(--fl-danger)]"
+          className="flex max-w-full items-center gap-2 rounded-xl border border-[var(--fl-danger)]/30 bg-[var(--fl-danger)]/8 px-3 py-1.5 text-[12.5px] text-[var(--fl-danger)]"
         >
           <span className="flex-1">{status.error}</span>
           {onDismissStatus && (
@@ -480,6 +491,13 @@ export function EditorToolbar({
     </div>
   );
 }
+
+/** The bar's surface: lifted off the page, and as wide as what is in it. */
+export const FLOATING =
+  "flex w-fit max-w-full items-center gap-1.5 rounded-[18px] border border-[var(--fl-border)] bg-[var(--fl-surface)] p-1.5 shadow-[var(--fl-shadow-lg)]";
+
+/** The row's own padding, the bar's, its border and the gap before `end`. */
+const ROW_PADDING = 36;
 
 const GLYPHS = {
   redo: "M13 8H5.5a3 3 0 1 0 0 6H9M13 8l-3-3M13 8l-3 3",
@@ -729,10 +747,8 @@ function OverflowMenu({
           }
           setOpen((value) => !value);
         }}
-        wide
       >
         <Glyph d="M8 3.5v9M3.5 8h9" />
-        <span className="text-[12.5px] font-medium">More</span>
       </Button>
 
       {open && (
@@ -871,7 +887,7 @@ function Button({
       onClick={onClick}
       className={`flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg text-[var(--fl-muted)] transition-colors pointer-coarse:h-11 hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)] disabled:pointer-events-none disabled:opacity-40 ${
         wide ? "px-2.5" : "w-8 pointer-coarse:w-11"
-      } ${pressed ? "bg-[var(--fl-elevated)] text-[var(--fl-text)]" : ""}`}
+      } ${pressed ? "bg-[var(--fl-accent-soft)] text-[var(--fl-accent)]" : ""}`}
     >
       {children}
     </button>
@@ -919,6 +935,7 @@ function Glyph({ d }: { d: string }) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
+      <path className="fl-tint" d={closedShapes(d)} stroke="none" />
       <path d={d} />
     </svg>
   );

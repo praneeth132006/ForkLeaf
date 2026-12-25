@@ -46,12 +46,12 @@ export interface SvgTheme {
 }
 
 export const LIGHT_SVG_THEME: SvgTheme = {
-  background: "#F1EEE6",
-  surface: "#FFFFFF",
-  text: "#22262E",
-  muted: "#6B7280",
-  border: "#2A3240",
-  line: "#3FA796",
+  background: "#FFFFFF",
+  surface: "#E9F1F7",
+  text: "#111927",
+  muted: "#546070",
+  border: "#0A66A8",
+  line: "#0A66A8",
   addedFill: "#DCFCE7",
   addedStroke: "#15803D",
   removedFill: "#FEE2E2",
@@ -62,12 +62,12 @@ export const LIGHT_SVG_THEME: SvgTheme = {
 };
 
 export const DARK_SVG_THEME: SvgTheme = {
-  background: "#14181F",
-  surface: "#1E2530",
-  text: "#EDEAE2",
-  muted: "#9AA3B2",
-  border: "#3FA796",
-  line: "#3FA796",
+  background: "#101010",
+  surface: "#17212A",
+  text: "#F0F0F0",
+  muted: "#949494",
+  border: "#6FB7EE",
+  line: "#6FB7EE",
   addedFill: "#14351F",
   addedStroke: "#4ADE80",
   removedFill: "#3A1618",

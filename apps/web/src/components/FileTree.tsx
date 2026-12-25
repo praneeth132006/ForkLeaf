@@ -11,6 +11,9 @@ import { ContextMenu, useContextMenu, type MenuItem } from "./ContextMenu";
 const ROW = 30;
 /** The gap above the first row and below the last. */
 const EDGE = 4;
+/** How far in the first level sits, and each one after it, in rem. */
+const INDENT = 0.375;
+const STEP = 0.85;
 
 /** What a drag in the tree is carrying. */
 export interface DragPayload {
@@ -457,6 +460,7 @@ export function FileTree({
     () => rowsOf(visible, expanded, filter.length > 0),
     [visible, expanded, filter],
   );
+  const trail = useMemo(() => trailTo(rows, activePath), [rows, activePath]);
   const { listRef, range, reveal: scrollToRow } = useRowWindow(rows.length, ROW);
 
   /**
@@ -612,6 +616,10 @@ export function FileTree({
               siblings={row.siblings}
               open={row.open}
               empty={row.empty}
+              branches={row.branches}
+              through={trail[index]?.through ?? 0}
+              onTrail={trail[index]?.on ?? false}
+              trailGoesOn={trail[index]?.goesOn ?? false}
               top={range ? index * ROW + EDGE : null}
               active={!isFolder && node.path === activePath}
               tabbable={!row.empty && node.path === current}
@@ -663,6 +671,11 @@ interface TreeRowProps {
   open: boolean;
   /** The line saying a folder has nothing in it, rather than a file or folder. */
   empty: boolean;
+  /** The lines to its left. See `Branches`. */
+  branches: string;
+  through: number;
+  onTrail: boolean;
+  trailGoesOn: boolean;
   /** Where a windowed tree puts it; null when rows simply follow each other. */
   top: number | null;
   active: boolean;
@@ -705,6 +718,10 @@ const TreeRow = memo(function TreeRow({
   siblings,
   open,
   empty,
+  branches,
+  through,
+  onTrail,
+  trailGoesOn,
   top,
   active,
   tabbable,
@@ -768,7 +785,7 @@ const TreeRow = memo(function TreeRow({
   // The step grew along with the rows: at the old 0.75rem, a name set two
   // levels deep sat almost under its grandparent, and the nesting had to be
   // inferred from the chevrons rather than seen.
-  const indent = 0.375 + depth * 0.85;
+  const indent = INDENT + depth * STEP;
 
   const place: React.CSSProperties =
     top === null ? { height: ROW } : { height: ROW, position: "absolute", insetInline: 0, top };
@@ -776,6 +793,7 @@ const TreeRow = memo(function TreeRow({
   if (empty) {
     return (
       <li role="none" style={place}>
+        <Branches branches={branches} through={through} end="text" />
         <p
           style={{ paddingLeft: `${indent + 1.5}rem` }}
           className="py-[5px] text-[12.5px] italic text-[var(--fl-muted)]"
@@ -891,6 +909,15 @@ const TreeRow = memo(function TreeRow({
           onDrop(dropFolder);
         }}
       >
+        <Branches
+          branches={branches}
+          through={through}
+          end={isFolder ? "folder" : "note"}
+          opens={open}
+          onTrail={onTrail}
+          trailGoesOn={trailGoesOn}
+        />
+
         {/* Where a release right now would put it. A line in the gap rather
             than a highlight on the row, because "between these two" is what
             the drop means and a highlighted row says "into this one". */}
@@ -900,15 +927,6 @@ const TreeRow = memo(function TreeRow({
             className={`pointer-events-none absolute inset-x-1 h-[2px] rounded-full bg-[var(--fl-accent)] ${
               insertion === "before" ? "top-0" : "bottom-0"
             }`}
-          />
-        )}
-
-        {/* The selected note gets a bar rather than a fill alone: at sidebar
-            width, a slightly lighter row is easy to lose track of. */}
-        {active && (
-          <span
-            aria-hidden="true"
-            className="absolute inset-y-[3px] left-0 w-[2.5px] rounded-full bg-[var(--fl-accent)]"
           />
         )}
 
@@ -1002,6 +1020,85 @@ const TreeRow = memo(function TreeRow({
   );
 });
 
+// ─── Branches ───────────────────────────────────────────────────────────────
+
+/** The middle of a chevron, in a row whose root font is 16px. */
+const chevronAt = (depth: number) => (INDENT + depth * STEP) * 16 + 9;
+
+/**
+ * The tree drawn the way a git history is: an open folder is a branch, and a
+ * note is a commit on it.
+ *
+ * The lines are quiet but for one. The way from the root to the open note is in
+ * the accent, so where you are can be followed up the tree at a glance.
+ */
+const Branches = memo(function Branches({
+  branches,
+  through,
+  end,
+  opens = false,
+  onTrail = false,
+  trailGoesOn = false,
+}: {
+  /** One mark per level above this row: "1" where that level carries on below. */
+  branches: string;
+  /** The level whose line passes this row on its way to the open note, or 0. */
+  through: number;
+  end: "folder" | "note" | "text";
+  /** Whether a branch starts here. */
+  opens?: boolean;
+  /** Whether this row is the open note, or a folder it is in. */
+  onTrail?: boolean;
+  trailGoesOn?: boolean;
+}) {
+  const depth = branches.length;
+  // A note in no folder is a commit on no branch: a dot, and no line.
+  if (depth === 0 && !opens && end !== "note") return null;
+
+  const width = chevronAt(depth) + 9;
+  const middle = ROW / 2;
+  const x = chevronAt(depth - 1);
+  const tip = chevronAt(depth) - (end === "folder" ? 7 : end === "note" ? 3 : 0);
+  const turn = `M${x} 0V${middle - 6}Q${x} ${middle} ${x + 6} ${middle}H${tip}`;
+  const start = `M${chevronAt(depth)} ${middle + 8}V${ROW}`;
+
+  let quiet = opens ? start : "";
+  for (let level = 1; level <= depth; level++) {
+    if (branches[level - 1] === "1") quiet += `M${chevronAt(level - 1)} 0V${ROW}`;
+  }
+  if (depth > 0) quiet += turn;
+
+  let lit = "";
+  if (through > 0) lit += `M${chevronAt(through - 1)} 0V${ROW}`;
+  if (onTrail && depth > 0) lit += turn;
+  if (trailGoesOn) lit += start;
+
+  return (
+    <svg
+      aria-hidden="true"
+      data-branches={branches}
+      viewBox={`0 0 ${width} ${ROW}`}
+      preserveAspectRatio="none"
+      className="pointer-events-none absolute left-0 top-0"
+      style={{ width: `${width / 16}rem`, height: ROW }}
+      fill="none"
+      strokeWidth="1.5"
+    >
+      <path d={quiet} stroke="var(--fl-border-strong)" />
+      {lit && <path d={lit} stroke="var(--fl-accent)" data-lit="" />}
+      {end === "note" && (
+        <circle
+          cx={chevronAt(depth)}
+          cy={middle}
+          r={onTrail ? 3.25 : 2.5}
+          stroke={onTrail ? "var(--fl-accent)" : "var(--fl-border-strong)"}
+          fill={onTrail ? "var(--fl-accent)" : "none"}
+        />
+      )}
+    </svg>
+  );
+});
+
 // ─── Glyphs ─────────────────────────────────────────────────────────────────
 
 function FolderGlyph({ open }: { open: boolean }) {
@@ -1021,7 +1118,10 @@ function FolderGlyph({ open }: { open: boolean }) {
           silhouette and a different optical weight, so expanding a folder made
           the row visibly jump. The chevron beside it already says which state
           it is in; the icon only has to say "folder". */}
-      <path d="M2 12.4V4.4a.9.9 0 0 1 .9-.9h2.7l1.4 1.6h6.1a.9.9 0 0 1 .9.9v6.4a.9.9 0 0 1-.9.9H2.9a.9.9 0 0 1-.9-.9Z" />
+      <path
+        className="fl-tint"
+        d="M2 12.4V4.4a.9.9 0 0 1 .9-.9h2.7l1.4 1.6h6.1a.9.9 0 0 1 .9.9v6.4a.9.9 0 0 1-.9.9H2.9a.9.9 0 0 1-.9-.9Z"
+      />
       {open && <path d="M2.3 6.9h11.4" />}
     </svg>
   );
@@ -1053,7 +1153,10 @@ function PdfGlyph() {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d="M3.6 2.6h5.3l3.5 3.5v7.3a.9.9 0 0 1-.9.9H3.6a.9.9 0 0 1-.9-.9V3.5a.9.9 0 0 1 .9-.9Z" />
+      <path
+        className="fl-tint"
+        d="M3.6 2.6h5.3l3.5 3.5v7.3a.9.9 0 0 1-.9.9H3.6a.9.9 0 0 1-.9-.9V3.5a.9.9 0 0 1 .9-.9Z"
+      />
       <path d="M8.9 2.6v3.5h3.5" />
       {/* Dense ruling: a typeset page, rather than a note's two written lines. */}
       <path d="M5.2 8.4h5.6M5.2 10.3h5.6M5.2 12.2h3.6" />
@@ -1078,7 +1181,10 @@ function FileGlyph() {
           is a file and the only useful thing an icon can say is what kind. Two
           ruled lines say "a note" at 15px, which is the distinction that
           matters next to a folder. */}
-      <path d="M3.6 2.6h5.3l3.5 3.5v7.3a.9.9 0 0 1-.9.9H3.6a.9.9 0 0 1-.9-.9V3.5a.9.9 0 0 1 .9-.9Z" />
+      <path
+        className="fl-tint"
+        d="M3.6 2.6h5.3l3.5 3.5v7.3a.9.9 0 0 1-.9.9H3.6a.9.9 0 0 1-.9-.9V3.5a.9.9 0 0 1 .9-.9Z"
+      />
       <path d="M8.9 2.6v3.5h3.5" />
       <path d="M5.4 9.1h5.2M5.4 11.4h3.4" />
     </svg>
@@ -1094,25 +1200,62 @@ interface Row {
   siblings: number;
   open: boolean;
   empty: boolean;
+  /** One mark per level above it: "1" where that level carries on below. */
+  branches: string;
 }
 
 /** The tree, folders opened out, as the flat list it is drawn as. */
 function rowsOf(nodes: readonly TreeNode[], expanded: Set<string>, openAll: boolean): Row[] {
   const rows: Row[] = [];
 
-  const walk = (list: readonly TreeNode[], depth: number) => {
+  const walk = (list: readonly TreeNode[], depth: number, above: string) => {
     list.forEach((node, index) => {
       const open = node.kind === "folder" && (openAll || expanded.has(node.path));
-      const row = { node, depth, position: index + 1, siblings: list.length, open, empty: false };
+      // The top level has no line of its own: nothing is above it to branch from.
+      const branches = depth === 0 ? "" : above + (index < list.length - 1 ? "1" : "0");
+      const row = {
+        node,
+        depth,
+        position: index + 1,
+        siblings: list.length,
+        open,
+        empty: false,
+        branches,
+      };
       rows.push(row);
       if (!open) return;
-      if (node.children?.length) walk(node.children, depth + 1);
-      else rows.push({ ...row, empty: true });
+      if (node.children?.length) walk(node.children, depth + 1, branches);
+      else rows.push({ ...row, empty: true, branches: `${branches}0` });
     });
   };
 
-  walk(nodes, 0);
+  walk(nodes, 0, "");
   return rows;
+}
+
+/** What each row draws of the line from the root to the open note. */
+interface Trail {
+  /** The row is the note, or a folder it is in. */
+  on: boolean;
+  /** And the line leaves it for the next one down. */
+  goesOn: boolean;
+  /** The level whose line passes the row by, or 0. */
+  through: number;
+}
+
+function trailTo(rows: readonly Row[], path: string | null): Trail[] {
+  if (!path) return [];
+
+  // One row per level, in order: the tree lists a folder before what is in it.
+  const stops = rows.flatMap((row, index) =>
+    !row.empty && (row.node.path === path || path.startsWith(`${row.node.path}/`)) ? [index] : [],
+  );
+
+  return rows.map((_, index) => {
+    const next = stops.findIndex((stop) => stop > index);
+    const on = stops.includes(index);
+    return { on, goesOn: on && next !== -1, through: on || next < 1 ? 0 : next };
+  });
 }
 
 /** The folder a path sits in. `""` for anything at the repository root. */
