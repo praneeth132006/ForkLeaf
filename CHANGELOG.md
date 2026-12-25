@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Printing
+
+⌘P prints the open note, laid out as its PDF is, not the whole app around it.
+
 ### A clearer table
 
 Late items are marked, times are shown as days, and exam results and review files stay out of the board and table unless you open their folder.

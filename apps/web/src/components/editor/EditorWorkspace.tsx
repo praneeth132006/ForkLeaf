@@ -5379,6 +5379,33 @@ export function EditorWorkspace() {
     return mindItemsFromSaves((await response.json()) as SavesListing);
   }, []);
 
+  /** The open note on paper, laid out as its PDF is. */
+  const printNote = useCallback(async () => {
+    if (!note) return;
+    const words = opened
+      ? { ...note, content: opened.body, frontmatter: opened.frontmatter }
+      : note;
+    try {
+      const [{ printToPdf }, { exportImageResolver }] = await Promise.all([
+        import("@forkleaf/exporter"),
+        import("@/lib/export-images"),
+      ]);
+      await printToPdf(
+        words,
+        {
+          format: "pdf",
+          title: deriveTitle(words.content, words.frontmatter.title, words.path),
+          includeFrontmatter: false,
+          renderDiagrams: true,
+          theme: "light",
+        },
+        exportImageResolver(workspace, words.path, notebook.assetUrls),
+      );
+    } catch {
+      setNotice("This note could not be sent to the printer. Try Export → PDF.");
+    }
+  }, [note, opened, workspace, notebook.assetUrls]);
+
   // ── Keyboard shortcuts ──────────────────────────────────────────────────
   // Declared after the callbacks it uses, so nothing is referenced before it
   // exists and the memoisation stays intact.
@@ -5453,6 +5480,14 @@ export function EditorWorkspace() {
           if (event.shiftKey && workspace) {
             event.preventDefault();
             openFlashcards("all");
+          }
+          break;
+
+        case "p":
+          // The browser would print the whole app: sidebars, toolbar and all.
+          if (!event.shiftKey && !event.altKey && note && (!sealed || opened)) {
+            event.preventDefault();
+            void printNote();
           }
           break;
 
