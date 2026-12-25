@@ -668,7 +668,7 @@ select:focus-visible {
 
 .fl-prose ul,
 .fl-prose ol {
-  padding-left: 1.5rem;
+  padding-inline-start: 1.5rem;
 }
 
 .fl-prose ul {
@@ -696,7 +696,7 @@ select:focus-visible {
 /* Task lists render as checkboxes rather than bullets. */
 .fl-prose ul[data-type="taskList"] {
   list-style: none;
-  padding-left: 0.25rem;
+  padding-inline-start: 0.25rem;
 }
 
 .fl-prose ul[data-type="taskList"] li {
@@ -716,8 +716,8 @@ select:focus-visible {
 }
 
 .fl-prose blockquote {
-  border-left: 2px solid var(--fl-accent);
-  padding-left: 1rem;
+  border-inline-start: 2px solid var(--fl-accent);
+  padding-inline-start: 1rem;
   color: var(--fl-muted);
 }
 
@@ -944,7 +944,7 @@ select:focus-visible {
 .fl-prose td {
   border: 1px solid var(--fl-border);
   padding: 0.5rem 0.75rem;
-  text-align: left;
+  text-align: start;
 }
 
 .fl-prose th {

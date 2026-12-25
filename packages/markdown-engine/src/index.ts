@@ -202,3 +202,5 @@ export {
   type DecisionOption,
   type Point,
 } from "./decision";
+
+export { textDirection } from "./direction";

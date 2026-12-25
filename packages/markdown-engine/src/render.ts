@@ -16,6 +16,7 @@ import type { Root as HastRoot, Element } from "hast";
 import { remarkWikilink, type WikilinkResolver } from "./wikilinks";
 import { youtubeEmbedUrl, youtubeVideoFrom, YOUTUBE_EMBED_ORIGIN } from "./youtube";
 import { parseCardLine } from "./flashcard-line";
+import { textDirection } from "./direction";
 
 /**
  * Markdown → HTML rendering.
@@ -526,6 +527,61 @@ function rehypeFlashcards() {
   };
 }
 
+/** What an element says, without the lists nested in it. */
+function spoken(node: Element): string {
+  return node.children
+    .map((child) => {
+      if (child.type === "text") return child.value;
+      if (child.type !== "element" || child.tagName === "ul" || child.tagName === "ol") return "";
+      return spoken(child);
+    })
+    .join("");
+}
+
+/** Everything an element says. */
+function wholeText(node: Element): string {
+  return node.children
+    .map((child) =>
+      child.type === "text" ? child.value : child.type === "element" ? wholeText(child) : "",
+    )
+    .join("");
+}
+
+const DIRECTED = new Set(
+  "p h1 h2 h3 h4 h5 h6 ul ol li blockquote table td th details summary".split(" "),
+);
+
+/**
+ * Names each checkbox after its task, and runs right-to-left text that way.
+ *
+ * Only a change of direction is written down, so a note in one left-to-right
+ * language comes out exactly as it did.
+ */
+function rehypeReadable() {
+  return (tree: HastRoot) => {
+    const walk = (nodes: HastRoot["children"], around: "rtl" | "ltr") => {
+      for (const node of nodes) {
+        if (node.type !== "element") continue;
+        let direction = around;
+        if (node.tagName === "pre") direction = "ltr";
+        else if (DIRECTED.has(node.tagName)) direction = textDirection(wholeText(node)) ?? around;
+        if (direction !== around) node.properties = { ...node.properties, dir: direction };
+
+        if (node.tagName === "li") {
+          const text = spoken(node).trim().replace(/\s+/g, " ");
+          visit(node, "element", (box: Element) => {
+            if (box.tagName === "li" && box !== node) return "skip";
+            if (box.tagName !== "input" || box.properties?.type !== "checkbox") return;
+            box.properties.ariaLabel = text || "Task";
+          });
+        }
+        walk(node.children, direction);
+      }
+    };
+    walk(tree.children, "ltr");
+  };
+}
+
 const AUDIO_PATH = /\.(webm|ogg|oga|m4a|mp3|wav)$/i;
 
 /**
@@ -636,6 +692,7 @@ const buildHtmlPipeline = (options: RenderOptions) =>
      */
     .use(rehypeKatex, { trust: false, strict: "ignore" })
     .use(rehypeAudio, options)
+    .use(rehypeReadable)
     .use(rehypeStringify);
 
 /**

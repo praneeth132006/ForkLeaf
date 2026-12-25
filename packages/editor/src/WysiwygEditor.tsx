@@ -39,6 +39,7 @@ import { HandsFreeBlock, browserSpeech, type SpeechKit } from "./extensions/Hand
 import { ClaimChecker, claimCheckerKey, type ClaimBridge } from "./extensions/ClaimChecker";
 import { DecisionBlock } from "./extensions/DecisionBlock";
 import { Spelling, spellingKey } from "./extensions/Spelling";
+import { TextDirection } from "./extensions/TextDirection";
 import { TextCaret } from "./extensions/TextCaret";
 import { Glossary, glossaryKey, type GlossaryBridge } from "./extensions/Glossary";
 import { LiveCodeBlock, type LiveCodeBridge } from "./extensions/LiveCodeBlock";
@@ -351,6 +352,7 @@ export function WysiwygEditor({
       CourseBlock.configure({ bridge: () => courseRef.current }),
       DeckBlock.configure({ bridge: () => deckRef.current }),
       ClaimChecker.configure({ bridge: () => claimsRef.current }),
+      TextDirection,
       Spelling.configure({ bridge: () => spellingRef.current }),
       TextCaret,
       Glossary.configure({ bridge: () => glossaryRef.current }),

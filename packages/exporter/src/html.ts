@@ -324,9 +324,10 @@ export function pageStyles(theme: "light" | "dark"): string {
   a { color: var(--accent); }
   hr { border: none; border-top: 1px solid var(--rule); margin: 2.5rem 0; }
   blockquote {
-    margin-left: 0;
-    padding: 0.25rem 0 0.25rem 1.25rem;
-    border-left: 3px solid var(--accent);
+    margin-inline-start: 0;
+    padding-block: 0.25rem;
+    padding-inline-start: 1.25rem;
+    border-inline-start: 3px solid var(--accent);
     color: var(--muted);
   }
   code {
@@ -348,7 +349,7 @@ export function pageStyles(theme: "light" | "dark"): string {
   .table-wrap { margin: 0 0 1.25rem; overflow-x: auto; }
   .table-wrap table { margin: 0; }
   table { border-collapse: collapse; width: 100%; }
-  th, td { border: 1px solid var(--rule); padding: 0.5rem 0.75rem; text-align: left; }
+  th, td { border: 1px solid var(--rule); padding: 0.5rem 0.75rem; text-align: start; }
   th { background: var(--code-bg); font-weight: 600; }
   img { max-width: 100%; height: auto; }
   ul li::marker { color: var(--muted); }

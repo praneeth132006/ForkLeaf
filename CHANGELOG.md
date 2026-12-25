@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Right-to-left text, and checkboxes with names
+
+Arabic, Hebrew and other right-to-left text now runs from the right in the editor, the preview, web pages and Word files, paragraph by paragraph. Each checkbox in the preview is named after its task.
+
 ### Diagrams say what they show
 
 A diagram now has a spoken name that says what kind it is and what is in it, and Show as text lists its arrows or messages. Exported pages carry the name too, and Enter opens a diagram in the preview.

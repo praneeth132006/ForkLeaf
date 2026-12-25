@@ -12,7 +12,7 @@ import {
   ExternalHyperlink,
   ImageRun,
 } from "docx";
-import { parseToAst, writeOutCanvases } from "@forkleaf/markdown-engine";
+import { parseToAst, textDirection, writeOutCanvases } from "@forkleaf/markdown-engine";
 import type { Root, RootContent, PhrasingContent, Heading, List, Table as MdTable } from "mdast";
 import type { ImageResolver } from "./html";
 
@@ -38,6 +38,7 @@ interface InlineStyle {
   italics?: boolean;
   strike?: boolean;
   code?: boolean;
+  rightToLeft?: boolean;
 }
 
 /** An image, decoded and measured, ready to be placed in the document. */
@@ -56,6 +57,21 @@ interface Picture {
  * it — the tree walk is synchronous and fetching is not.
  */
 type Pictures = ReadonlyMap<string, Picture>;
+
+/** What inline markdown says, for telling which way it runs. */
+const textOf = (nodes: readonly PhrasingContent[]): string =>
+  nodes
+    .map((node) =>
+      "value" in node
+        ? node.value
+        : "children" in node
+          ? textOf(node.children as PhrasingContent[])
+          : "",
+    )
+    .join("");
+
+/** Whether these words run from right to left, which Word has to be told. */
+const isRtl = (nodes: readonly PhrasingContent[]) => textDirection(textOf(nodes)) === "rtl";
 
 /** Flattens inline markdown into styled runs, carrying nested emphasis down. */
 function toRuns(
@@ -150,8 +166,9 @@ function listParagraphs(list: List, pictures: Pictures, depth = 0): (Paragraph |
         new Paragraph({
           children: [
             ...(prefix ? [new TextRun({ text: prefix })] : []),
-            ...toRuns(first.children, {}, pictures),
+            ...toRuns(first.children, { rightToLeft: isRtl(first.children) }, pictures),
           ],
+          bidirectional: isRtl(first.children),
           ...(list.ordered
             ? { numbering: { reference: "forkleaf-ordered", level: depth } }
             : { bullet: { level: depth } }),
@@ -182,9 +199,10 @@ function tableToDocx(node: MdTable, pictures: Pictures): Table {
                   new Paragraph({
                     children: toRuns(
                       cell.children as PhrasingContent[],
-                      { bold: rowIndex === 0 },
+                      { bold: rowIndex === 0, rightToLeft: isRtl(cell.children) },
                       pictures,
                     ),
+                    bidirectional: isRtl(cell.children),
                     alignment: alignmentFor(node.align?.[cellIndex]),
                   }),
                 ],
@@ -208,7 +226,8 @@ function blockToParagraphs(node: RootContent, pictures: Pictures): (Paragraph | 
       return [
         new Paragraph({
           heading: HEADING_LEVELS[heading.depth - 1],
-          children: toRuns(heading.children, {}, pictures),
+          children: toRuns(heading.children, { rightToLeft: isRtl(heading.children) }, pictures),
+          bidirectional: isRtl(heading.children),
           spacing: { before: 240, after: 120 },
         }),
       ];
@@ -217,7 +236,8 @@ function blockToParagraphs(node: RootContent, pictures: Pictures): (Paragraph | 
     case "paragraph":
       return [
         new Paragraph({
-          children: toRuns(node.children, {}, pictures),
+          children: toRuns(node.children, { rightToLeft: isRtl(node.children) }, pictures),
+          bidirectional: isRtl(node.children),
           spacing: { after: 160 },
           // A paragraph that is only a picture reads as a figure, and a figure
           // belongs in the middle of the page rather than hard against the

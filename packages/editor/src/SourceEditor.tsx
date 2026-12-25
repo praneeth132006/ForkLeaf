@@ -246,6 +246,9 @@ export function SourceEditor({
         }),
         EditorState.allowMultipleSelections.of(true),
         EditorView.lineWrapping,
+        // A line of Arabic or Hebrew runs from the right, whatever is around it.
+        EditorView.perLineTextDirection.of(true),
+        EditorView.baseTheme({ ".cm-line": { unicodeBidi: "plaintext" } }),
         ...(showLineNumbers ? [lineNumbers(), highlightActiveLineGutter(), foldGutter()] : []),
         ...(language === "markdown"
           ? [markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: true })]
