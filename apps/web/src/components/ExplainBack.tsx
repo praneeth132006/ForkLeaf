@@ -120,7 +120,8 @@ export function ExplainBack({
         <>
           <p className="max-w-prose text-[14px] leading-relaxed text-[var(--fl-muted)]">
             The note is hidden. Write down everything you remember about it, in your own words — as
-            if explaining it to someone. Then compare, and see exactly what you forgot.
+            if explaining it to someone. Then compare, and see exactly what you forgot. The
+            comparison understands English best.
           </p>
           <textarea
             ref={area}
