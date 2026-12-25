@@ -1540,7 +1540,7 @@ summary.fl-callout-title {
   --fl-hero-wash: color-mix(in oklab, var(--fl-accent) 34%, var(--fl-bg));
 }
 
-/* The same print, developed: deep blue with the plants left pale. Mixed from
+/* The same print, developed: deep blue with the trees left pale. Mixed from
    the accent, so a plate follows the colour the reader picked. */
 .fl-plate {
   --fl-plate: color-mix(in oklab, var(--fl-accent) 80%, #04101f);
@@ -1623,17 +1623,49 @@ summary.fl-callout-title {
   }
 }
 
+/* The repository's name, written along the leaf. The leaf's own outline must
+   not be inherited, or the letters are drawn in bold. */
+.fl-leaf-name {
+  fill: var(--fl-plant, var(--fl-accent));
+  stroke: none;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+
+.fl-dot {
+  fill: var(--fl-plant, var(--fl-accent));
+}
+
+/* A commit appears as the line reaches it. */
+.fl-dot,
+.fl-commit {
+  animation: fl-commit 300ms ease-out both;
+}
+
+@keyframes fl-commit {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
 .fl-commit {
   fill: var(--fl-plate, var(--fl-bg));
   stroke: var(--fl-plant, var(--fl-accent));
   stroke-width: 1.75;
 }
 
-/* On a plate the plant grows as it is scrolled into view, and is fully grown
+/* On a plate the tree grows as it is scrolled into view, and is fully grown
    well before the plate reaches the middle of the screen. A browser without
    scroll timelines plays it on load instead, and shows it grown. */
 @supports (animation-timeline: view()) {
   .fl-plate .fl-stem,
+  .fl-plate .fl-dot,
+  .fl-plate .fl-commit,
   .fl-plate .fl-leaf {
     animation-timeline: --fl-plate;
     animation-duration: auto;
@@ -1644,6 +1676,8 @@ summary.fl-callout-title {
     animation-range: cover calc(6% + var(--at) * 16%) cover calc(28% + var(--at) * 16%);
   }
 
+  .fl-plate .fl-dot,
+  .fl-plate .fl-commit,
   .fl-plate .fl-leaf {
     animation-range: cover calc(6% + var(--at) * 26%) cover calc(16% + var(--at) * 26%);
   }
@@ -1653,8 +1687,12 @@ summary.fl-callout-title {
    the leaves pop in one by one. */
 @media (prefers-reduced-motion: reduce) {
   .fl-stem,
+  .fl-dot,
+  .fl-commit,
   .fl-leaf,
   .fl-plate .fl-stem,
+  .fl-plate .fl-dot,
+  .fl-plate .fl-commit,
   .fl-plate .fl-leaf {
     animation: none;
   }

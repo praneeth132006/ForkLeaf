@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { GITHUB_SIGN_IN_URL } from "@/lib/constants";
 import { AppPreview } from "./AppPreview";
-import { HeroBranches } from "./Plants";
+import { HeroTrees } from "./ForkTree";
 import { GitHubGlyph } from "./Nav";
 import { DesktopDownload } from "./DesktopDownload";
 import { SectionLink } from "./SectionLink";
@@ -60,7 +60,7 @@ import { SectionLink } from "./SectionLink";
 export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
   return (
     <section className="fl-hero relative overflow-hidden">
-      <HeroBranches />
+      <HeroTrees />
 
       <div className="relative mx-auto w-full max-w-6xl px-6 pb-20 pt-14 sm:pt-16">
         {/* ── Statement ─────────────────────────────────────────────────── */}

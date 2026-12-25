@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plant } from "./Plants";
+import { ForkTree } from "./ForkTree";
 
 const POINTS = [
   {
@@ -28,12 +28,13 @@ const LINKS = [
 export function Ownership() {
   return (
     <section id="ownership" className="fl-anchor fl-plate relative overflow-hidden">
-      <Plant
-        name="willow"
+      <ForkTree
+        name="team"
+        mirror
         className="-bottom-40 right-[calc(50%+470px)] hidden h-[980px] w-[452px] opacity-80 xl:block"
       />
-      <Plant
-        name="fern"
+      <ForkTree
+        name="notes"
         className="-top-10 left-[calc(50%+470px)] hidden h-[980px] w-[452px] opacity-80 xl:block"
       />
       <div className="relative mx-auto w-full max-w-5xl px-6 py-24 lg:py-32">

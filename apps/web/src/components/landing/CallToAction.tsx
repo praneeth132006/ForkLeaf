@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { GITHUB_SIGN_IN_URL } from "@/lib/constants";
 import { GitHubGlyph } from "./Nav";
-import { Plant } from "./Plants";
+import { ForkTree } from "./ForkTree";
 
 /**
  * The closing ask.
  *
- * Ends the page where it started: the hero's plants, now on the full blue.
+ * Ends the page where it started: the hero's trees, now on the full blue.
  * Every colour comes from the tokens, so it follows the theme and the accent
  * the reader has chosen.
  *
@@ -17,12 +17,12 @@ import { Plant } from "./Plants";
 export function CallToAction({ githubAvailable }: { githubAvailable: boolean }) {
   return (
     <section className="fl-plate relative overflow-hidden">
-      <Plant
-        name="broad"
+      <ForkTree
+        name="notes"
         className="right-[calc(50%+330px)] top-10 hidden h-[780px] w-[360px] md:block"
       />
-      <Plant
-        name="fern"
+      <ForkTree
+        name="study"
         className="left-[calc(50%+330px)] top-10 hidden h-[780px] w-[360px] md:block"
       />
 
