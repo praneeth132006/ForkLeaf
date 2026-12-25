@@ -1790,6 +1790,20 @@ summary.fl-callout-title {
   line-height: 1.5;
 }
 
+/* The field under a selected picture, for describing it. */
+.fl-picture-description {
+  position: absolute;
+  z-index: 20;
+  width: min(26rem, calc(100% - 1rem));
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--fl-border-strong);
+  border-radius: 0.5rem;
+  background: var(--fl-surface);
+  color: var(--fl-text);
+  font-size: 13.5px;
+  box-shadow: var(--fl-shadow);
+}
+
 /* ── Contrast ──────────────────────────────────────────────────────────────
    Darker words and lines, from Settings or because the device asks for more.
    The accent is the reader's own choice and keeps its colour. */

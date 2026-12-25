@@ -65,6 +65,7 @@ describe("formatReport", () => {
       ok: false,
       survey: {
         scanned: 2,
+        undescribed: [],
         counts: { missingFiles: 1, missingLinks: 0, likelyStale: 1, worthChecking: 0 },
         notes: [
           {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isDismissed,
   surveyNotebook,
+  undescribedPictures,
   withDismissal,
   type StaleNote,
   type SurveySource,
@@ -207,5 +208,18 @@ describe("surveyNotebook — the counts under the headline", () => {
     expect(result.counts.missingFiles).toBe(1);
     expect(result.counts.likelyStale).toBe(0);
     expect(result.notes).toHaveLength(1);
+  });
+});
+
+describe("undescribedPictures", () => {
+  it("finds pictures with no words, and leaves code and described ones alone", () => {
+    const content = [
+      "![](a/one%20two.png) ![A cat](b.png) ![[c.jpg]] ![[d.png|300]] ![[e.png|A dog]]",
+      "`![](code.png)`",
+      "```",
+      "![](fenced.png)",
+      "```",
+    ].join("\n");
+    expect(undescribedPictures(content)).toEqual(["one two.png", "c.jpg", "d.png"]);
   });
 });

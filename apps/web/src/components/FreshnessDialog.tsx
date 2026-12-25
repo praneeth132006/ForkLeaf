@@ -220,6 +220,33 @@ export function FreshnessDialog({
             ))}
           </ul>
 
+          {survey.undescribed.length > 0 && (
+            <details className="mt-4">
+              <summary className="cursor-pointer font-medium text-[var(--fl-text)]">
+                Pictures without a description ({survey.undescribed.length}{" "}
+                {survey.undescribed.length === 1 ? "note" : "notes"})
+              </summary>
+              <p className="mt-1.5 text-[var(--fl-muted)]">
+                Someone who cannot see them hears only a file name. Click a picture in the note to
+                describe it.
+              </p>
+              <ul className="mt-1.5 space-y-1">
+                {survey.undescribed.map((note) => (
+                  <li key={note.path}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenNote(note.path)}
+                      className="text-left text-[var(--fl-text)] underline decoration-dotted underline-offset-2"
+                    >
+                      {note.title}
+                    </button>
+                    <span className="text-[var(--fl-muted)]"> — {note.pictures.join(", ")}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+
           <button
             type="button"
             onClick={() => void run()}

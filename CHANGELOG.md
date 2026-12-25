@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Picture descriptions
+
+Click a picture to say what it shows. “What has gone stale” lists the pictures that have no description.
+
 ### Word limit
 
 Set one under Stats in the side panel. The count turns red past it and says by how much.
