@@ -4,6 +4,7 @@ import {
   extractMeeting,
   formatSummary,
   meetingNote,
+  nextMeeting,
   withMeetingSummary,
   withoutSummary,
 } from "./meeting";
@@ -119,5 +120,29 @@ describe("meetingNote", () => {
     expect(made.content).toContain("**Date:** 2026-09-13");
     expect(made.content).toContain("## Agenda");
     expect(made.content).toContain("## Notes");
+  });
+});
+
+describe("nextMeeting", () => {
+  const last = {
+    title: "2026-09-13 Launch sync",
+    path: "meetings/2026-09-13-launch-sync.md",
+    content: "# Launch sync\n\n- [ ] Book $& venue @ana\n- [x] Pick a date\n> - [ ] Call Sam",
+  };
+
+  it("moves what is still open into the next one, once", () => {
+    const next = nextMeeting(last, new Date(2026, 8, 20));
+    expect(next.title).toBe("2026-09-20 Launch sync");
+    expect(next.carried).toBe(2);
+    expect(next.content).toContain("[[meetings/2026-09-13-launch-sync]]");
+    expect(next.content).toContain("- [ ] Book $& venue @ana\n- [ ] Call Sam\n\n## Agenda");
+    expect(next.leave("meetings/2026-09-20-launch-sync.md")).toBe(
+      "# Launch sync\n\n- Book $& venue @ana → [[meetings/2026-09-20-launch-sync]]\n- [x] Pick a date\n> - Call Sam → [[meetings/2026-09-20-launch-sync]]",
+    );
+  });
+
+  it("has no empty list when everything was done", () => {
+    const next = nextMeeting({ ...last, content: "# X\n\n- [x] a" }, new Date(2026, 8, 20));
+    expect(next.content).not.toContain("Still open");
   });
 });

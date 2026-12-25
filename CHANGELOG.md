@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Next meeting
+
+In a meeting note, ⌘K → “Start the next meeting” makes one with the same name and moves over the to-dos still open.
+
 ### To-dos
 
 Put a to-do off or give it to someone from the list. “Write a status note” sums up what is overdue, next and done, for a folder or a person.

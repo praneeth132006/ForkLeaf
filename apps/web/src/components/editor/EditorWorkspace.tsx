@@ -197,7 +197,13 @@ import { BOOKS_FOLDER, bookNote, bookTitles, isBookNote, withQuote } from "@/lib
 import { EXAM_FOLDER } from "@/lib/exam";
 import { definitionsIn, glossaryFrom, type GlossaryEntry } from "@/lib/glossary";
 import { dismissContradiction, readDismissedContradictions } from "@/lib/contradictions";
-import { MEETING_FOLDER, extractMeeting, meetingNote, withMeetingSummary } from "@/lib/meeting";
+import {
+  MEETING_FOLDER,
+  extractMeeting,
+  meetingNote,
+  nextMeeting,
+  withMeetingSummary,
+} from "@/lib/meeting";
 import { plainText } from "@/lib/mind";
 import { CanvasDialog, type CanvasNoteChoice } from "@/components/CanvasDialog";
 import { ExplainBack } from "@/components/ExplainBack";
@@ -4633,6 +4639,35 @@ export function EditorWorkspace() {
             setNotice(`Started ${created.path} — rename it to what the meeting is about.`);
         },
       });
+      if (note && !sealed && note.path.split("/").includes(MEETING_FOLDER)) {
+        list.push({
+          id: "meeting-next",
+          label: "Start the next meeting",
+          group: "Notes",
+          hint: "The same name, today's date, and the to-dos still open from this one",
+          keywords: "meeting follow up next carry over unfinished actions recurring weekly standup",
+          run: async () => {
+            const next = nextMeeting(
+              {
+                title: deriveTitle(note.content, note.frontmatter.title, note.path),
+                path: note.path,
+                content: note.content,
+              },
+              new Date(),
+            );
+            const folder = note.path.split("/").slice(0, -1).join("/");
+            const created = await notebook.createNote(next.title, folder, next.content);
+            if (!created) return;
+            if (next.carried > 0)
+              await notebook.rewriteNote(note.path, () => next.leave(created.path));
+            setNotice(
+              next.carried > 0
+                ? `Started ${created.path} with ${next.carried} open to-do${next.carried === 1 ? "" : "s"} from last time`
+                : `Started ${created.path}`,
+            );
+          },
+        });
+      }
       if (note && !sealed) {
         list.push({
           id: "meeting-summary",

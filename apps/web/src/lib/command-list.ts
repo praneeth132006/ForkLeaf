@@ -27,6 +27,7 @@ const GROUPS: Record<string, readonly string[]> = {
     "new-note",
     "today",
     "meeting-new",
+    "meeting-next",
     "meeting-summary",
     "voice",
     "ocr",
