@@ -83,7 +83,7 @@ export interface DocumentStats {
   links: number;
   images: number;
   tasks: { total: number; done: number };
-  /** Estimated minutes at 225 wpm, minimum 1 for non-empty documents. */
+  /** Estimated minutes, minimum 1 for non-empty documents. */
   readingMinutes: number;
 }
 
@@ -106,7 +106,42 @@ const FORMATTING_TAG_RE = /<\/?(?:mark(?: class="fl-hl-[a-z]+")?|u)>/g;
  * spent on a figure a regular expression already has.
  */
 export function countWords(markdown: string): number {
-  return withoutCanvases(markdown).replace(FORMATTING_TAG_RE, "").match(WORD_RE)?.length ?? 0;
+  const found = withoutCanvases(markdown).replace(FORMATTING_TAG_RE, "").match(WORD_RE) ?? [];
+  let words = 0;
+  for (const word of found) words += UNSPACED_RE.test(word) ? wordsWithin(word) : 1;
+  return words;
+}
+
+/** Scripts written without spaces between the words. */
+const UNSPACED_RE =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+const UNSPACED_ALL_RE = new RegExp(UNSPACED_RE.source, "gu");
+
+let splitter: Intl.Segmenter | null = null;
+
+/** Words in a run without spaces, found by the browser's own dictionary. */
+function wordsWithin(run: string): number {
+  if (typeof Intl.Segmenter === "undefined") {
+    return Math.ceil((run.match(UNSPACED_ALL_RE)?.length ?? 1) / 2);
+  }
+  splitter ??= new Intl.Segmenter(undefined, { granularity: "word" });
+  let words = 0;
+  for (const part of splitter.segment(run)) if (part.isWordLike) words += 1;
+  return words;
+}
+
+/**
+ * Minutes to read a text: 225 words, or 500 characters of a script without
+ * spaces, a minute.
+ */
+function minutesFor(prose: string, words: number): number {
+  if (words === 0) return 0;
+  const characters = prose.match(UNSPACED_ALL_RE)?.length ?? 0;
+  const spaced =
+    characters === 0
+      ? words
+      : (prose.match(WORD_RE)?.filter((word) => !UNSPACED_RE.test(word)).length ?? 0);
+  return Math.max(1, Math.round(spaced / 225 + characters / 500));
 }
 
 /** Cheap document statistics for the properties panel. */
@@ -172,7 +207,7 @@ export function documentStats(source: string): DocumentStats {
     links,
     images,
     tasks: { total, done },
-    readingMinutes: words === 0 ? 0 : Math.max(1, Math.round(words / 225)),
+    readingMinutes: minutesFor(prose, words),
   };
 }
 

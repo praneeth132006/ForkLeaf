@@ -54,6 +54,22 @@ describe("GraphDialog", () => {
     expect(screen.getByText(/3 notes · 2 links/)).toBeTruthy();
   });
 
+  it("shows one tag at a time", () => {
+    open({
+      currentPath: null,
+      tagsOf: () =>
+        new Map([
+          ["a.md", ["work"]],
+          ["b.md", ["work", "home"]],
+          ["z.md", ["home"]],
+        ]),
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Only notes with this tag" }), {
+      target: { value: "work" },
+    });
+    expect(dots().sort()).toEqual(["Alpha", "Beta"]);
+  });
+
   it("shows the whole notebook, and notes with no links when asked", () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: "Whole notebook" }));

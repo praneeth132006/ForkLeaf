@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SealedNotice } from "@/components/SealedNotice";
 import { Dialog } from "@/components/Dialog";
+import { ShowMore, useShown } from "@/components/ShowMore";
 import {
   collectOpenTasks,
   dueState,
+  filterTasks,
+  peopleIn,
   type NoteTasks,
   type Task,
   type TaskSource,
@@ -34,6 +37,9 @@ export interface TasksDialogProps {
 
 type State =
   { kind: "reading" } | { kind: "done"; notes: NoteTasks[] } | { kind: "error"; message: string };
+
+const choice =
+  "max-w-56 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] px-2 py-1 text-[var(--fl-text)]";
 
 const keyOf = (path: string, task: Task) => `${path}::${task.line}::${task.text}`;
 
@@ -99,7 +105,32 @@ export function TasksDialog({ onClose, loadNotes, onToggle, onOpenNote, now }: T
     });
   };
 
-  const notes = state.kind === "done" ? state.notes : [];
+  const [person, setPerson] = useState("");
+  const [folder, setFolder] = useState("");
+  const every = useMemo(() => (state.kind === "done" ? state.notes : []), [state]);
+  const people = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const task of every.flatMap((note) => note.tasks)) {
+      for (const name of peopleIn(task.text)) {
+        if (!names.has(name.toLowerCase())) names.set(name.toLowerCase(), name);
+      }
+    }
+    return [...names.values()].sort((a, b) => a.localeCompare(b));
+  }, [every]);
+  const folders = useMemo(
+    () =>
+      [
+        ...new Set(
+          every.flatMap((note) => {
+            const parts = note.path.split("/").slice(0, -1);
+            return parts.map((_, at) => parts.slice(0, at + 1).join("/"));
+          }),
+        ),
+      ].sort((a, b) => a.localeCompare(b)),
+    [every],
+  );
+  const notes = useMemo(() => filterTasks(every, { person, folder }), [every, person, folder]);
+  const [count, more] = useShown(`${person}\n${folder}`, 50);
   const open = notes.reduce(
     (sum, note) => sum + note.tasks.filter((task) => !ticked.has(keyOf(note.path, task))).length,
     0,
@@ -122,6 +153,7 @@ export function TasksDialog({ onClose, loadNotes, onToggle, onOpenNote, now }: T
       subtitle="Every unticked box in the notebook, soonest due first"
       onClose={onClose}
       wide
+      expandable
     >
       <SealedNotice />
       {state.kind === "reading" && (
@@ -136,22 +168,57 @@ export function TasksDialog({ onClose, loadNotes, onToggle, onOpenNote, now }: T
         </p>
       )}
 
-      {state.kind === "done" && notes.length === 0 && (
+      {state.kind === "done" && every.length === 0 && (
         <div className="text-[13px] leading-relaxed text-[var(--fl-muted)]">
           <p>Nothing left to do.</p>
           <p className="mt-2 max-w-2xl">
-            A line like <code>- [ ] Send the draft 📅 2026-09-14</code> in any note shows up here.
-            The date is optional; with one, overdue items come first.
+            A line like <code>- [ ] Send the draft @sam 📅 2026-09-14</code> in any note shows up
+            here. The name and the date are optional; with a date, overdue items come first.
           </p>
         </div>
       )}
 
-      {state.kind === "done" && notes.length > 0 && (
+      {state.kind === "done" && every.length > 0 && (
         <div className="text-[13px] leading-relaxed">
           <p className="text-[var(--fl-text)]">
             {open} open in {notes.length} note{notes.length === 1 ? "" : "s"}
             {overdue > 0 && <span className="text-[var(--fl-danger)]"> · {overdue} overdue</span>}
           </p>
+
+          {(people.length > 0 || folders.length > 0) && (
+            <div className="mt-2 flex flex-wrap gap-2 text-[12px]">
+              {people.length > 0 && (
+                <select
+                  value={person}
+                  onChange={(event) => setPerson(event.target.value)}
+                  aria-label="Whose to-dos"
+                  className={choice}
+                >
+                  <option value="">Everyone</option>
+                  {people.map((name) => (
+                    <option key={name} value={name}>
+                      @{name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {folders.length > 0 && (
+                <select
+                  value={folder}
+                  onChange={(event) => setFolder(event.target.value)}
+                  aria-label="Folder"
+                  className={choice}
+                >
+                  <option value="">Every folder</option>
+                  {folders.map((path) => (
+                    <option key={path} value={path}>
+                      {path}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
 
           {problem && (
             <p role="alert" className="mt-2 text-[12.5px] text-[var(--fl-danger)]">
@@ -160,7 +227,7 @@ export function TasksDialog({ onClose, loadNotes, onToggle, onOpenNote, now }: T
           )}
 
           <ul className="mt-3 space-y-2">
-            {notes.map((note) => (
+            {notes.slice(0, count).map((note) => (
               <li
                 key={note.path}
                 className="rounded-lg border border-[var(--fl-border)] bg-[var(--fl-elevated)] p-2.5"
@@ -222,6 +289,7 @@ export function TasksDialog({ onClose, loadNotes, onToggle, onOpenNote, now }: T
               </li>
             ))}
           </ul>
+          <ShowMore shown={count} total={notes.length} onMore={more} what="notes" />
         </div>
       )}
     </Dialog>

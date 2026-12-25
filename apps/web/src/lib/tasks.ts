@@ -127,6 +127,32 @@ export function collectOpenTasks(
   });
 }
 
+const PERSON = /(?:^|[\s(])@([\p{L}\p{N}][\p{L}\p{M}\p{N}._-]*[\p{L}\p{M}\p{N}]|[\p{L}])/gu;
+
+/** Who a to-do names: `@sam` once each, in the order written. */
+export function peopleIn(text: string): string[] {
+  return [...new Set([...text.matchAll(PERSON)].map((match) => match[1]!))];
+}
+
+/** To-dos of one person, or in one folder. An empty filter lets everything through. */
+export function filterTasks(
+  notes: readonly NoteTasks[],
+  filter: { person?: string; folder?: string },
+): NoteTasks[] {
+  const person = filter.person?.toLowerCase();
+  return notes
+    .filter((note) => !filter.folder || note.path.startsWith(`${filter.folder}/`))
+    .map((note) => ({
+      ...note,
+      tasks: person
+        ? note.tasks.filter((task) =>
+            peopleIn(task.text).some((name) => name.toLowerCase() === person),
+          )
+        : note.tasks,
+    }))
+    .filter((note) => note.tasks.length > 0);
+}
+
 /** "overdue", "today" or "later", against a `YYYY-MM-DD` for today. */
 export function dueState(due: string, today: string): "overdue" | "today" | "later" {
   if (due < today) return "overdue";

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 export interface DialogProps {
   title: string;
@@ -23,6 +23,8 @@ export interface DialogProps {
    * view with panes of its own, each scrolling separately, rather than a form.
    */
   full?: boolean;
+  /** Offers a "Full window" button, for a view that is better with more room. */
+  expandable?: boolean;
 }
 
 /**
@@ -38,7 +40,9 @@ export function Dialog({
   wide = false,
   steady = false,
   full = false,
+  expandable = false,
 }: DialogProps) {
+  const [expanded, setExpanded] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
 
@@ -120,7 +124,9 @@ export function Dialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm ${
+        expanded ? "p-2" : "p-4"
+      }`}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -131,15 +137,29 @@ export function Dialog({
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`flex max-h-[85vh] w-full flex-col overflow-hidden rounded-2xl border border-[var(--fl-border)] bg-[var(--fl-surface)] shadow-[var(--fl-shadow-lg)] ${
-          full ? "h-[90vh] max-w-6xl" : wide ? "max-w-3xl" : "max-w-md"
-        } ${steady && !full ? "h-[85vh]" : ""}`}
+        className={`flex w-full flex-col overflow-hidden rounded-2xl border border-[var(--fl-border)] bg-[var(--fl-surface)] shadow-[var(--fl-shadow-lg)] ${
+          expanded
+            ? "h-full"
+            : `max-h-[85vh] ${full ? "h-[90vh] max-w-6xl" : wide ? "max-w-3xl" : "max-w-md"} ${
+                steady && !full ? "h-[85vh]" : ""
+              }`
+        }`}
       >
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--fl-border)] px-5 py-3.5">
           <div className="min-w-0">
             <h2 className="text-[15px] font-semibold text-[var(--fl-text)]">{title}</h2>
             {subtitle && <p className="mt-0.5 text-[12.5px] text-[var(--fl-muted)]">{subtitle}</p>}
           </div>
+          {expandable && (
+            <button
+              type="button"
+              aria-pressed={expanded}
+              onClick={() => setExpanded(!expanded)}
+              className="ml-auto shrink-0 rounded-lg border border-[var(--fl-border)] px-2.5 py-1 text-[12px] text-[var(--fl-text)] hover:bg-[var(--fl-elevated)] aria-pressed:border-[var(--fl-accent)] aria-pressed:bg-[var(--fl-accent-soft)]"
+            >
+              Full window
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}

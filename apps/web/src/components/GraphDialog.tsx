@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LinkGraph } from "@forkleaf/markdown-engine";
 import { Dialog } from "@/components/Dialog";
-import { graphFrom, layoutGraph } from "@/lib/graph-layout";
+import { graphFrom, labelSize, labelsThatFit, layoutGraph } from "@/lib/graph-layout";
 
 /**
  * Every note as a dot, and every `[[link]]` between two notes as a line.
@@ -18,6 +18,8 @@ export interface GraphDialogProps {
   onClose: () => void;
   graph: LinkGraph;
   titleFor: (path: string) => string;
+  /** The tags of each note, to look at one subject at a time. */
+  tagsOf?: () => ReadonlyMap<string, readonly string[]>;
   /** False while the notebook is still being read. */
   ready: boolean;
   currentPath: string | null;
@@ -28,11 +30,13 @@ type View = { x: number; y: number; scale: number };
 
 const WIDTH = 1000;
 const HEIGHT = 640;
+const MIN_SCALE = 0.08;
 
 export function GraphDialog({
   onClose,
   graph,
   titleFor,
+  tagsOf,
   ready,
   currentPath,
   onOpenNote,
@@ -46,20 +50,38 @@ export function GraphDialog({
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
-  const { nodes, edges } = useMemo(
-    () =>
-      graphFrom(graph, titleFor, {
-        includeOrphans: orphans,
-        focus: scope === "near" ? currentPath : null,
-        depth: 2,
-      }),
-    [graph, titleFor, orphans, scope, currentPath],
-  );
+  const [tag, setTag] = useState("");
+  // Read once, when the graph is opened.
+  const [tags] = useState(() => tagsOf?.() ?? new Map<string, readonly string[]>());
+  const tagNames = useMemo(() => [...new Set([...tags.values()].flat())].sort(), [tags]);
+
+  const { nodes, edges } = useMemo(() => {
+    const whole = graphFrom(graph, titleFor, {
+      includeOrphans: orphans,
+      focus: scope === "near" ? currentPath : null,
+      depth: 2,
+    });
+    if (!tag) return whole;
+    const kept = new Set(
+      whole.nodes.filter((node) => tags.get(node.id)?.includes(tag)).map((node) => node.id),
+    );
+    return {
+      nodes: whole.nodes.filter((node) => kept.has(node.id)),
+      edges: whole.edges.filter((edge) => kept.has(edge.source) && kept.has(edge.target)),
+    };
+  }, [graph, titleFor, orphans, scope, currentPath, tag, tags]);
 
   const placed = useMemo(
-    () => layoutGraph(nodes, edges, { width: WIDTH, height: HEIGHT }),
+    // A large notebook is laid out on a larger sheet, then seen from further
+    // away: in one the size of the window the notes lay on top of each other.
+    () => {
+      const sheet = Math.max(1, Math.sqrt(nodes.length / 120));
+      return layoutGraph(nodes, edges, { width: WIDTH * sheet, height: HEIGHT * sheet });
+    },
     [nodes, edges],
   );
+  /** Dots shrink as they multiply. */
+  const dotSize = Math.min(1, Math.max(0.65, Math.sqrt(150 / Math.max(1, placed.length))));
   const byId = useMemo(() => new Map(placed.map((node) => [node.id, node])), [placed]);
 
   /**
@@ -79,7 +101,7 @@ export function GraphDialog({
     const maxY = Math.max(...ys);
     const scale = Math.min(
       2.5,
-      Math.max(0.3, Math.min(WIDTH / (maxX - minX + 240), HEIGHT / (maxY - minY + 180))),
+      Math.max(MIN_SCALE, Math.min(WIDTH / (maxX - minX + 240), HEIGHT / (maxY - minY + 180))),
     );
     return {
       scale,
@@ -123,7 +145,10 @@ export function GraphDialog({
       const px = ((event.clientX - rect.left) / rect.width) * WIDTH;
       const py = ((event.clientY - rect.top) / rect.height) * HEIGHT;
       setView((current) => {
-        const scale = Math.min(6, Math.max(0.3, current.scale * (event.deltaY < 0 ? 1.15 : 0.87)));
+        const scale = Math.min(
+          6,
+          Math.max(MIN_SCALE, current.scale * (event.deltaY < 0 ? 1.15 : 0.87)),
+        );
         const ratio = scale / current.scale;
         return { scale, x: px - (px - current.x) * ratio, y: py - (py - current.y) * ratio };
       });
@@ -132,9 +157,22 @@ export function GraphDialog({
     return () => svg.removeEventListener("wheel", onWheel);
   }, [ready, setView]);
 
-  const showLabel = (id: string, degree: number, title: string) =>
-    placed.length <= 40 ||
-    degree >= 3 ||
+  const zoom = (factor: number) =>
+    setView((current) => {
+      const scale = Math.min(6, Math.max(MIN_SCALE, current.scale * factor));
+      const ratio = scale / current.scale;
+      return {
+        scale,
+        x: WIDTH / 2 - (WIDTH / 2 - current.x) * ratio,
+        y: HEIGHT / 2 - (HEIGHT / 2 - current.y) * ratio,
+      };
+    });
+
+  const radiusOf = (degree: number) => (4 + Math.sqrt(degree) * 2.4) * dotSize;
+
+  const roomy = useMemo(() => labelsThatFit(placed, view, WIDTH, HEIGHT), [placed, view]);
+  const showLabel = (id: string, title: string) =>
+    roomy.has(id) ||
     id === currentPath ||
     id === hover ||
     matches(title, id) ||
@@ -147,8 +185,9 @@ export function GraphDialog({
       onClose={onClose}
       wide
       steady
+      expandable
     >
-      <div className="flex min-h-0 flex-col gap-2 text-[13px]">
+      <div className="flex h-full min-h-[22rem] flex-col gap-2 text-[13px]">
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
@@ -197,6 +236,41 @@ export function GraphDialog({
             aria-label="Find a note in the graph"
             className="ml-auto w-44 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] px-2.5 py-1 text-[12.5px] text-[var(--fl-text)] outline-none focus:border-[var(--fl-accent)]"
           />
+          {tagNames.length > 0 && (
+            <select
+              value={tag}
+              onChange={(event) => {
+                setTag(event.target.value);
+                setMoved(null);
+              }}
+              aria-label="Only notes with this tag"
+              className="max-w-36 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] px-2 py-1 text-[12px] text-[var(--fl-text)]"
+            >
+              <option value="">Every tag</option>
+              {tagNames.map((name) => (
+                <option key={name} value={name}>
+                  #{name}
+                </option>
+              ))}
+            </select>
+          )}
+          {(
+            [
+              ["Zoom out", "−", 0.75],
+              ["Zoom in", "+", 1.35],
+            ] as const
+          ).map(([label, sign, factor]) => (
+            <button
+              key={label}
+              type="button"
+              aria-label={label}
+              title={label}
+              onClick={() => zoom(factor)}
+              className="rounded-lg border border-[var(--fl-border)] px-2.5 py-1 text-[12px] text-[var(--fl-text)] hover:bg-[var(--fl-elevated)]"
+            >
+              {sign}
+            </button>
+          ))}
           <button
             type="button"
             onClick={() => setMoved(null)}
@@ -225,9 +299,9 @@ export function GraphDialog({
           <svg
             ref={svgRef}
             viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-            role="img"
+            role="group"
             aria-label={`Graph of ${placed.length} notes`}
-            className="h-[min(64vh,640px)] w-full cursor-grab touch-none select-none rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] active:cursor-grabbing"
+            className="min-h-0 w-full flex-1 cursor-grab touch-none select-none rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] active:cursor-grabbing"
             onPointerDown={(event) => {
               drag.current = { x: event.clientX, y: event.clientY, moved: false };
             }}
@@ -274,7 +348,7 @@ export function GraphDialog({
                 const current = node.id === currentPath;
                 const found = matches(node.title, node.id);
                 const dim = neighbours ? !neighbours.has(node.id) : needle !== "" && !found;
-                const radius = 4 + Math.sqrt(node.degree) * 2.4;
+                const radius = radiusOf(node.degree);
                 return (
                   <g
                     key={node.id}
@@ -305,20 +379,42 @@ export function GraphDialog({
                       stroke={node.id === hover ? "var(--fl-text)" : "var(--fl-surface)"}
                       strokeWidth={1.5 / view.scale}
                     />
-                    {showLabel(node.id, node.degree, node.title) && (
-                      <text
-                        y={(radius + 11) / Math.sqrt(view.scale)}
-                        textAnchor="middle"
-                        fontSize={13 / Math.sqrt(view.scale)}
-                        fill="var(--fl-text)"
-                        className="pointer-events-none"
-                      >
-                        {node.title.length > 32 ? `${node.title.slice(0, 31)}…` : node.title}
-                      </text>
-                    )}
                   </g>
                 );
               })}
+              {/* After every dot, so no dot covers a name. */}
+              {placed
+                .filter((node) => showLabel(node.id, node.title))
+                .map((node) => (
+                  <text
+                    key={node.id}
+                    x={node.x}
+                    y={
+                      node.y +
+                      radiusOf(node.degree) / Math.sqrt(view.scale) +
+                      labelSize(view.scale) / view.scale
+                    }
+                    textAnchor="middle"
+                    fontSize={labelSize(view.scale) / view.scale}
+                    fill="var(--fl-text)"
+                    stroke="var(--fl-surface)"
+                    strokeWidth={3 / view.scale}
+                    paintOrder="stroke"
+                    aria-hidden="true"
+                    opacity={
+                      (
+                        neighbours
+                          ? neighbours.has(node.id)
+                          : !needle || matches(node.title, node.id)
+                      )
+                        ? 1
+                        : 0.3
+                    }
+                    className="pointer-events-none"
+                  >
+                    {node.title.length > 32 ? `${node.title.slice(0, 31)}…` : node.title}
+                  </text>
+                ))}
             </g>
           </svg>
         )}

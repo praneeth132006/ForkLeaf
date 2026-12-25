@@ -7555,6 +7555,7 @@ export function EditorWorkspace() {
             onClose={() => setDialog(null)}
             graph={links.graph}
             titleFor={links.titleFor}
+            tagsOf={links.tagsByPath}
             ready={links.ready}
             currentPath={note?.path ?? null}
             onOpenNote={(path) => {

@@ -9,6 +9,19 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Large notebooks: table, board, to-dos and graph
+
+Table, Board, To-dos and Flashcards draw a screenful and add more as you
+scroll. Table, Board, To-dos and the graph have a **Full window** button. The
+graph no longer piles names on top of each other, more of them appear as you
+zoom in, and it can show one tag at a time. To-dos can be narrowed to one
+person (`@sam`) or one folder.
+
+### Word counts for Japanese, Chinese and Thai
+
+Text written without spaces was counted as a few very long words. Its words
+are now counted properly, and reading time goes by characters.
+
 ### Typing keeps up in long notes
 
 In a note of 20,000 words every key took about half a second, because the

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildLinkGraph } from "@forkleaf/markdown-engine";
-import { graphFrom, layoutGraph } from "./graph-layout";
+import { graphFrom, layoutGraph, labelsThatFit } from "./graph-layout";
 
 const note = (path: string, content: string) => ({ path, title: path.replace(".md", ""), content });
 
@@ -107,5 +107,22 @@ describe("layoutGraph", () => {
     const started = performance.now();
     layoutGraph(nodes, edges, size);
     expect(performance.now() - started).toBeLessThan(3000);
+  });
+});
+
+describe("labelsThatFit", () => {
+  const node = (id: string, x: number, degree: number) => ({ id, title: id, degree, x, y: 50 });
+  const nodes = [node("first note", 100, 1), node("hub", 110, 5), node("far away", 400, 1)];
+
+  it("names the most linked note where two would overlap", () => {
+    expect([...labelsThatFit(nodes, { x: 0, y: 0, scale: 1 }, 1000, 600)].sort()).toEqual([
+      "far away",
+      "hub",
+    ]);
+  });
+
+  it("names more as zooming in makes room", () => {
+    const view = { x: -3000, y: -1500, scale: 40 };
+    expect(labelsThatFit(nodes, view, 1000, 600).has("first note")).toBe(true);
   });
 });

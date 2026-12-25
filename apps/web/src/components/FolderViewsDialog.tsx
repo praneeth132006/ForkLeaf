@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "@/components/Dialog";
+import { ShowMore, useShown } from "@/components/ShowMore";
 import {
   NO_VALUE,
   boardFrom,
@@ -131,8 +132,9 @@ export function FolderViewsDialog({
       onClose={onClose}
       wide
       steady
+      expandable
     >
-      <div className="flex min-h-0 flex-col gap-3 text-[13px]">
+      <div className="flex h-full min-h-[22rem] flex-col gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
@@ -240,6 +242,8 @@ function Board({
   const choices = useMemo(() => [...new Set(["status", ...properties])], [properties]);
   const byPath = useMemo(() => new Map(notes.map((note) => [note.path, note])), [notes]);
 
+  const [count, more] = useShown(`${notes.length}\n${property}`, 50);
+
   const move = (path: string, value: string) => {
     const note = byPath.get(path);
     if (!note) return;
@@ -256,7 +260,7 @@ function Board({
   };
 
   return (
-    <div className="flex min-h-0 flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-1.5 text-[12px] text-[var(--fl-muted)]">
           Columns from
@@ -327,7 +331,7 @@ function Board({
                 </span>
               </h3>
               <ul className="min-h-[3rem] space-y-1.5 overflow-y-auto">
-                {column.cards.map((card) => (
+                {column.cards.slice(0, count).map((card) => (
                   <li
                     key={card.path}
                     draggable
@@ -358,6 +362,14 @@ function Board({
                     </select>
                   </li>
                 ))}
+                <li>
+                  <ShowMore
+                    shown={count}
+                    total={column.cards.length}
+                    onMore={more}
+                    what={`in ${label}`}
+                  />
+                </li>
               </ul>
             </section>
           );
@@ -400,6 +412,8 @@ function Table({
     [rows, query, sort],
   );
 
+  const [count, more] = useShown(`${query}\n${sort.column}\n${sort.direction}`);
+
   const toggleSort = (column: string) =>
     setSort((current) => ({
       column,
@@ -438,7 +452,7 @@ function Table({
   );
 
   return (
-    <div className="flex min-h-0 flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <input
           type="search"
@@ -482,7 +496,7 @@ function Table({
             </tr>
           </thead>
           <tbody>
-            {shown.map((row) => (
+            {shown.slice(0, count).map((row) => (
               <tr key={row.path} className="border-b border-[var(--fl-border)] last:border-0">
                 <td className="max-w-[16rem] px-2 py-1">
                   <button
@@ -532,6 +546,7 @@ function Table({
             ))}
           </tbody>
         </table>
+        <ShowMore shown={count} total={shown.length} onMore={more} />
         {shown.length === 0 && (
           <p className="p-3 text-[var(--fl-muted)]">No note matches “{query}”.</p>
         )}

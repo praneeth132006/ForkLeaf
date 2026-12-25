@@ -73,6 +73,8 @@ export interface LinkIndex {
   headingsOf: (path: string) => string[];
   /** Every tag in the notebook, the most used first. */
   tags: () => string[];
+  /** The tags of each note that has any. */
+  tagsByPath: () => ReadonlyMap<string, readonly string[]>;
 }
 
 const EMPTY_GRAPH: LinkGraph = { outgoing: new Map(), backlinks: new Map(), unresolved: [] };
@@ -278,9 +280,19 @@ function suggestionsFrom(
   sources: readonly LinkSource[],
   resolveTarget: (target: string) => LinkCandidate | null,
   read: () => Note[],
-): Pick<LinkIndex, "notes" | "tags" | "headingsOf"> {
+): Pick<LinkIndex, "notes" | "tags" | "tagsByPath" | "headingsOf"> {
   let notes: LinkTarget[] | null = null;
   let tags: string[] | null = null;
+  let byPath: Map<string, readonly string[]> | null = null;
+
+  const tagsByPath = () => {
+    byPath ??= new Map(
+      read()
+        .map((note) => [note.path, extractTags(note.content, note.frontmatter.tags)] as const)
+        .filter(([, found]) => found.length > 0),
+    );
+    return byPath;
+  };
 
   /** The name to write: the title, else the file's name, else the whole path. */
   const nameFor = (source: LinkSource): string =>
@@ -304,15 +316,14 @@ function suggestionsFrom(
     tags: () => {
       if (!tags) {
         const counts = new Map<string, number>();
-        for (const note of read()) {
-          for (const tag of extractTags(note.content, note.frontmatter.tags)) {
-            counts.set(tag, (counts.get(tag) ?? 0) + 1);
-          }
+        for (const found of tagsByPath().values()) {
+          for (const tag of found) counts.set(tag, (counts.get(tag) ?? 0) + 1);
         }
         tags = [...counts].sort((a, b) => b[1] - a[1]).map(([tag]) => tag);
       }
       return tags;
     },
+    tagsByPath,
     headingsOf: (path) => {
       const source = sources.find((candidate) => candidate.path === path);
       return source ? extractOutline(source.content).map((entry) => entry.text) : [];

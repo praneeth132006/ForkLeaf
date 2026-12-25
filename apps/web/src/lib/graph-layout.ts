@@ -198,3 +198,41 @@ export function layoutGraph(
 
   return nodes.map((node, i) => ({ ...node, x: xs[i]!, y: ys[i]! }));
 }
+
+/** How large a name is on screen: larger as you zoom in, never too small to read. */
+export const labelSize = (scale: number) => Math.max(11, 13 * Math.sqrt(scale));
+
+/**
+ * The names that can be drawn without covering one another.
+ *
+ * Every busy note used to be named, and in a large notebook the names lay in a
+ * heap. The most linked notes come first; the rest appear as zooming in makes
+ * room for them.
+ */
+export function labelsThatFit(
+  nodes: readonly PlacedNode[],
+  view: { x: number; y: number; scale: number },
+  width: number,
+  height: number,
+): Set<string> {
+  const shown = new Set<string>();
+  const taken: { left: number; right: number; top: number }[] = [];
+  const size = labelSize(view.scale);
+  for (const node of [...nodes].sort((a, b) => b.degree - a.degree)) {
+    const x = view.x + node.x * view.scale;
+    const y = view.y + node.y * view.scale;
+    if (x < 0 || y < 0 || x > width || y > height) continue;
+    const half = (Math.min(32, node.title.length) * size * 0.56) / 2;
+    const box = { left: x - half, right: x + half, top: y };
+    const clear = taken.every(
+      (other) =>
+        box.right < other.left ||
+        box.left > other.right ||
+        Math.abs(box.top - other.top) > size * 1.3,
+    );
+    if (!clear) continue;
+    taken.push(box);
+    shown.add(node.id);
+  }
+  return shown;
+}

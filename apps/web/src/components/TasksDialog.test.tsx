@@ -28,6 +28,19 @@ function open(over: Partial<React.ComponentProps<typeof TasksDialog>> = {}) {
 }
 
 describe("TasksDialog", () => {
+  it("narrows the list to one person", async () => {
+    open({
+      loadNotes: async () => [
+        { path: "a.md", title: "A", content: "- [ ] write @ada\n- [ ] review @bo" },
+      ],
+    });
+    fireEvent.change(await screen.findByRole("combobox", { name: "Whose to-dos" }), {
+      target: { value: "ada" },
+    });
+    expect(screen.getByText("write @ada")).toBeTruthy();
+    expect(screen.queryByText("review @bo")).toBeNull();
+  });
+
   it("lists open to-dos, overdue first, and counts them", async () => {
     open();
     expect(await screen.findByText("file taxes 📅 2026-09-01")).toBeTruthy();

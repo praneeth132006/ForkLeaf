@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countWords } from "./analyze";
+import { countWords, documentStats } from "./analyze";
 import { foldForSearch, slugifyFilename } from "./paths";
 import { aliasesOf, createLinkResolver } from "./wikilinks";
 
@@ -59,5 +59,21 @@ describe("other ways to name a note", () => {
     ]);
     expect(resolve("Archive/Index")?.path).toBe("obsidian/Archive/Index.md");
     expect(resolve("Other/Index")).toBeNull();
+  });
+});
+
+describe("counting in scripts without spaces", () => {
+  const sentence = "私は毎日新しいノートを書いています。";
+
+  it("counts words, not runs", () => {
+    expect(countWords(sentence)).toBeGreaterThan(6);
+    expect(countWords(sentence)).toBeLessThan(sentence.length);
+    expect(countWords("ฉันเขียนบันทึกทุกวัน")).toBeGreaterThan(3);
+    expect(countWords("two English words")).toBe(3);
+  });
+
+  it("times reading by characters", () => {
+    expect(documentStats("本".repeat(3000)).readingMinutes).toBe(6);
+    expect(documentStats("word ".repeat(450)).readingMinutes).toBe(2);
   });
 });

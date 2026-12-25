@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectOpenTasks, dueState, findTasks, setTaskDone } from "./tasks";
+import { collectOpenTasks, filterTasks, peopleIn, dueState, findTasks, setTaskDone } from "./tasks";
 
 describe("findTasks", () => {
   it("reads open and finished boxes, in any list marker", () => {
@@ -83,5 +83,23 @@ describe("dueState", () => {
     expect(dueState("2026-09-11", "2026-09-12")).toBe("overdue");
     expect(dueState("2026-09-12", "2026-09-12")).toBe("today");
     expect(dueState("2026-09-13", "2026-09-12")).toBe("later");
+  });
+});
+
+describe("whose to-dos", () => {
+  it("reads names, not addresses", () => {
+    expect(peopleIn("@Sam and (@josé) mail sam@example.com, @Sam.")).toEqual(["Sam", "josé"]);
+  });
+
+  it("keeps one person's, or one folder's", () => {
+    const notes = collectOpenTasks([
+      { path: "work/a.md", title: "A", content: "- [ ] call @Sam\n- [ ] rest" },
+      { path: "home/b.md", title: "B", content: "- [ ] cook @sam" },
+    ]);
+    const texts = (filter: Parameters<typeof filterTasks>[1]) =>
+      filterTasks(notes, filter).flatMap((note) => note.tasks.map((task) => task.text));
+    expect(texts({ person: "sam" }).sort()).toEqual(["call @Sam", "cook @sam"]);
+    expect(texts({ person: "sam", folder: "home" })).toEqual(["cook @sam"]);
+    expect(texts({})).toHaveLength(3);
   });
 });
