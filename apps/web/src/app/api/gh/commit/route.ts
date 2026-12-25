@@ -1,4 +1,4 @@
-import { type NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import type { FileChange } from "@forkleaf/github-client";
 import { handle, requireClient, readRepoRefFromBody, normalize, ApiError } from "@/lib/api-helpers";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -107,6 +107,21 @@ export async function POST(request: NextRequest) {
       // history than intended.
       squashWindowMs: Math.min(Math.max(body.squashWindowMs ?? 0, 0), 30 * 60_000),
     });
+
+    // A conversation is found by its note's path, so it has to hear about a new
+    // one. After the answer, and allowed to fail: the notes are saved by now.
+    const moves = changes.flatMap((change) =>
+      (change.op === "rename" || change.op === "move") && /\.mdx?$/i.test(change.path)
+        ? [{ from: change.path, to: change.toPath }]
+        : [],
+    );
+    if (moves.length > 0) {
+      after(() =>
+        client
+          .moveConversations({ owner: repo.owner, repo: repo.repo, branch: repo.branch, moves })
+          .catch(() => 0),
+      );
+    }
 
     return result;
   });

@@ -9,6 +9,7 @@ import {
   findNoteConversation,
   findPassageThreads,
   listDiscussions,
+  moveConversations,
   readDiscussion,
   setDiscussionAnswer,
   updateDiscussionComment,
@@ -510,6 +511,16 @@ export class GitHubClient {
     path: string;
   }): Promise<ThreadSummaryDto[]> {
     return findPassageThreads(this.graphql, options);
+  }
+
+  /** Keeps conversations with notes that were given another name. */
+  moveConversations(options: {
+    owner: string;
+    repo: string;
+    branch: string;
+    moves: readonly { from: string; to: string }[];
+  }): Promise<number> {
+    return moveConversations(this.graphql, options);
   }
 
   // ─── Identity ─────────────────────────────────────────────────────────────

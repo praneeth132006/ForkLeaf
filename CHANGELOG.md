@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### A renamed note keeps its conversation
+
+Renaming or moving a note takes its Chat and the threads on its passages along, once the rename reaches GitHub.
+
 ### Reviews show the whole conversation
 
 Review & merge shows general remarks and a reviewer's overall message, and quotes the paragraph each comment is really about.
