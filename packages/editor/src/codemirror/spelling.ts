@@ -139,7 +139,10 @@ export function spellingExtension(bridgeOf: () => SpellBridge | undefined): Exte
           update.viewportChanged ||
           update.selectionSet ||
           update.focusChanged ||
-          respelled
+          respelled ||
+          // Parsing carries on after the first draw. Until it reaches a code
+          // block the words in it look like prose.
+          syntaxTree(update.startState) !== syntaxTree(update.state)
         ) {
           this.refresh();
         }
