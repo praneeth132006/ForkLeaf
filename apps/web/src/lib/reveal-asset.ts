@@ -1,7 +1,6 @@
+"use client";
+
 import { gently } from "./scroll-motion";
-
-("use client");
-
 import { isRepoRelative, resolveAgainstNote } from "@/lib/assets";
 
 /**
