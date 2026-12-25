@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Templates that start clean
+
+Saving a note as a template removes its title, ticks and due dates. New notebooks offer Meeting, Project, Launch plan, Essay, Lecture notes and Recipe. Saved exam results keep their title and tags as properties, and say where they went.
+
 ### A fuller weekly review
 
 The review now lists what was finished, decided and is blocked.

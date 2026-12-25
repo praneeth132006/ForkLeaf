@@ -108,7 +108,46 @@ export function noteFromTemplate(
   const frontmatter = Object.fromEntries(
     Object.entries(parsed.frontmatter).filter(([key]) => !OWN_FIELDS.includes(key)),
   );
-  return { content: parsed.content.replace(/^\n+/, ""), frontmatter };
+  // A note saved as a template before it was cleaned still opens with its own
+  // name and last week's ticks.
+  const own = /\{\{\s*title\s*\}\}/.test(raw) ? null : parseDocument(raw).frontmatter.title;
+  const content = untick(parsed.content)
+    .replace(/^\n+/, "")
+    .replace(/^#[ \t]+(.+)$/m, (whole, heading: string) =>
+      typeof own === "string" && heading.trim() === own.trim() ? `# ${values.title}` : whole,
+    );
+  return { content, frontmatter };
+}
+
+/** Every box open again, and without the day it was ticked. */
+function untick(content: string): string {
+  return content.replace(
+    /^((?:\s*>)*\s*(?:[-*+]|\d+[.)])\s+\[)[xX](\]\s.*)$/gm,
+    (_, open: string, rest: string) => `${open} ${rest.replace(/\s*✅\s*\d{4}-\d{2}-\d{2}/u, "")}`,
+  );
+}
+
+/**
+ * A finished note as a template: its shape, without what was particular to it.
+ *
+ * The title becomes `{{title}}`, ticked boxes are opened, and due dates go —
+ * they were that week's. Today's date, where it stands alone, fills itself in.
+ */
+export function templateFromNote(content: string, title: string, now: Date): string {
+  const today = dateStamp(now);
+  let named = false;
+  return untick(content)
+    .split("\n")
+    .map((line) => {
+      if (!named && /^#\s/.test(line)) {
+        named = true;
+        if (line.slice(1).trim() === title.trim()) return "# {{title}}";
+      }
+      return line
+        .replace(/\s*(?:📅|\bdue:)\s*\d{4}-\d{2}-\d{2}/gu, "")
+        .replaceAll(today, "{{date}}");
+    })
+    .join("\n");
 }
 
 /** Today's note when nobody has written a `templates/daily.md`. */

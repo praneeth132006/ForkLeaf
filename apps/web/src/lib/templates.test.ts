@@ -1,3 +1,5 @@
+import { startersFor } from "./starter-templates";
+import { templateFromNote } from "./templates";
 import { describe, expect, it } from "vitest";
 import {
   dailyNotePath,
@@ -82,5 +84,34 @@ describe("noteFromTemplate", () => {
 describe("defaultDailyNote", () => {
   it("heads the note with the day written out", () => {
     expect(defaultDailyNote(NOW).split("\n")[0]).toBe("# Saturday, September 12, 2026");
+  });
+});
+
+describe("a note reused as a template", () => {
+  const now = new Date(2026, 11, 25);
+  const note =
+    "# Week 51\n\n2026-12-25\n\n- [x] send report ✅ 2026-12-20\n- [ ] call 📅 2026-12-23\n> - [X] quoted";
+
+  it("loses its name, ticks and dates", () => {
+    expect(templateFromNote(note, "Week 51", now)).toBe(
+      "# {{title}}\n\n{{date}}\n\n- [ ] send report\n- [ ] call\n> - [ ] quoted",
+    );
+  });
+
+  it("starts clean even from a template saved before that", () => {
+    const made = noteFromTemplate("---\ntitle: Week 51\n---\n# Week 51\n\n- [x] send", {
+      title: "Week 52",
+      now,
+    });
+    expect(made.content).toBe("# Week 52\n\n- [ ] send");
+  });
+
+  it("offers starters until the notebook has its own of that name", () => {
+    const names = startersFor(["templates/meeting.md", "templates/launch-plan.md"]).map(
+      (s) => s.name,
+    );
+    expect(names).not.toContain("Meeting");
+    expect(names).not.toContain("Launch plan");
+    expect(names).toContain("Recipe");
   });
 });

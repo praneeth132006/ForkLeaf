@@ -226,6 +226,7 @@ import {
   parseSaveRequest,
 } from "@/lib/inbox";
 import { setTaskDone } from "@/lib/tasks";
+import { formatValue } from "@/lib/folder-views";
 import {
   dailyTemplate,
   journalFolder,
@@ -235,9 +236,12 @@ import {
   defaultDailyNote,
   isTemplatePath,
   noteFromTemplate,
+  templateFromNote,
   templatesIn,
   type Template,
 } from "@/lib/templates";
+import { startersFor } from "@/lib/starter-templates";
+import { writtenOn } from "@/lib/due-date";
 import { TimeMachineDialog } from "@/components/TimeMachineDialog";
 import { NotebookReplayDialog } from "@/components/NotebookReplayDialog";
 import { SuggestionsDialog } from "@/components/SuggestionsDialog";
@@ -3664,6 +3668,7 @@ export function EditorWorkspace() {
                 ? created
                 : null,
           updatedAt: entry.updatedAt,
+          status: formatValue(entry.frontmatter.status),
         };
       });
 
@@ -3793,7 +3798,7 @@ export function EditorWorkspace() {
   }, [note, opened, encrypted, notebook]);
 
   const newFromTemplate = useCallback(
-    (template: Template) => {
+    (template: Template, starter?: string) => {
       // Beside the note that is open — unless that note is itself a template,
       // where a new meeting note would quietly become another template.
       const folder = isTemplatePath(`${currentFolder}/`) ? "" : currentFolder;
@@ -3804,11 +3809,11 @@ export function EditorWorkspace() {
         initialValue: "Untitled note",
         confirmLabel: "Create",
         body: folder
-          ? `Made from ${template.path}, saved inside “${folder}”.`
-          : `Made from ${template.path}, saved at the top of ${topLevelName}.`,
+          ? `Made from ${starter ? template.name : template.path}, saved inside “${folder}”.`
+          : `Made from ${starter ? template.name : template.path}, saved at the top of ${topLevelName}.`,
         onConfirm: async (value) => {
           const title = value || "Untitled note";
-          const raw = await notebook.readDocument(template.path);
+          const raw = starter ?? (await notebook.readDocument(template.path));
           if (raw === null) {
             notebook.reportError(`${template.path} could not be read, so no note was made.`);
             return;
@@ -3833,7 +3838,9 @@ export function EditorWorkspace() {
       takenPaths,
     );
     // An empty body would write nothing at all, which is not a template.
-    const written = await notebook.upsertNote(path, () => note.content || "# {{title}}\n\n");
+    const written = await notebook.upsertNote(path, () =>
+      note.content ? templateFromNote(note.content, title, new Date()) : "# {{title}}\n\n",
+    );
     if (written === null) return;
     setNotice(`Saved ${path} — it is now under “New note from template” in ⌘K`);
   }, [note, title, takenPaths, notebook]);
@@ -4922,6 +4929,16 @@ export function EditorWorkspace() {
           hint: template.path,
           keywords: "template create new note skeleton",
           run: () => newFromTemplate(template),
+        });
+      }
+      for (const starter of startersFor(templates.map((template) => template.path))) {
+        list.push({
+          id: `template-starter-${starter.name}`,
+          label: `New note from template: ${starter.name}`,
+          group: "Templates",
+          hint: starter.hint,
+          keywords: "template starter create new note skeleton",
+          run: () => newFromTemplate({ path: "", name: starter.name }, starter.content),
         });
       }
       if (note && !isTemplatePath(note.path)) {
@@ -7614,8 +7631,15 @@ export function EditorWorkspace() {
                 }))
             }
             onSave={async (examName, content) => {
-              const created = await notebook.createNote(examName, EXAM_FOLDER, content);
+              const parsed = parseDocument(content);
+              const created = await notebook.createNote(
+                examName,
+                EXAM_FOLDER,
+                parsed.content.replace(/^\n+/, ""),
+                parsed.frontmatter,
+              );
               if (!created) return null;
+              setNotice(`Saved your results in ${created.path}`);
               track("note_created");
               return created.path;
             }}
@@ -7791,6 +7815,7 @@ export function EditorWorkspace() {
                   path: entry.path,
                   content: entry.content,
                   title: deriveTitle(entry.content, entry.frontmatter.title, entry.path),
+                  written: writtenOn(entry.path, entry.frontmatter.created),
                 }))
             }
             onToggle={(path, task, done) =>
