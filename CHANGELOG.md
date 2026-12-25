@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### To-dos understand the dates people write
+
+“by Friday”, “28.12.2026” and “due 12/28” are read as dates, to-dos inside quotes and callouts are found, and each list starts with what is due first. There is a view by date, links show as names, and a long list from one note folds.
+
 ### Easier to see, press and hear
 
 Fields have a clearer edge and the focus ring is thicker, buttons are finger-sized on touch screens, and saves, trouble with saving and search results are read out. Source view and Help say how to leave the text with the keyboard, and scrolling no longer glides if your device asks for less motion.

@@ -1,3 +1,4 @@
+import { readDue, type DueContext } from "@/lib/due-date";
 import { dateStamp } from "@/lib/templates";
 
 /**
@@ -89,7 +90,7 @@ export function withoutSummary(content: string): string {
   return [...lines.slice(0, range.start), ...lines.slice(range.end)].join("\n");
 }
 
-export function extractMeeting(content: string): MeetingItems {
+export function extractMeeting(content: string, context: DueContext = {}): MeetingItems {
   const decisions: string[] = [];
   const actions: ActionItem[] = [];
   const questions: string[] = [];
@@ -136,7 +137,7 @@ export function extractMeeting(content: string): MeetingItems {
         MENTION.exec(body)?.[1] ??
         (ownerWill ? ownerWill[1]! : null) ??
         (labelled && speaker ? speaker[1]! : null);
-      const due = DUE.exec(body)?.[1] ?? null;
+      const due = DUE.exec(body)?.[1] ?? readDue(body, context)?.date ?? null;
       if (labelled || ownerWill || /\b(?:will|to|should|please|can you)\b/i.test(body)) {
         const text = capitalise(clean(body.replace(DUE, "").replace(/\s{2,}/g, " ")));
         if (once("a", text)) actions.push({ text, owner, due });
