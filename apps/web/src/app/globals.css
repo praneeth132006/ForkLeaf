@@ -1887,3 +1887,34 @@ html[data-ui-size="larger"] .text-\[15px\] {
     font-size: max(16px, 1em);
   }
 }
+
+/* A comparison on a phone: each question with every answer under it, rather
+   than a table whose other columns are off the screen. */
+@media (max-width: 639px) {
+  .fl-stack-table,
+  .fl-stack-table tbody,
+  .fl-stack-table tr,
+  .fl-stack-table th,
+  .fl-stack-table td {
+    display: block;
+    width: 100%;
+  }
+  .fl-stack-table thead {
+    display: none;
+  }
+  .fl-stack-table tbody th {
+    padding-bottom: 0.5rem;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .fl-stack-table td {
+    padding-block: 0.625rem;
+  }
+  .fl-stack-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--fl-text);
+  }
+}

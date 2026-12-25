@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Comparisons on a phone
+
+Each question shows every answer under it, instead of a table with columns off the screen.
+
 ### Website
 
 A missing page says so and offers a way on. /login, /signin, /signup and /register lead to sign-in.

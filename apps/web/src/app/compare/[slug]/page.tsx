@@ -106,7 +106,7 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
             Side by side
           </h2>
           <div className="mt-6 overflow-x-auto rounded-2xl border border-[var(--fl-border)]">
-            <table className="w-full min-w-[36rem] border-collapse text-left text-[14px]">
+            <table className="fl-stack-table w-full border-collapse sm:min-w-[36rem] text-left text-[14px]">
               <caption className="sr-only">ForkLeaf compared with {competitor.name}</caption>
               <thead>
                 <tr className="border-b border-[var(--fl-border)] bg-[var(--fl-elevated)]">
@@ -133,10 +133,16 @@ export default async function ComparePage({ params }: { params: Promise<{ slug: 
                     >
                       {row.criterion}
                     </th>
-                    <td className="bg-[var(--fl-accent-soft)] px-4 py-4 align-top leading-relaxed text-[var(--fl-text)]">
+                    <td
+                      data-label="ForkLeaf"
+                      className="bg-[var(--fl-accent-soft)] px-4 py-4 align-top leading-relaxed text-[var(--fl-text)]"
+                    >
                       {row.cells.ForkLeaf}
                     </td>
-                    <td className="px-4 py-4 align-top leading-relaxed text-[var(--fl-muted)]">
+                    <td
+                      data-label={competitor.name}
+                      className="px-4 py-4 align-top leading-relaxed text-[var(--fl-muted)]"
+                    >
                       {row.cells[competitor.name]}
                     </td>
                   </tr>
