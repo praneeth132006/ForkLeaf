@@ -304,6 +304,8 @@ import { PromptDialog, type PromptRequest } from "@/components/PromptDialog";
 import { CommandPalette, type Command } from "@/components/CommandPalette";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { BibliographyDialog } from "@/components/BibliographyDialog";
+import { ShortcutsDialog } from "@/components/ShortcutsDialog";
+import { keysOf, readShortcuts, saveShortcuts, type Shortcut } from "@/lib/shortcuts";
 import { withReferences } from "@/lib/bibliography";
 import { StorageDialog } from "@/components/StorageDialog";
 import { VersionsDialog } from "@/components/VersionsDialog";
@@ -802,6 +804,7 @@ export function EditorWorkspace() {
     | "versions"
     | "storage"
     | "bibliography"
+    | "shortcuts"
     | "graph"
     | "folder-views"
     | "flashcards"
@@ -4376,6 +4379,13 @@ export function EditorWorkspace() {
         run: () => setDialog("help"),
       },
       {
+        id: "shortcuts",
+        label: "Choose your own shortcuts…",
+        group: "View",
+        keywords: "keyboard keys hotkeys rebind custom binding key combination",
+        run: () => setDialog("shortcuts"),
+      },
+      {
         id: "walkthrough",
         label: "Take the tour",
         group: "View",
@@ -5487,6 +5497,39 @@ export function EditorWorkspace() {
     links.ready,
     writeMapOfContents,
   ]);
+
+  /**
+   * Shortcuts people chose themselves, ahead of anything built in.
+   *
+   * Listening once, and before the handlers below: the first to listen is the
+   * first to hear, and a chosen key must not also do what it did before.
+   */
+  const [shortcuts, setShortcuts] = useState<Shortcut[]>([]);
+  // After the first paint: the server has no storage to read them from.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setShortcuts(readShortcuts()));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  const chosenRef = useRef({ shortcuts, commands });
+  useEffect(() => {
+    chosenRef.current = { shortcuts, commands };
+  }, [shortcuts, commands]);
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      const keys = keysOf(event);
+      const chosen = keys && chosenRef.current.shortcuts.find((each) => each.keys === keys);
+      if (!chosen || document.querySelector('[role="dialog"]')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const command = chosenRef.current.commands.find(
+        (each) => each.id === chosen.command && !each.needs,
+      );
+      if (command) void command.run();
+      else setNotice("That shortcut's command is not available in this note.");
+    };
+    window.addEventListener("keydown", handler, true);
+    return () => window.removeEventListener("keydown", handler, true);
+  }, []);
 
   /**
    * ⌘⇧F, caught before anything inside the page sees it.
@@ -8247,6 +8290,18 @@ export function EditorWorkspace() {
             }}
             onClose={() => setDialog(null)}
             {...(workspace.isLocal ? {} : { onGitHub: () => setDialog("history") })}
+          />
+        )}
+
+        {openDialog === "shortcuts" && (
+          <ShortcutsDialog
+            commands={commands.filter((command) => !command.needs && !command.id.includes(":"))}
+            shortcuts={shortcuts}
+            onChange={(next) => {
+              setShortcuts(next);
+              saveShortcuts(next);
+            }}
+            onClose={() => setDialog(null)}
           />
         )}
 

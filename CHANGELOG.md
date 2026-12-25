@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Your own shortcuts
+
+Put any command on the keys you choose, from ⌘K → Choose your own shortcuts.
+
 ### References by DOI
 
 Look a paper up by its DOI and its reference is filled in. Only the DOI is sent, by our server, and only when asked.

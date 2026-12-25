@@ -687,9 +687,16 @@ export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
       },
       {
         id: "bibliography",
-        title: "References from BibTeX",
+        title: "References from BibTeX or a DOI",
         summary: "[@key] becomes a numbered note, with the reference at the end.",
-        how: "⌘K → Add references from BibTeX",
+        how: "⌘K → Add references from BibTeX or a DOI",
+        tags: ["new"],
+      },
+      {
+        id: "own-shortcuts",
+        title: "Your own shortcuts",
+        summary: "Puts any command on the keys you choose.",
+        how: "⌘K → Choose your own shortcuts",
         tags: ["new"],
       },
       {
