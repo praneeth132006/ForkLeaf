@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Word documents
+
+Import takes .docx files: headings, lists, checkboxes, tables, links, footnotes and pictures come across. Nothing is uploaded to convert them.
+
 ### Publishing a book
 
 Changing notebook while the window is open no longer leaves the old notebook's pictures in the book.

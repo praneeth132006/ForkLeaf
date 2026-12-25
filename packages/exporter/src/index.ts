@@ -37,6 +37,7 @@ export {
   commentsSection,
 } from "./book";
 export { toDocx } from "./docx";
+export { fromDocx, type WordNote } from "./from-docx";
 export { gardenLinks, gardenLayout, gardenMapSvg, type GardenLinks } from "./garden";
 
 /**

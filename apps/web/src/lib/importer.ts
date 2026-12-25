@@ -39,7 +39,7 @@ import { parseCsv } from "@/lib/csv";
  *     its columns become properties, so Table and Board show it as before.
  *
  * Boards (`.canvas`) come across with their cards pointing at where the notes
- * landed, and a `.txt` file becomes a note.
+ * landed, and a `.txt` file or a Word document becomes a note.
  *
  * Nothing is written here. The plan is read, shown, and only imported when the
  * person says so.
@@ -47,10 +47,15 @@ import { parseCsv } from "@/lib/csv";
 
 export type ImportSource = "markdown" | "obsidian" | "notion";
 
+/** Where a Word document's pictures go: a folder beside its note. */
+const picturesFolder = (path: string) => `${path.replace(WORD, "")}-pictures`;
+
 export interface ImportInput {
   /** The file's path inside the folder that was picked, e.g. `Vault/Ideas/one.md`. */
   path: string;
   file: File;
+  /** Its links were written by us, so they are kept pointing at what landed. */
+  converted?: boolean;
 }
 
 export interface PlannedNote {
@@ -78,6 +83,9 @@ export const MAX_IMPORTED_NOTES = 2000;
 const MARKDOWN = /\.(?:mdx?|markdown)$/i;
 const TEXT = /\.txt$/i;
 const CSV = /\.csv$/i;
+const WORD = /\.docx$/i;
+/** Most of a Word document is its pictures, so it may be larger than a note. */
+const MAX_WORD_BYTES = 40 * 1024 * 1024;
 const NOTION_ID = /\s+[0-9a-f]{32}$/i;
 const SKIPPED_FOLDERS = new Set([".obsidian", ".trash", ".git", "node_modules"]);
 
@@ -168,6 +176,59 @@ function withoutPickedFolder(inputs: readonly ImportInput[]): ImportInput[] {
   });
 }
 
+/** A plan is made again for every change of folder; the reading is done once. */
+const converted = new WeakMap<File, ImportInput[] | string>();
+
+/** Word documents as the note and the pictures they hold; the rest untouched. */
+async function readWordDocuments(
+  inputs: readonly ImportInput[],
+  skipped: ImportPlan["skipped"],
+): Promise<ImportInput[]> {
+  const out: ImportInput[] = [];
+  for (const input of inputs) {
+    const name = basename(input.path);
+    if (!WORD.test(input.path) || name.startsWith(".")) {
+      out.push(input);
+      continue;
+    }
+    // What Word leaves beside a document while it is open. Not a document.
+    if (name.startsWith("~$")) continue;
+    let read = converted.get(input.file);
+    if (!read) {
+      read = await readWordDocument(input).catch((error: unknown) =>
+        error instanceof Error ? error.message : "This Word document could not be read.",
+      );
+      converted.set(input.file, read);
+    }
+    if (typeof read === "string") skipped.push({ path: input.path, reason: read });
+    else out.push(...read);
+  }
+  return out;
+}
+
+async function readWordDocument(input: ImportInput): Promise<ImportInput[]> {
+  if (input.file.size > MAX_WORD_BYTES) {
+    throw new Error("Larger than 40 MB, which is too much to read here.");
+  }
+  const { fromDocx } = await import("@forkleaf/exporter");
+  const folder = picturesFolder(input.path);
+  const { markdown, pictures } = await fromDocx(
+    await input.file.arrayBuffer(),
+    `${linkTarget(basename(folder))}/`,
+  );
+  return [
+    {
+      path: input.path.replace(WORD, ".md"),
+      file: new File([markdown], `${basename(folder)}.md`, { type: "text/markdown" }),
+      converted: true,
+    },
+    ...pictures.map((picture) => ({
+      path: `${folder}/${picture.name}`,
+      file: new File([picture.data as BlobPart], picture.name),
+    })),
+  ];
+}
+
 export async function planImport(
   rawInputs: readonly ImportInput[],
   options: {
@@ -185,7 +246,7 @@ export async function planImport(
   const assetInputs: ImportInput[] = [];
   const tables: ImportInput[] = [];
 
-  for (const input of withoutPickedFolder(rawInputs)) {
+  for (const input of await readWordDocuments(withoutPickedFolder(rawInputs), skipped)) {
     const segments = input.path.split("/");
     if (segments.some((segment) => SKIPPED_FOLDERS.has(segment) || segment.startsWith("."))) {
       continue; // Settings, trash and hidden files are not part of the notebook.
@@ -317,7 +378,7 @@ export async function planImport(
           return whole;
         },
       );
-    } else if (options.source === "notion") {
+    } else if (options.source === "notion" || input.converted) {
       content = content.replace(
         /(!?)\[([^\]]*)\]\(([^)\s]+)\)/g,
         (whole, bang: string, label: string, href: string) => {

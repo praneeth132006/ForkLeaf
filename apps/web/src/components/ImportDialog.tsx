@@ -63,7 +63,7 @@ const SOURCES: { value: ImportSource; label: string; hint: string; folder: strin
   {
     value: "markdown",
     label: "Markdown files",
-    hint: "Pick .md or .txt files, or a whole folder of them, from this computer. They come across exactly as written, with any pictures beside them.",
+    hint: "Pick .md, .txt or Word (.docx) files, or a whole folder of them, from this computer. Notes come across exactly as written, with any pictures beside them; a Word document becomes a note.",
     folder: null,
   },
   {
@@ -371,7 +371,7 @@ export function ImportDialog({
           ref={filePicker}
           type="file"
           multiple
-          accept=".md,.markdown,.mdx,.txt,.canvas,text/markdown,text/plain"
+          accept=".md,.markdown,.mdx,.txt,.docx,.canvas,text/markdown,text/plain"
           aria-label="Files to import"
           className="hidden"
           onChange={(event) => {
@@ -404,7 +404,7 @@ export function ImportDialog({
         >
           <p className="text-[var(--fl-text)]">
             {source === "markdown"
-              ? "Drop .md or .txt files, or a folder, here"
+              ? "Drop .md, .txt or .docx files, or a folder, here"
               : `Drop the ${source === "obsidian" ? "vault" : "export"} folder here`}
           </p>
           <div className="flex flex-wrap justify-center gap-2">
