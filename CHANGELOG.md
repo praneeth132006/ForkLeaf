@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### References
+
+Add references from BibTeX: `[@key]` becomes a numbered note with the reference at the end.
+
 ### Long notes and lists
 
 Split a note by its headings into linked notes. Untick a whole list to use it again, or remove what is ticked. There is a Shopping list template.

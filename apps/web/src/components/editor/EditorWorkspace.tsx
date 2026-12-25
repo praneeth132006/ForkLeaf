@@ -300,6 +300,8 @@ import { Dialog } from "@/components/Dialog";
 import { PromptDialog, type PromptRequest } from "@/components/PromptDialog";
 import { CommandPalette, type Command } from "@/components/CommandPalette";
 import { SettingsDialog } from "@/components/SettingsDialog";
+import { BibliographyDialog } from "@/components/BibliographyDialog";
+import { withReferences } from "@/lib/bibliography";
 import { StorageDialog } from "@/components/StorageDialog";
 import { VersionsDialog } from "@/components/VersionsDialog";
 import { useVersions } from "@/hooks/useVersions";
@@ -788,6 +790,7 @@ export function EditorWorkspace() {
     | "recently-deleted"
     | "versions"
     | "storage"
+    | "bibliography"
     | "graph"
     | "folder-views"
     | "flashcards"
@@ -4636,6 +4639,15 @@ export function EditorWorkspace() {
             },
           },
           {
+            id: "bibliography",
+            label: "Add references from BibTeX…",
+            group: "Notes",
+            hint: "Turns [@key] into numbered notes, with the references at the end",
+            keywords:
+              "bibliography bibtex citation cite zotero mendeley endnote references sources",
+            run: () => setDialog("bibliography"),
+          },
+          {
             id: "untick-all",
             label: "Start this list again",
             group: "Notes",
@@ -8160,6 +8172,25 @@ export function EditorWorkspace() {
           />
         )}
 
+        {openDialog === "bibliography" && note && (
+          <BibliographyDialog
+            onClose={() => setDialog(null)}
+            onAdd={(references) => {
+              const made = withReferences(note.content, references);
+              setDialog(null);
+              if (made.content !== note.content) void replaceText(note.path, made.content);
+              const absent =
+                made.missing.length > 0 ? ` Not in that file: ${made.missing.join(", ")}.` : "";
+              setNotice(
+                made.cited > 0
+                  ? `Added ${made.cited} cited reference${made.cited === 1 ? "" : "s"}.${absent}`
+                  : made.listed > 0
+                    ? `Listed ${made.listed} reference${made.listed === 1 ? "" : "s"} at the end. Cite one by writing its [@key].`
+                    : `Nothing was added.${absent}`,
+              );
+            }}
+          />
+        )}
         {openDialog === "storage" && workspace && (
           <StorageDialog
             workspaceId={workspace.id}

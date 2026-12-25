@@ -45,6 +45,7 @@ const GROUPS: Record<string, readonly string[]> = {
   Organise: [
     "rename",
     "split-note",
+    "bibliography",
     "untick-all",
     "drop-ticked",
     "delete",
