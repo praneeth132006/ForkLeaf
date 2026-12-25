@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Diagrams
+
+A box written `B[[Clean]]` keeps its shape. Chains (`A --> B --> C`) and fans (`A & B --> C`) can be edited on the canvas, which now starts laid out in the direction the diagram is written. Two fingers zoom it, and it fills a phone's screen.
+
 ### Spaced reading
 
 Highlights in your own notes come back too, not only those in PDFs and saved pages.

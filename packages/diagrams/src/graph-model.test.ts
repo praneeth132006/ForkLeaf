@@ -793,3 +793,42 @@ describe("moveNodes and removeMany", () => {
     expect(gone.edges.map((edge) => edge.id)).toEqual(["e1"]);
   });
 });
+
+describe("a diagram nobody has arranged", () => {
+  it("runs the way it is written", () => {
+    const down = mermaidToGraph("flowchart TD\n  A --> B --> C")!.nodes;
+    expect(down[1]!.y).toBeGreaterThan(down[0]!.y);
+    expect(down[2]!.y).toBeGreaterThan(down[1]!.y);
+    const across = mermaidToGraph("flowchart LR\n  A --> B --> C")!.nodes;
+    expect(across[1]!.x).toBeGreaterThan(across[0]!.x);
+    expect(across[2]!.x).toBeGreaterThan(across[1]!.x);
+  });
+});
+
+describe("several arrows on one line", () => {
+  const drawn = (line: string) =>
+    mermaidToGraph(`flowchart TD\n  ${line}`)!.edges.map(
+      (edge) => `${edge.from}${edge.label ? `(${edge.label})` : ""}>${edge.to}`,
+    );
+
+  it("draws a chain, with its labels and shapes", () => {
+    expect(drawn("A --> B --> C")).toEqual(["A>B", "B>C"]);
+    expect(drawn("A[One --> two] -->|yes| B{Ok?} -- no --> C")).toEqual(["A(yes)>B", "B(no)>C"]);
+  });
+
+  it("draws a fan", () => {
+    expect(drawn("A & B --> C & D")).toEqual(["A>C", "A>D", "B>C", "B>D"]);
+  });
+
+  it("keeps a line it cannot draw whole", () => {
+    const graph = mermaidToGraph("flowchart TD\n  A --> B:::big --> C")!;
+    expect(graph.edges).toEqual([]);
+    expect(graph.extras).toEqual(["A --> B:::big --> C"]);
+  });
+});
+
+it("keeps a subprocess box a subprocess", () => {
+  const graph = mermaidToGraph("flowchart TD\n  A --> B[[Clean]]")!;
+  expect(graph.nodes[1]).toMatchObject({ label: "Clean", shape: "subroutine" });
+  expect(graphToMermaid(graph)).toContain("B[[Clean]]");
+});

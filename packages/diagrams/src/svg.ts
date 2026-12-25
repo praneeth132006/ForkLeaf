@@ -234,6 +234,11 @@ function nodeShapePath(placed: Placed, theme: SvgTheme, status: DiffStatus | und
         `<path d="M ${n(x)} ${n(y + ry)} a ${n(w / 2)} ${n(ry)} 0 0 0 ${n(w)} 0" fill="none" stroke="${colors.stroke}" opacity="${colors.opacity}" />`
       );
     }
+    case "subroutine":
+      return (
+        `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" ${common} />` +
+        `<path d="M ${n(x + 8)} ${n(y)} v ${n(h)} M ${n(x + w - 8)} ${n(y)} v ${n(h)}" fill="none" stroke="${colors.stroke}" opacity="${colors.opacity}" />`
+      );
     case "parallelogram": {
       const skew = Math.min(22, w / 5);
       return `<polygon points="${n(x + skew)},${n(y)} ${n(x + w)},${n(y)} ${n(x + w - skew)},${n(y + h)} ${n(x)},${n(y + h)}" ${common} />`;

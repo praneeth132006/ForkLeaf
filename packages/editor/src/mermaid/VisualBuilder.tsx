@@ -559,6 +559,59 @@ export function VisualBuilder({ graph, onChange }: VisualBuilderProps) {
     return () => host.removeEventListener("wheel", onWheel);
   }, [zoom]);
 
+  // Two fingers zoom and move the canvas. Listened for ahead of React, so the
+  // second finger never starts a drag of its own.
+  const touches = useRef(new Map<number, Point>());
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const held = touches.current;
+
+    const measure = () => {
+      const [a, b] = [...held.values()] as [Point, Point];
+      const rect = host.getBoundingClientRect();
+      return {
+        distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+        x: (a.x + b.x) / 2 - rect.left,
+        y: (a.y + b.y) / 2 - rect.top,
+      };
+    };
+    const onDown = (event: PointerEvent) => {
+      if (event.pointerType !== "touch") return;
+      held.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (held.size < 2) return;
+      event.stopPropagation();
+      touched.current = true;
+      setDrag({ kind: "none" });
+    };
+    const onMove = (event: PointerEvent) => {
+      if (!held.has(event.pointerId)) return;
+      const before = held.size === 2 ? measure() : null;
+      held.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (!before) return;
+      const after = measure();
+      const next = clamp((zoom * after.distance) / before.distance, MIN_ZOOM, MAX_ZOOM);
+      // The point between the fingers stays between the fingers.
+      setPan((current) => ({
+        x: current.x + before.x / zoom - after.x / next,
+        y: current.y + before.y / zoom - after.y / next,
+      }));
+      setZoom(next);
+    };
+    const onUp = (event: PointerEvent) => held.delete(event.pointerId);
+
+    host.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      host.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  }, [zoom]);
+
   /** Centres the view on the graph at a zoom that fits it. */
   const fit = useCallback(() => {
     if (graph.nodes.length === 0) {
@@ -1005,7 +1058,9 @@ export function VisualBuilder({ graph, onChange }: VisualBuilderProps) {
             // else on empty canvas draws a selection band, which is what every
             // other canvas tool does and what makes selecting six boxes one
             // gesture instead of six.
-            if (event.button === 1 || spaceHeld.current) {
+            // A finger on empty canvas moves it, as it does everywhere else.
+            if (event.button === 1 || spaceHeld.current || event.pointerType === "touch") {
+              if (event.pointerType === "touch") setSelection(new Set());
               setDrag({
                 kind: "pan",
                 originX: event.clientX,
@@ -1729,6 +1784,18 @@ function renderShape(
       );
     case "parallelogram":
       return <polygon points={`20,0 ${w},0 ${w - 20},${h} 0,${h}`} {...common} />;
+    case "subroutine":
+      return (
+        <g>
+          <rect width={w} height={h} {...common} />
+          <path
+            d={`M 8,0 V ${h} M ${w - 8},0 V ${h}`}
+            fill="none"
+            stroke={stroke}
+            strokeWidth={strokeWidth}
+          />
+        </g>
+      );
     case "cylinder":
       return (
         <g>
@@ -1895,6 +1962,11 @@ function ShapeIcon({ shape, large = false }: { shape: NodeShape; large?: boolean
         <polygon points="5,1 15,1 19,7 15,13 5,13 1,7" {...common} />
       ) : shape === "parallelogram" ? (
         <polygon points="4,1 19,1 16,13 1,13" {...common} />
+      ) : shape === "subroutine" ? (
+        <g {...common}>
+          <rect x="1" y="1" width="18" height="12" />
+          <path d="M4.5 1v12M15.5 1v12" />
+        </g>
       ) : shape === "cylinder" ? (
         <g {...common}>
           <path d="M1 3.5A9 2.5 0 0 1 19 3.5V10.5A9 2.5 0 0 1 1 10.5Z" />

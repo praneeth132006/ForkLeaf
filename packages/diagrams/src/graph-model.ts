@@ -15,6 +15,8 @@
  * Pure data and pure functions: no React, no DOM, fully unit-testable.
  */
 
+import { tidyLayout } from "./layout";
+
 /** Which mermaid dialect a graph serialises to. */
 export type GraphKind = "flowchart" | "state" | "class" | "er" | "mindmap";
 
@@ -26,6 +28,7 @@ export type NodeShape =
   | "diamond" // decision
   | "circle" // connector
   | "cylinder" // storage
+  | "subroutine" // a step described elsewhere
   | "parallelogram" // input / output
   | "hexagon" // preparation
   // State diagram shapes.
@@ -121,6 +124,7 @@ export const SHAPES_FOR_KIND: Record<GraphKind, NodeShape[]> = {
     "diamond",
     "circle",
     "cylinder",
+    "subroutine",
     "parallelogram",
     "hexagon",
   ],
@@ -168,6 +172,7 @@ const SHAPE_DELIMITERS: Partial<Record<NodeShape, [string, string]>> = {
   diamond: ["{", "}"],
   circle: ["((", "))"],
   cylinder: ["[(", ")]"],
+  subroutine: ["[[", "]]"],
   parallelogram: ["[/", "/]"],
   hexagon: ["{{", "}}"],
 };
@@ -179,6 +184,7 @@ const SHAPE_DELIMITERS: Partial<Record<NodeShape, [string, string]>> = {
 const SHAPES_BY_SPECIFICITY: NodeShape[] = [
   "stadium",
   "cylinder",
+  "subroutine",
   "circle",
   "hexagon",
   "parallelogram",
@@ -394,6 +400,14 @@ function escapeId(id: string): string {
  * caller uses that to explain why the visual tab is unavailable.
  */
 export function mermaidToGraph(code: string): Graph | null {
+  const graph = parseGraph(code);
+  // Nobody has placed the boxes yet, so they go where the arrows say: down the
+  // page for a TD diagram, across it for an LR one.
+  if (!graph || graph.edges.length === 0 || parseLayoutComment(code).size > 0) return graph;
+  return tidyLayout(graph);
+}
+
+function parseGraph(code: string): Graph | null {
   const lines = code.split("\n");
   const header = lines.map((l) => l.trim()).find((l) => l !== "" && !l.startsWith("%%"));
   if (!header) return null;
@@ -477,8 +491,8 @@ function parseFlowchart(code: string, lines: string[], direction: FlowDirection)
       continue;
     }
 
-    const edge = parseEdgeLine(line);
-    if (edge) {
+    const edges = parseEdges(line);
+    for (const edge of edges) {
       store.upsert(edge.from.id, edge.from.label, edge.from.shape, currentGroup);
       store.upsert(edge.to.id, edge.to.label, edge.to.shape, currentGroup);
       graph.edges.push({
@@ -488,8 +502,8 @@ function parseFlowchart(code: string, lines: string[], direction: FlowDirection)
         ...(edge.label !== undefined ? { label: edge.label } : {}),
         style: edge.style,
       });
-      continue;
     }
+    if (edges.length > 0) continue;
 
     const node = parseNodeLine(line);
     if (node) store.upsert(node.id, node.label, node.shape, currentGroup);
@@ -518,9 +532,68 @@ const EDGE_PATTERNS: { re: RegExp; style: EdgeStyle }[] = [
   { re: /^(.+?)\s*---\s*(.+)$/, style: "open" },
 ];
 
-function parseEdgeLine(
-  line: string,
-): { from: ParsedNodeRef; to: ParsedNodeRef; label?: string; style: EdgeStyle } | null {
+interface ParsedEdge {
+  from: ParsedNodeRef;
+  to: ParsedNodeRef;
+  label?: string;
+  style: EdgeStyle;
+}
+
+const CONNECTOR =
+  /(?:-\.->|-\.\s*[^.|]+?\s*\.->|==>|==\s+[^=]+?\s+==>|-->|---|--\s+[^-]+?\s+--[->])(?:\s*\|[^|]*\|)?/y;
+
+/**
+ * Every arrow on a line: `A --> B --> C` is two, and `A & B --> C` is two more.
+ * A line with any part the canvas cannot draw is left whole, for the file.
+ */
+function parseEdges(line: string): ParsedEdge[] {
+  const steps: string[][] = [[""]];
+  const connectors: string[] = [];
+  let depth = 0;
+  let quoted = false;
+  for (let at = 0; at < line.length;) {
+    const char = line[at]!;
+    if (!quoted && depth === 0) {
+      CONNECTOR.lastIndex = at;
+      const connector = CONNECTOR.exec(line)?.[0];
+      if (connector) {
+        connectors.push(connector);
+        steps.push([""]);
+        at += connector.length;
+        continue;
+      }
+      if (char === "&") {
+        steps.at(-1)!.push("");
+        at += 1;
+        continue;
+      }
+    }
+    if (char === '"') quoted = !quoted;
+    else if (!quoted && "[({".includes(char)) depth += 1;
+    else if (!quoted && "])}".includes(char)) depth = Math.max(0, depth - 1);
+    const step = steps.at(-1)!;
+    step[step.length - 1] += char;
+    at += 1;
+  }
+
+  if (connectors.length < 2 && steps.every((step) => step.length === 1)) {
+    const single = parseEdgeLine(line);
+    return single ? [single] : [];
+  }
+  const edges: ParsedEdge[] = [];
+  for (const [at, connector] of connectors.entries()) {
+    for (const from of steps[at]!) {
+      for (const to of steps[at + 1]!) {
+        const edge = parseEdgeLine(`${from.trim()} ${connector} ${to.trim()}`);
+        if (!edge) return [];
+        edges.push(edge);
+      }
+    }
+  }
+  return edges;
+}
+
+function parseEdgeLine(line: string): ParsedEdge | null {
   for (const { re, style } of EDGE_PATTERNS) {
     const match = re.exec(line);
     if (!match) continue;
@@ -1313,6 +1386,7 @@ export const SHAPE_LABELS: Record<NodeShape, string> = {
   diamond: "Decision",
   circle: "Connector",
   cylinder: "Database",
+  subroutine: "Subprocess",
   parallelogram: "Input / Output",
   hexagon: "Preparation",
   state: "State",
