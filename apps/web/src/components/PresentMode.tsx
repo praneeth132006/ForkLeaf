@@ -38,6 +38,37 @@ export function PresentMode({
   const last = slides.length - 1;
   const current = Math.min(index, last);
 
+  // Drawn at one size and scaled to the screen it is on, so a short slide
+  // fills a projector and a long one still fits. Past half size it scrolls.
+  const stage = useRef<HTMLDivElement>(null);
+  const slide = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<{ width: number; height: number; scale: number } | null>(null);
+  useEffect(() => {
+    const room = stage.current;
+    const drawn = slide.current;
+    if (!room || !drawn || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const style = getComputedStyle(room);
+      const wide =
+        room.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const tall =
+        room.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      const width = Math.min(896, wide);
+      const height = drawn.offsetHeight;
+      if (width <= 0 || height <= 0) return;
+      const scale = Math.max(0.5, Math.min(3, wide / width, tall / height));
+      setFit((held) =>
+        held && held.width === width && held.height === height && held.scale === scale
+          ? held
+          : { width, height, scale },
+      );
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(room);
+    observer.observe(drawn);
+    return () => observer.disconnect();
+  }, [current]);
+
   const onCloseRef = useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -101,7 +132,8 @@ export function PresentMode({
       className="fixed inset-0 z-[80] flex flex-col bg-[var(--fl-bg)] outline-none"
     >
       <div
-        className="flex min-h-0 flex-1 cursor-pointer items-center justify-center overflow-auto px-6 py-10 sm:px-16"
+        ref={stage}
+        className="flex min-h-0 flex-1 cursor-pointer overflow-auto px-6 py-10 sm:px-16"
         onClick={(event) => {
           // Links and buttons inside the slide do their own thing.
           if ((event.target as HTMLElement).closest("a, button, summary, input")) return;
@@ -110,12 +142,27 @@ export function PresentMode({
           setIndex((value) => (forward ? Math.min(value + 1, last) : Math.max(value - 1, 0)));
         }}
       >
-        <div key={current} data-testid="slide" className="fl-slide w-full max-w-4xl">
-          <Preview
-            markdown={slides[current]!}
-            {...(resolveImageSrc ? { resolveImageSrc } : {})}
-            {...(links ? { links } : {})}
-          />
+        <div
+          className={fit ? "m-auto shrink-0" : "m-auto w-full max-w-4xl"}
+          style={fit ? { width: fit.width * fit.scale, height: fit.height * fit.scale } : undefined}
+        >
+          <div
+            ref={slide}
+            key={current}
+            data-testid="slide"
+            className="fl-slide"
+            style={
+              fit
+                ? { width: fit.width, transform: `scale(${fit.scale})`, transformOrigin: "0 0" }
+                : undefined
+            }
+          >
+            <Preview
+              markdown={slides[current]!}
+              {...(resolveImageSrc ? { resolveImageSrc } : {})}
+              {...(links ? { links } : {})}
+            />
+          </div>
         </div>
       </div>
 

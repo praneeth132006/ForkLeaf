@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Slides
+
+Each slide is sized to the screen it is shown on, and footnotes appear on the slide that refers to them.
+
 ### Courses
 
 With no folders yet, a course block lets you make one and add its first lesson.

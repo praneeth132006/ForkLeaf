@@ -31,3 +31,10 @@ describe("splitSlides", () => {
     expect(splitSlides("")).toEqual([]);
   });
 });
+
+it("puts a footnote on the slide that refers to it", () => {
+  expect(splitSlides("## A\n\nOne[^1]\n\n## B\n\nTwo\n\n[^1]: The source\n    and more")).toEqual([
+    "## A\n\nOne[^1]\n\n[^1]: The source\n    and more",
+    "## B\n\nTwo",
+  ]);
+});

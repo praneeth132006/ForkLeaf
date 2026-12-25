@@ -43,5 +43,38 @@ export function splitSlides(markdown: string): string[] {
     slides[slides.length - 1]!.push(line);
   });
 
-  return slides.map((slide) => slide.join("\n").trim()).filter(Boolean);
+  return withFootnotes(slides.map((slide) => slide.join("\n").trim()));
+}
+
+const NOTE_DEFINITION = /^\[\^([^\]\s]+)\]:/;
+
+/**
+ * Each footnote on the slide that refers to it. They are written at the end of
+ * a note, which left them all on the last slide and none where they are needed.
+ */
+function withFootnotes(slides: readonly string[]): string[] {
+  const definitions = new Map<string, string>();
+  const bodies = slides.map((slide) => {
+    const kept: string[] = [];
+    let open: string | null = null;
+    let fence = false;
+    for (const line of slide.split("\n")) {
+      if (FENCE.test(line)) fence = !fence;
+      const label = fence ? undefined : NOTE_DEFINITION.exec(line)?.[1];
+      if (label) {
+        open = label;
+        definitions.set(label, line);
+      } else if (open && /^(?: {2,}|\t)\S/.test(line)) {
+        definitions.set(open, `${definitions.get(open)}\n${line}`);
+      } else {
+        open = null;
+        kept.push(line);
+      }
+    }
+    return kept.join("\n").trim();
+  });
+  return bodies.filter(Boolean).map((body) => {
+    const used = [...definitions].filter(([label]) => body.includes(`[^${label}]`));
+    return used.length > 0 ? `${body}\n\n${used.map(([, text]) => text).join("\n")}` : body;
+  });
 }
