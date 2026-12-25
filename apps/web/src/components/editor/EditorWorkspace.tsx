@@ -44,7 +44,7 @@ import {
   extractTags,
   parseDocument,
   dirname,
-  documentStats,
+  countWords,
   extname,
   joinPath,
   neighbourhood,
@@ -143,6 +143,7 @@ import {
   type KeyFile,
 } from "@/lib/shared-encryption";
 import { SCHEDULE_PATH, findCards, parseSchedule, wantsClozes } from "@/lib/flashcards";
+import { useSettled } from "@/hooks/useSettled";
 import { cardsInNotes, useDueCount } from "@/lib/flashcard-due";
 import { cardsRequest, readCardReply } from "@/lib/ai-cards";
 import { STUDY_LOG_PATH, parseLog, recordReview, streak, thisWeek } from "@/lib/study-log";
@@ -878,7 +879,7 @@ export function EditorWorkspace() {
     !notebook.ready || (workspace !== null && notebook.treeFor !== workspace.id);
   const user = notebook.session?.user ?? null;
 
-  const words = useMemo(() => (note ? documentStats(note.content).words : 0), [note]);
+  const words = useMemo(() => (note ? countWords(note.content) : 0), [note]);
 
   const notePath = note?.path ?? null;
   // Read when a `/` tool runs, not on every render: the tool list is rebuilt
@@ -2100,9 +2101,11 @@ export function EditorWorkspace() {
   );
 
   /** Cards in the open note, for its "Study" button. */
+  const settledNote = useSettled(note);
   const noteCardCount = useMemo(
-    () => (note && !sealed ? findCards(note.path, "", note.content).length : 0),
-    [note, sealed],
+    () =>
+      settledNote && !sealed ? findCards(settledNote.path, "", settledNote.content).length : 0,
+    [settledNote, sealed],
   );
   /**
    * Cards waiting today, across the notebook. Re-counted when a dialog closes,

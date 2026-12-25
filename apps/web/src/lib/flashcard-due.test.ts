@@ -22,6 +22,13 @@ describe("cardsInNotes", () => {
     expect(cards.map((card) => card.question)).toEqual(["One"]);
   });
 
+  it("reads a note again only when it changed", () => {
+    const first = cardsInNotes([note("c.md", "One :: 1")]);
+    expect(cardsInNotes([note("c.md", "One :: 1")])[0]).toBe(first[0]);
+    expect(cardsInNotes([note("c.md", "Two :: 2")])[0]?.question).toBe("Two");
+    expect(cardsInNotes([note("c.md", "Two :: 2", { title: "New" })])[0]?.noteTitle).toBe("New");
+  });
+
   it("reads highlights as blanks in a note tagged flashcards", () => {
     const cards = cardsInNotes([
       note("b.md", "Water boils at ==100== degrees", { tags: ["flashcards"] }),

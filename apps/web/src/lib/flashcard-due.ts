@@ -31,6 +31,14 @@ export interface DueSource {
   readNote: (path: string) => Promise<string | null>;
 }
 
+/**
+ * The cards found last time in each note, for as long as its text is the same.
+ *
+ * The count is taken again whenever a note is opened, and reading all of a
+ * large notebook for one changed note stopped the page for seconds.
+ */
+const found = new Map<string, { content: string; key: string; cards: Card[] }>();
+
 /** Every card in a set of notes, skipping the schedule file and anything that is not markdown. */
 export function cardsInNotes(
   notes: readonly { path: string; content: string; frontmatter: Record<string, unknown> }[],
@@ -41,12 +49,17 @@ export function cardsInNotes(
     .flatMap((entry) => {
       // A note tagged `flashcards` is asked about its highlights and its diagrams too.
       const tagged = wantsClozes(entry.frontmatter, entry.content);
-      return findCards(
+      const key = `${tagged}:${String(entry.frontmatter.title ?? "")}`;
+      const before = found.get(entry.path);
+      if (before && before.key === key && before.content === entry.content) return before.cards;
+      const cards = findCards(
         entry.path,
         deriveTitle(entry.content, entry.frontmatter.title, entry.path),
         entry.content,
         { clozes: tagged, diagrams: tagged },
       );
+      found.set(entry.path, { content: entry.content, key, cards });
+      return cards;
     });
 }
 

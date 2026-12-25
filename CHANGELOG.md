@@ -9,6 +9,12 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Typing keeps up in long notes
+
+In a note of 20,000 words every key took about half a second, because the
+outline and the statistics read the whole note again each time. They now wait
+for a pause. Flashcards are counted again only in notes that changed.
+
 ### Importing a large vault takes seconds
 
 1,500 notes used to take almost three minutes with nothing but "Importing…" on

@@ -3,6 +3,7 @@
 import React, { useCallback, useMemo, useState } from "react";
 import type { Note, NoteFrontmatter, SyncMode, Workspace } from "@forkleaf/types";
 import type { LinkRef, RepoTarget } from "@forkleaf/markdown-engine";
+import { useSettled } from "@/hooks/useSettled";
 import { extractOutline, documentStats, serializeDocument } from "@forkleaf/markdown-engine";
 import { exportNote, printToPdf, downloadResult } from "@forkleaf/exporter";
 import { exportImageResolver } from "@/lib/export-images";
@@ -147,8 +148,9 @@ export function EditorRightPanel({
   const [busy, setBusy] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const outline = useMemo(() => (note ? extractOutline(note.content) : []), [note]);
-  const stats = useMemo(() => (note ? documentStats(note.content) : null), [note]);
+  const settled = useSettled(note);
+  const outline = useMemo(() => (settled ? extractOutline(settled.content) : []), [settled]);
+  const stats = useMemo(() => (settled ? documentStats(settled.content) : null), [settled]);
 
   // Memoised because `update` closes over it: a fresh `{}` each render would
   // rebuild that callback on every keystroke.
