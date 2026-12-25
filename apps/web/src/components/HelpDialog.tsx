@@ -1,5 +1,6 @@
 "use client";
 
+import { tabKeys, tabStop } from "@/lib/tab-keys";
 import React, { useState } from "react";
 import Link from "next/link";
 import type { SessionUser, Workspace } from "@forkleaf/types";
@@ -62,6 +63,7 @@ export function HelpDialog({
     <Dialog title="Help" subtitle="How ForkLeaf works, in about two minutes" onClose={onClose} wide>
       <div
         role="tablist"
+        onKeyDown={tabKeys}
         aria-label="Help topics"
         className="mb-5 flex flex-wrap gap-1 border-b border-[var(--fl-border)] pb-3"
       >
@@ -71,6 +73,7 @@ export function HelpDialog({
             type="button"
             role="tab"
             aria-selected={tab === item.id}
+            tabIndex={tabStop(tab === item.id)}
             onClick={() => setTab(item.id)}
             className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
               tab === item.id

@@ -1,5 +1,6 @@
 "use client";
 
+import { tabKeys, tabStop } from "@/lib/tab-keys";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
 /**
@@ -166,6 +167,7 @@ export function AppPreview() {
             control into a paragraph. */}
         <div
           role="tablist"
+          onKeyDown={tabKeys}
           aria-label="What ForkLeaf does"
           className="fl-scrollbar-none flex max-w-full overflow-x-auto rounded-full border border-[var(--fl-border)] bg-[var(--fl-surface)] p-1"
         >
@@ -178,6 +180,7 @@ export function AppPreview() {
                 type="button"
                 role="tab"
                 aria-selected={selected}
+                tabIndex={tabStop(selected)}
                 onClick={() => go(position)}
                 className={`relative shrink-0 overflow-hidden rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
                   selected

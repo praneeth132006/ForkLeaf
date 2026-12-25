@@ -61,3 +61,19 @@ describe("a narrow toolbar", () => {
     expect(toggleMark).toHaveBeenCalledWith("highlight");
   });
 });
+
+describe("the toolbar from the keyboard", () => {
+  it("is one stop for Tab, with the arrows inside it", () => {
+    render(<EditorToolbar actions={insertActionsFor("source")} onRun={() => undefined} />);
+    const bar = screen.getByRole("toolbar", { name: "Formatting" });
+    const controls = [...bar.querySelectorAll<HTMLElement>("button")];
+    const stops = () => controls.filter((control) => control.tabIndex === 0);
+    expect(stops()).toEqual([controls[0]]);
+    controls[0]!.focus();
+    fireEvent.keyDown(controls[0]!, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(controls[1]);
+    expect(stops()).toEqual([controls[1]]);
+    fireEvent.keyDown(controls[1]!, { key: "End" });
+    expect(document.activeElement).toBe(controls.at(-1));
+  });
+});

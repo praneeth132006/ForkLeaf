@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Phones and narrow windows
+
+The top bar no longer runs off the edge of a phone. Search and the document panel (export, history, properties) always have a button, and what does not fit is in a **More** menu. Below 1200px the side panel opens over the note instead of squeezing it. Open tabs keep a readable width, with a list of all open notes beside them. Passing messages float at the bottom instead of pushing the text down, and “Only on this device” takes one line. The page can be zoomed again. From the keyboard there is “Skip to the note”, the toolbar and every row of tabs is one Tab stop, and the arrow keys move inside them.
+
 ### Move, rename and delete notes from the keyboard or by touch
 
 Every row in the notes list has a “…” button with the same menu as a right click, and that menu works with the arrow keys. “Move to folder…” is in the menu and in ⌘K, so moving a note no longer needs dragging. The list itself is one Tab stop: arrows move in it, F2 renames, Delete deletes. When a dialog closes, the keyboard goes back to where it was, and a card moved on a board keeps the focus and is announced.

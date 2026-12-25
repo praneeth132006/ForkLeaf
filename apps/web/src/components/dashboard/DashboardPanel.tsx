@@ -1,5 +1,6 @@
 "use client";
 
+import { tabKeys, tabStop } from "@/lib/tab-keys";
 import {
   useCallback,
   useMemo,
@@ -610,6 +611,7 @@ export function DashboardPanel({
             <div className="flex flex-wrap items-center gap-2">
               <div
                 role="tablist"
+                onKeyDown={tabKeys}
                 aria-label="How to show the notes"
                 className="flex shrink-0 rounded-lg border border-[var(--fl-border)] p-0.5"
               >
@@ -619,6 +621,7 @@ export function DashboardPanel({
                     type="button"
                     role="tab"
                     aria-selected={view === option.value}
+                    tabIndex={tabStop(view === option.value)}
                     title={option.hint}
                     onClick={() => chooseView(option.value)}
                     className={`rounded-[6px] px-2.5 py-1 text-[12.5px] font-medium transition-colors ${

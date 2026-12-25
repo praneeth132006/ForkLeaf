@@ -1,5 +1,6 @@
 "use client";
 
+import { tabKeys, tabStop } from "@/lib/tab-keys";
 import React, {
   useCallback,
   useDeferredValue,
@@ -288,6 +289,7 @@ import { finishCommands } from "@/lib/command-list";
 import { StorageBlocked } from "@/components/StorageBlocked";
 import { BootScreen } from "@/components/BootScreen";
 import { LocalOnlyBanner } from "@/components/LocalOnlyBanner";
+import { ContextMenu, useContextMenu, type MenuItem } from "@/components/ContextMenu";
 import {
   fetchSession,
   listNoteHistory,
@@ -350,11 +352,12 @@ type PdfPlacement = "document" | "beside" | "tab";
 /**
  * Whether the window is wide enough for columns beside the note.
  *
- * The same `lg` breakpoint the layout's classes use. Below it the column is a
+ * The same width the side column's own classes use: any narrower, and two
+ * columns left the note about forty characters across. Below it the column is a
  * drawer that is shut unless opened, so a conversation "showing" in it is not
  * one anybody is reading.
  */
-const WIDE_QUERY = "(min-width: 1024px)";
+const WIDE_QUERY = "(min-width: 1200px)";
 
 function subscribeToWidth(onChange: () => void): () => void {
   const query = window.matchMedia(WIDE_QUERY);
@@ -665,6 +668,18 @@ export function EditorWorkspace() {
    * over the document instead of sitting beside it.
    */
   const [drawer, setDrawer] = useState<"files" | "side" | null>(null);
+  const headerMenu = useContextMenu<null>();
+  useEffect(() => {
+    if (!drawer) return;
+    const close = (event: KeyboardEvent) => {
+      // A dialog or a menu over the panel closes first.
+      if (event.key !== "Escape" || document.querySelector('[role="dialog"], [role="menu"]'))
+        return;
+      setDrawer(null);
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [drawer]);
 
   /**
    * Shows a view in the column beside the note — or, asked again, puts the
@@ -5460,6 +5475,31 @@ export function EditorWorkspace() {
 
   if (!notebook.ready) return <BootScreen message={notebook.busy ?? undefined} />;
 
+  /** What the header has no room for on a phone. */
+  const headerItems: MenuItem[] = [
+    { label: "All tools", onSelect: () => setDialog("tools") },
+    ...(note
+      ? [
+          { label: "Focus mode", onSelect: () => setFocusMode(true) },
+          {
+            label: noteLocked ? "Allow editing again" : "Make this note read-only",
+            onSelect: () => notebook.toggleLocked(note.path),
+          },
+        ]
+      : []),
+    {
+      label:
+        conversation.unread > 0
+          ? `Conversation (${conversation.unread} unread)`
+          : "Conversation about this note",
+      onSelect: () => toggleSide("chat"),
+    },
+    { label: "Assistant", onSelect: () => toggleSide("assistant") },
+    { label: "Settings", onSelect: () => setDialog("settings") },
+    { label: `Switch to ${theme === "dark" ? "light" : "dark"} theme`, onSelect: toggleTheme },
+    { label: "Help", onSelect: () => setDialog("help") },
+  ];
+
   /** Puts the reader away and forgets which document it was showing. */
   const closeReader = () => {
     reader.close();
@@ -5516,7 +5556,22 @@ export function EditorWorkspace() {
 
   return (
     <SealedNotesContext.Provider value={countSealed}>
-      <div className="flex h-screen flex-col overflow-hidden bg-[var(--fl-bg)] font-sans text-[var(--fl-text)]">
+      {/* `relative` is not decoration. Text for screen readers is positioned
+            absolutely, and with nothing positioned above it a long list of
+            backlinks put that text below the window and let the whole app
+            scroll off the screen. */}
+      <div className="relative flex h-dvh flex-col overflow-hidden bg-[var(--fl-bg)] font-sans text-[var(--fl-text)]">
+        <button
+          type="button"
+          onClick={() => {
+            const find = (what: string) => canvasRef.current?.querySelector<HTMLElement>(what);
+            // The text itself; failing that (a locked note), what is there.
+            (find('[contenteditable="true"]') ?? find("button, a[href], [tabindex]"))?.focus();
+          }}
+          className="sr-only z-50 rounded-lg bg-[var(--fl-accent)] px-3 py-2 text-[13px] font-semibold text-[var(--fl-accent-contrast)] focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
+        >
+          Skip to the note
+        </button>
         {/* The gap and the padding are what make the three panels read as
           separate surfaces rather than as one slab divided by hairlines. */}
         {drawer && (
@@ -5524,7 +5579,9 @@ export function EditorWorkspace() {
             type="button"
             aria-label="Close panel"
             onClick={() => setDrawer(null)}
-            className="fixed inset-0 z-30 bg-black/40 md:hidden"
+            className={`fixed inset-0 z-30 bg-black/40 ${
+              drawer === "side" ? "min-[1200px]:hidden" : "md:hidden"
+            }`}
           />
         )}
 
@@ -5693,12 +5750,30 @@ export function EditorWorkspace() {
                   className="h-9 flex-1"
                 />
 
+                {note && (
+                  <select
+                    aria-label="Editor mode"
+                    value={mode}
+                    onChange={(event) => notebook.setViewMode(event.target.value as typeof mode)}
+                    className="h-8 shrink-0 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] px-1.5 text-[12.5px] text-[var(--fl-text)] @lg:hidden pointer-coarse:h-10"
+                  >
+                    {MODES.filter((option) => option.value !== "split" || roomForSplit).map(
+                      (option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                )}
+
                 {note ? (
                   <div
                     data-tour="modes"
                     role="tablist"
+                    onKeyDown={tabKeys}
                     aria-label="Editor mode"
-                    className="flex shrink-0 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] p-0.5"
+                    className="hidden shrink-0 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] p-0.5 @lg:flex"
                   >
                     {/* Split is dropped where it cannot be honoured, rather
                     than offered and then silently turned into Source — a
@@ -5711,6 +5786,7 @@ export function EditorWorkspace() {
                           type="button"
                           role="tab"
                           aria-selected={mode === option.value}
+                          tabIndex={tabStop(mode === option.value)}
                           title={option.hint}
                           onClick={() => notebook.setViewMode(option.value)}
                           className={`rounded-[6px] px-2 py-1 text-[12.5px] font-medium transition-colors sm:px-3 ${
@@ -5742,6 +5818,14 @@ export function EditorWorkspace() {
                       ⌘K
                     </kbd>
                   </button>
+
+                  <IconButton
+                    onClick={() => setPaletteOpen(true)}
+                    label="Search notes and commands"
+                    className="@2xl:hidden"
+                  >
+                    <SearchGlyph />
+                  </IconButton>
 
                   {/* Beside the note it applies to, not in a menu: the whole
                   point is to be able to see at a glance whether the thing you
@@ -5804,7 +5888,7 @@ export function EditorWorkspace() {
                       className={
                         noteLocked
                           ? "inline-flex bg-[var(--fl-accent-soft)] text-[var(--fl-accent)]"
-                          : ""
+                          : "@max-2xl:hidden"
                       }
                     >
                       {noteLocked ? <LockedGlyph /> : <UnlockedGlyph />}
@@ -5816,7 +5900,7 @@ export function EditorWorkspace() {
                     type="button"
                     onClick={() => setDialog("tools")}
                     title="Every tool in the editor, as buttons"
-                    className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12.5px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
+                    className="inline-flex @max-2xl:hidden items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12.5px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
                   >
                     <svg
                       viewBox="0 0 16 16"
@@ -5848,7 +5932,7 @@ export function EditorWorkspace() {
                     <IconButton
                       onClick={() => setFocusMode((value) => !value)}
                       label={focusMode ? "Leave focus mode (⌘⇧F)" : "Focus mode (⌘⇧F)"}
-                      className="hidden md:inline-flex"
+                      className="@max-2xl:hidden"
                     >
                       <svg
                         viewBox="0 0 16 16"
@@ -5864,7 +5948,12 @@ export function EditorWorkspace() {
                     </IconButton>
                   )}
 
-                  <IconButton tour="help" onClick={() => setDialog("help")} label="Help (⌘⇧?)">
+                  <IconButton
+                    tour="help"
+                    onClick={() => setDialog("help")}
+                    label="Help (⌘⇧?)"
+                    className="@max-2xl:hidden"
+                  >
                     <svg
                       viewBox="0 0 16 16"
                       className="h-4 w-4"
@@ -5881,6 +5970,7 @@ export function EditorWorkspace() {
                   <IconButton
                     onClick={toggleTheme}
                     label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+                    className="@max-2xl:hidden"
                   >
                     {theme === "dark" ? <SunGlyph /> : <MoonGlyph />}
                   </IconButton>
@@ -5902,7 +5992,7 @@ export function EditorWorkspace() {
                         ? `Conversation — ${conversation.unread} unread`
                         : "Conversation about this note"
                     }
-                    className={`relative ${sidePanelShowing ? "lg:hidden" : ""}`}
+                    className={`relative @max-2xl:hidden ${sidePanelShowing ? "min-[1200px]:hidden" : ""}`}
                   >
                     <svg
                       viewBox="0 0 16 16"
@@ -5926,7 +6016,7 @@ export function EditorWorkspace() {
                     onClick={() => toggleSide("assistant")}
                     tour="assistant"
                     label="Assistant (⌥⌘A)"
-                    className={sidePanelShowing ? "lg:hidden" : ""}
+                    className={`@max-2xl:hidden ${sidePanelShowing ? "min-[1200px]:hidden" : ""}`}
                   >
                     <svg
                       viewBox="0 0 16 16"
@@ -5941,13 +6031,53 @@ export function EditorWorkspace() {
                     </svg>
                   </IconButton>
 
+                  {/* Everything that did not fit. Before this, the buttons ran off
+                  the edge of a phone, and the last of them was the only way to
+                  export a note. */}
+                  <IconButton
+                    onClick={(event) => {
+                      const box = event.currentTarget.getBoundingClientRect();
+                      headerMenu.open(
+                        {
+                          clientX: box.left,
+                          clientY: box.bottom + 4,
+                          preventDefault: () => undefined,
+                        },
+                        null,
+                      );
+                    }}
+                    label="More"
+                    menu
+                    className="relative @2xl:hidden"
+                  >
+                    <svg viewBox="0 0 16 16" className="h-4 w-4" fill="currentColor">
+                      <circle cx="3" cy="8" r="1.4" />
+                      <circle cx="8" cy="8" r="1.4" />
+                      <circle cx="13" cy="8" r="1.4" />
+                    </svg>
+                    {conversation.unread > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--fl-accent)]"
+                      />
+                    )}
+                  </IconButton>
+                  {headerMenu.menu && (
+                    <ContextMenu
+                      label="More"
+                      position={headerMenu.menu.position}
+                      items={headerItems}
+                      onClose={headerMenu.close}
+                    />
+                  )}
+
                   {/* Export, publish, history and the note's properties all live
-                  in the document panel, so below `lg` this button is the only
+                  in the document panel, so below 1200px this button is the only
                   route to any of them. */}
                   <IconButton
                     onClick={() => setDrawer((open) => (open === "side" ? null : "side"))}
                     label="Document, export and history"
-                    className="inline-flex lg:hidden"
+                    className="inline-flex min-[1200px]:hidden"
                   >
                     <svg
                       viewBox="0 0 16 16"
@@ -5964,7 +6094,7 @@ export function EditorWorkspace() {
                   <IconButton
                     onClick={() => setPanelCollapsed((value) => !value)}
                     label="Toggle document panel"
-                    className="hidden lg:inline-flex"
+                    className="hidden min-[1200px]:inline-flex"
                   >
                     <svg
                       viewBox="0 0 16 16"
@@ -6014,48 +6144,6 @@ export function EditorWorkspace() {
                   </button>
                 </div>
               ))}
-              {undo && (
-                <div
-                  role="status"
-                  className="flex items-center gap-2 border-b border-[var(--fl-border)] bg-[var(--fl-elevated)] px-4 py-2 text-sm text-[var(--fl-text)]"
-                >
-                  <span className="flex-1">{undo.text}</span>
-                  {undo.ids.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => void undoDelete()}
-                      className="fl-btn !py-1"
-                    >
-                      Undo
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setUndo(null)}
-                    aria-label="Dismiss"
-                    className="shrink-0 px-2 text-[var(--fl-muted)]"
-                  >
-                    ✕
-                  </button>
-                </div>
-              )}
-              {notice && (
-                <div
-                  role="status"
-                  className="flex items-center gap-2 border-b border-[var(--fl-border)] bg-[var(--fl-elevated)] px-4 py-2 text-sm text-[var(--fl-text)]"
-                >
-                  <span className="flex-1">{notice}</span>
-                  <button
-                    type="button"
-                    onClick={() => setNotice(null)}
-                    aria-label="Dismiss"
-                    className="shrink-0 px-2 text-[var(--fl-muted)]"
-                  >
-                    ✕
-                  </button>
-                </div>
-              )}
-
               {[
                 { text: notebook.error, dismiss: notebook.dismissError },
                 { text: localFiles.error, dismiss: localFiles.clearError },
@@ -6219,6 +6307,54 @@ export function EditorWorkspace() {
                 </p>
               )}
 
+              {/* Floating, so that a passing remark does not push the text down
+                and back up again under the reader's eyes. */}
+              {(undo || notice) && (
+                <div className="pointer-events-none absolute inset-x-3 bottom-14 z-20 mx-auto flex max-w-lg flex-col gap-2">
+                  {undo && (
+                    <div
+                      role="status"
+                      className="pointer-events-auto flex items-center gap-2 rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] px-4 py-2 text-sm text-[var(--fl-text)] shadow-[var(--fl-shadow-lg)]"
+                    >
+                      <span className="flex-1">{undo.text}</span>
+                      {undo.ids.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void undoDelete()}
+                          className="fl-btn !py-1"
+                        >
+                          Undo
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setUndo(null)}
+                        aria-label="Dismiss"
+                        className="shrink-0 px-2 text-[var(--fl-muted)]"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )}
+                  {notice && (
+                    <div
+                      role="status"
+                      className="pointer-events-auto flex items-center gap-2 rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] px-4 py-2 text-sm text-[var(--fl-text)] shadow-[var(--fl-shadow-lg)]"
+                    >
+                      <span className="flex-1">{notice}</span>
+                      <button
+                        type="button"
+                        onClick={() => setNotice(null)}
+                        aria-label="Dismiss"
+                        className="shrink-0 px-2 text-[var(--fl-muted)]"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* ── Canvas ───────────────────────────────────────────────── */}
               <div
                 data-tour="writing"
@@ -6367,7 +6503,7 @@ export function EditorWorkspace() {
           {/* ── The column beside the note ──────────────────────────────────
           One column, three things in it — the note's details, the
           conversation about it, and the assistant — switched by the tabs at
-          its top. Below `lg` it slides over the document like the file tree:
+          its top. Below 1200px it slides over the document like the file tree:
           a chat column and a note side by side on a phone is two columns of
           neither. */}
           {sideShown && (
@@ -6379,16 +6515,16 @@ export function EditorWorkspace() {
               side="right"
               onChange={setPanelWidth}
               onReset={resetPanelWidth}
-              className="hidden lg:block"
+              className="hidden min-[1200px]:block"
             />
           )}
 
           {sideShown && (
             <div
-              className={`fl-panel flex-col lg:w-[var(--fl-col)] ${
+              className={`fl-panel flex-col min-[1200px]:w-[var(--fl-col)] ${
                 drawer === "side"
-                  ? "fixed inset-y-2 right-2 z-40 flex w-[min(23rem,92vw)] shadow-[var(--fl-shadow-lg)] lg:static lg:z-auto lg:shadow-none"
-                  : "hidden lg:flex"
+                  ? "fixed inset-y-2 right-2 z-40 flex w-[min(23rem,92vw)] shadow-[var(--fl-shadow-lg)] min-[1200px]:static min-[1200px]:z-auto min-[1200px]:shadow-none"
+                  : "hidden min-[1200px]:flex"
               }`}
               style={{ "--fl-col": `${panelWidth}px` } as React.CSSProperties}
             >
@@ -7756,10 +7892,13 @@ function IconButton({
   children,
   className = "",
   tour,
+  menu = false,
 }: {
   as?: "button" | "a";
   href?: string;
-  onClick?: () => void;
+  onClick?: (event: React.MouseEvent<HTMLElement>) => void;
+  /** The button opens a menu, and says so. */
+  menu?: boolean;
   label: string;
   children: React.ReactNode;
   className?: string;
@@ -7775,7 +7914,7 @@ function IconButton({
   const statesDisplay = /(^|\s)(hidden|(inline-)?flex|block|inline)(\s|$)/.test(className);
   const display = statesDisplay ? "" : "inline-flex";
 
-  const shared = `${display} h-8 w-8 items-center justify-center rounded-lg text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)] ${className}`;
+  const shared = `${display} h-8 w-8 shrink-0 pointer-coarse:h-11 pointer-coarse:w-9 items-center justify-center rounded-lg text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)] ${className}`;
 
   if (as === "a" && href) {
     return (
@@ -7798,6 +7937,7 @@ function IconButton({
       data-tour={tour}
       onClick={onClick}
       title={label}
+      aria-haspopup={menu ? "menu" : undefined}
       aria-label={label}
       className={shared}
     >

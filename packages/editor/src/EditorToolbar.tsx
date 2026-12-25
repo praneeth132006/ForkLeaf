@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import { readRecents, rememberBlock } from "./block-recents";
 import { hiddenTools } from "./toolbar-fit";
+import { useOneStop } from "./ui/one-stop";
 
 /**
  * One block-insertion action, expressed twice.
@@ -190,6 +191,8 @@ export function EditorToolbar({
     return () => observer.disconnect();
   }, []);
   const hidden = hiddenTools(width);
+  const barRef = useRef<HTMLDivElement>(null);
+  const moveInBar = useOneStop(barRef);
 
   const moved = surface ? surfaceTools(surface).filter((tool) => hidden.has(tool.action.id)) : [];
   const overflow = [
@@ -212,7 +215,13 @@ export function EditorToolbar({
       {/* One row that never wraps: two rows of toolbar above every document
           cost too much of a small screen. What does not fit moves into More
           (see toolbar-fit), so nothing is ever off the edge unseen. */}
-      <div className="flex items-center">
+      <div
+        ref={barRef}
+        role="toolbar"
+        aria-label="Formatting"
+        onKeyDown={moveInBar}
+        className="flex items-center"
+      >
         <div
           ref={stripRef}
           className="fl-scrollbar-none flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-1.5 py-1.5"
@@ -724,6 +733,7 @@ function OverflowMenu({
 
       {open && (
         <div
+          data-popup=""
           style={{ maxHeight }}
           // Anchored to the button's right edge, not its left: this button is
           // pinned at the end of the toolbar, so a menu opening rightwards

@@ -1,5 +1,6 @@
 "use client";
 
+import { tabKeys, tabStop } from "@/lib/tab-keys";
 import { useEffect, useMemo, useState } from "react";
 import { workspaceId, type Workspace } from "@forkleaf/types";
 import { ApiGatewayError, bootstrapWorkspace, listRepos, type RepoSummaryDto } from "@/lib/gateway";
@@ -27,6 +28,7 @@ export function ConnectRepoDialog({ onConnect, onClose }: ConnectRepoDialogProps
     <Dialog title="Add a workspace" onClose={onClose}>
       <div
         role="tablist"
+        onKeyDown={tabKeys}
         aria-label="Workspace source"
         className="mb-4 flex gap-1 rounded-md bg-[var(--fl-elevated)] p-1"
       >
@@ -41,6 +43,7 @@ export function ConnectRepoDialog({ onConnect, onClose }: ConnectRepoDialogProps
             type="button"
             role="tab"
             aria-selected={mode === value}
+            tabIndex={tabStop(mode === value)}
             onClick={() => setMode(value)}
             className={`flex-1 rounded px-3 py-1.5 text-sm transition ${
               mode === value

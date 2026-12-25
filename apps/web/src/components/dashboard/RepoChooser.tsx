@@ -1,5 +1,6 @@
 "use client";
 
+import { tabKeys, tabStop } from "@/lib/tab-keys";
 import { useEffect, useMemo, useState } from "react";
 import { workspaceId, type Workspace } from "@forkleaf/types";
 import { ApiGatewayError, bootstrapWorkspace, listRepos, type RepoSummaryDto } from "@/lib/gateway";
@@ -46,6 +47,7 @@ export function RepoChooser({ onConnect, firstRun = false, onSkip }: RepoChooser
 
       <div
         role="tablist"
+        onKeyDown={tabKeys}
         aria-label="Repository source"
         className="mb-5 flex max-w-md gap-1 rounded-lg bg-[var(--fl-elevated)] p-1"
       >
@@ -60,6 +62,7 @@ export function RepoChooser({ onConnect, firstRun = false, onSkip }: RepoChooser
             type="button"
             role="tab"
             aria-selected={mode === value}
+            tabIndex={tabStop(mode === value)}
             onClick={() => setMode(value)}
             className={`flex-1 rounded-md px-3 py-2 text-sm transition ${
               mode === value

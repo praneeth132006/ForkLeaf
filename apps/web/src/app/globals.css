@@ -1796,3 +1796,17 @@ html[data-ui-size="larger"] .text-\[14\.5px\] {
 html[data-ui-size="larger"] .text-\[15px\] {
   font-size: 18px;
 }
+
+/*
+ * iOS zooms the whole page in when a field with letters under 16px takes
+ * focus, and does not zoom back out. Letters of 16px stop that without
+ * switching off zooming for the people who need it.
+ */
+@supports (-webkit-touch-callout: none) {
+  input,
+  select,
+  textarea,
+  [contenteditable="true"] {
+    font-size: max(16px, 1em);
+  }
+}
