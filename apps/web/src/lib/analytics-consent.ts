@@ -66,6 +66,12 @@ export function onAnalyticsChoice(listener: () => void): () => void {
 
 /** Removes the identifiers the analytics tools had stored. */
 function forgetVisitor(): void {
+  try {
+    // Which sign-in button was pressed, left by lib/funnel.ts.
+    window.sessionStorage.removeItem("forkleaf:sign-in-pending");
+  } catch {
+    // Nothing can have been left where nothing can be stored.
+  }
   const ours = /^(_ga(_|$)|ph_.*_posthog$)/;
   try {
     for (const key of Object.keys(window.localStorage)) {

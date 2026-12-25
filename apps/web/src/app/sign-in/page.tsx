@@ -77,6 +77,7 @@ export default async function SignInPage({
 
         <a
           href={`/api/auth/github?access=all${next}`}
+          data-place={expired ? "expired" : "sign_in_page"}
           className="fl-btn fl-btn-primary mt-7 w-full !py-3.5 !text-[15.5px]"
         >
           <GitHubGlyph className="h-[18px] w-[18px]" />
@@ -95,6 +96,7 @@ export default async function SignInPage({
           <span aria-hidden="true">·</span>
           <a
             href={`/api/auth/github?access=public${next}`}
+            data-place={expired ? "expired" : "sign_in_page_public"}
             className="fl-link"
             title="Grants public_repo: ForkLeaf cannot open any private repository"
           >

@@ -194,6 +194,101 @@ describe("markdown shortcuts after a line break", () => {
       cleanup();
     }
   });
+
+  /** The top-level blocks, without the empty line left for writing on. */
+  const blocks = (editor: Editor) => {
+    const found: string[] = [];
+    editor.state.doc.forEach((node) => found.push(`${node.type.name}:${node.textContent}`));
+    return found.filter((entry) => entry !== "paragraph:");
+  };
+
+  // `---` used to be left as `—-`: Typography joins the first two dashes, and
+  // the divider rule that knows about that only runs at the start of a block.
+  it.each(["---", "—-", "–-", "*** ", "___ "])(
+    "makes a divider of %s after a break",
+    async (typed) => {
+      const editor = await mount();
+
+      type(editor, "above");
+      editor.commands.setHardBreak();
+      type(editor, typed);
+      type(editor, "below");
+
+      expect(blocks(editor)).toEqual(["paragraph:above", "horizontalRule:", "paragraph:below"]);
+      // A blank line above it, or markdown reads "above" as a heading.
+      expect(markdownOf(editor).trim()).toBe("above\n\n---\n\nbelow");
+    },
+  );
+
+  it("makes a divider of dashes that arrive all at once", async () => {
+    const editor = await mount();
+    type(editor, "above");
+    editor.commands.setHardBreak();
+    const { view } = editor;
+    const { from, to } = view.state.selection;
+    view.someProp("handleTextInput", (handler) =>
+      handler(view, from, to, "---", () => view.state.tr.insertText("---", from, to)),
+    );
+
+    expect(blocks(editor)).toEqual(["paragraph:above", "horizontalRule:"]);
+  });
+
+  it("makes a divider after two breaks, and on the first line", async () => {
+    const editor = await mount();
+    type(editor, "---above");
+    editor.commands.setHardBreak();
+    editor.commands.setHardBreak();
+    type(editor, "---below");
+
+    expect(blocks(editor)).toEqual([
+      "horizontalRule:",
+      "paragraph:above",
+      "horizontalRule:",
+      "paragraph:below",
+    ]);
+  });
+
+  it.each([
+    ["first", ["", "below"], 1],
+    ["middle", ["above", "", "below"], 7],
+  ])("puts a divider on the %s line without taking the ones around it", async (_, lines, at) => {
+    const editor = await mount();
+    editor.commands.setContent({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: (lines as string[]).flatMap((line, index) => [
+            ...(index > 0 ? [{ type: "hardBreak" }] : []),
+            ...(line ? [{ type: "text", text: line }] : []),
+          ]),
+        },
+      ],
+    });
+    editor.commands.setTextSelection(at as number);
+    type(editor, "---");
+
+    expect(blocks(editor)).toEqual([
+      ...(lines[0] ? ["paragraph:above"] : []),
+      "horizontalRule:",
+      "paragraph:below",
+    ]);
+  });
+
+  it("leaves dashes in a sentence alone, and undoes a divider in one press", async () => {
+    const editor = await mount();
+    type(editor, "above");
+    editor.commands.setHardBreak();
+    type(editor, "well --- actually");
+    expect(editor.state.doc.childCount).toBe(1);
+
+    editor.commands.setHardBreak();
+    type(editor, "---");
+    expect(blocks(editor)).toContain("horizontalRule:");
+    editor.commands.undo();
+    expect(blocks(editor)).not.toContain("horizontalRule:");
+    expect(editor.getText()).toContain("well");
+  });
 });
 
 describe("marks typed on any line", () => {

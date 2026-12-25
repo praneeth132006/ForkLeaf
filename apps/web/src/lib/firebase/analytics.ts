@@ -52,6 +52,12 @@ export type ForkLeafEvent =
   | "note_print_opened"
   | "repo_connected"
   | "github_sign_in_started"
+  | "github_sign_in_completed"
+  | "github_sign_in_failed"
+  | "desktop_download_clicked"
+  | "walkthrough_video_played"
+  | "tour_started"
+  | "tour_closed"
   | "sync_completed"
   | "diagram_inserted"
   | "checkout_started";

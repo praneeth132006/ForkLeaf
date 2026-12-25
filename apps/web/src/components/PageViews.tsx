@@ -6,6 +6,7 @@ import { track } from "@/lib/firebase/analytics";
 import { postHogConsentChanged, postHogIdentify } from "@/lib/posthog";
 import { analyticsAllowed, onAnalyticsChoice } from "@/lib/analytics-consent";
 import { publicQuery } from "@/lib/analytics-privacy";
+import { trackFunnelClick, trackSignInOutcome } from "@/lib/funnel";
 
 /**
  * Reports page views to Firebase Analytics and PostHog.
@@ -35,10 +36,23 @@ export function PageViews() {
       .then((session) => {
         const login = session?.user?.login;
         if (typeof login === "string") postHogIdentify(login);
+        // After identify, so a completed sign-in belongs to the person.
+        trackSignInOutcome(typeof login === "string");
       })
       .catch(() => {
         /* Analytics is best-effort; a failed read is not worth a retry. */
       });
+  }, [allowed]);
+
+  // Captured on the way down, so a handler that stops the event cannot hide it.
+  useEffect(() => {
+    if (!allowed) return;
+    document.addEventListener("click", trackFunnelClick, true);
+    document.addEventListener("auxclick", trackFunnelClick, true);
+    return () => {
+      document.removeEventListener("click", trackFunnelClick, true);
+      document.removeEventListener("auxclick", trackFunnelClick, true);
+    };
   }, [allowed]);
 
   useEffect(() => {

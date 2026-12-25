@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { trackSignInStarted } from "@/lib/funnel";
 import { parseSaveRequest, siteOf, titleFor, type SaveRequest } from "@/lib/inbox";
 import { SAVES_REPO, savePath, type SavedEntry } from "@/lib/saves";
 
@@ -166,6 +167,7 @@ export function SaveFromWeb() {
     }
     // A full page load on purpose: sign-in is a route handler that redirects to
     // GitHub, which client-side navigation cannot follow.
+    trackSignInStarted("web_clipper");
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign(`/api/auth/github?next=${encodeURIComponent("/save?resume=1")}`);
   };

@@ -77,6 +77,15 @@ const PREFIXES: Prefix[] = [
   },
 ];
 
+/**
+ * A line that is a divider, once the character being typed is on the end of it.
+ *
+ * `—-` is what `---` looks like by the time its last dash is typed: Typography
+ * turns the first two into an em dash, and macOS does the same (or an en dash)
+ * on its own. `***` and `___` wait for a space, because they also open bold.
+ */
+const DIVIDER = /^[ \t]*(?:---|[—–]-|\*\*\* |___ )$/;
+
 /** Node types where splitting the block would break the structure around it. */
 const PROTECTED = new Set(["tableCell", "tableHeader", "codeBlock"]);
 
@@ -92,8 +101,9 @@ export const ShortcutsAfterLineBreak = Extension.create({
 
         props: {
           handleTextInput(view, from, to, text) {
-            // Every one of these prefixes is confirmed by a space.
-            if (text !== " " || view.composing) return false;
+            // A prefix is confirmed by a space, and a divider by that or a dash.
+            // Its dashes can also arrive together, from autocorrect or dictation.
+            if (!/[ -]$/.test(text) || view.composing) return false;
 
             const $from = view.state.doc.resolve(from);
             const parent = $from.parent;
@@ -124,6 +134,20 @@ export const ShortcutsAfterLineBreak = Extension.create({
             if (lineStart === 0 && $from.depth > 1) return false;
 
             const line = parent.textBetween(lineStart, $from.parentOffset, undefined, "");
+
+            if (DIVIDER.test(line + text)) {
+              return editor
+                .chain()
+                .deleteRange({ from: $from.start() + lineStart, to })
+                .command(({ tr }) => {
+                  isolateLineIn(tr);
+                  return true;
+                })
+                .setHorizontalRule()
+                .run();
+            }
+
+            if (text !== " ") return false;
 
             for (const { find, run } of PREFIXES) {
               const match = find.exec(line);

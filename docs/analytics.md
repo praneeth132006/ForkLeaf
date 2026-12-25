@@ -35,16 +35,34 @@ files in the build cache key.
 
 ## Events
 
-| Event in PostHog         | Meaning                                                                      |
-| ------------------------ | ---------------------------------------------------------------------------- |
-| `$pageview`              | Initial visit or navigation to a different public route/campaign             |
-| `$pageleave`             | SDK event when leaving the document                                          |
-| `note_created`           | A tracked note-creation action in the editor                                 |
-| `repo_connected`         | Repository connected through the editor picker                               |
-| `github_sign_in_started` | Sign-in initiated from the editor                                            |
-| `note_exported`          | Export generated and download triggered; format, scope, count                |
-| `note_print_opened`      | PDF print flow opened; actual save/cancellation is controlled by the browser |
-| `sync_completed`         | A GitHub sync batch completed                                                |
+| Event in PostHog           | Meaning                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------- |
+| `$pageview`                | Initial visit or navigation to a different public route/campaign                |
+| `$pageleave`               | SDK event when leaving the document                                             |
+| `walkthrough_video_played` | Play pressed on the home page video                                             |
+| `desktop_download_clicked` | Desktop app link pressed on the site; `target` is the build                     |
+| `tour_started`             | Editor tour opened; `offered` is true when it opened by itself                  |
+| `tour_closed`              | Editor tour ended; `step`, `steps`, and `finished` (false when skipped)         |
+| `note_created`             | A note was made; `source` says how (`new`, `daily`, `link`, `template`, …)      |
+| `github_sign_in_started`   | Sign-in button pressed; `place` says which (`hero`, `header`, `editor`, …)      |
+| `github_sign_in_completed` | Came back from GitHub signed in; `place` is the button that started it          |
+| `github_sign_in_failed`    | Came back without signing in; `place`, and `reason` (`access_denied` is Cancel) |
+| `repo_connected`           | Repository connected through a repository picker                                |
+| `note_exported`            | Export generated and download triggered; format, scope, count                   |
+| `note_print_opened`        | PDF print flow opened; actual save/cancellation is controlled by the browser    |
+| `sync_completed`           | A GitHub sync batch completed                                                   |
+
+Sign-in and download links are counted by one listener (`lib/funnel.ts`), so a
+new sign-in button needs only a `data-place`. The outcome of a sign-in is matched
+through a note in the tab's `sessionStorage`: closing the tab, or opening the
+sign-in in a new one, leaves it uncounted. Switching account is not counted.
+
+There are two ways in, so two funnels:
+
+- **Tried it first:** `$pageview` of `/editor` → `note_created` →
+  `github_sign_in_started` → `github_sign_in_completed` → `repo_connected`
+- **Signed in from the site:** `$pageview` → `github_sign_in_started` →
+  `github_sign_in_completed` → `repo_connected` → `note_created`
 
 Firebase continues receiving `page_view`; the PostHog adapter translates it to
 `$pageview`. The previous integration sent `page_view` to both providers, which

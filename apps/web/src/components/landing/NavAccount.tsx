@@ -17,7 +17,11 @@ export function NavAccount({ githubAvailable }: { githubAvailable: boolean }) {
   }
   if (!githubAvailable) return null;
   return (
-    <a href={GITHUB_SIGN_IN_URL} className="fl-btn fl-btn-primary !px-4 !py-2 !text-sm">
+    <a
+      href={GITHUB_SIGN_IN_URL}
+      data-place="header"
+      className="fl-btn fl-btn-primary !px-4 !py-2 !text-sm"
+    >
       <GitHubGlyph />
       Sign in
     </a>

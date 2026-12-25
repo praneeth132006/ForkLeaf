@@ -81,9 +81,9 @@ export default function PrivacyPage() {
           for analytics until you agree, and a browser that sends Do Not Track or Global Privacy
           Control is never asked. If you do agree, then through Google Firebase Analytics and
           PostHog we record which screens are opened and which features are used — for example that
-          a note was created, a diagram was inserted, or an export was run — together with the
-          public GitHub username you are signed in with, if you are. These events contain{" "}
-          <em>no</em> note content, note titles, filenames or repository names.
+          a note was created, a sign-in was started and finished, or the desktop app was downloaded
+          — together with the public GitHub username you are signed in with, if you are. These
+          events contain <em>no</em> note content, note titles, filenames or repository names.
         </P>
 
         <P>
@@ -156,15 +156,16 @@ export default function PrivacyPage() {
           <Code>_ga_&lt;id&gt;</Code>, and PostHog sets <Code>ph_&lt;key&gt;_posthog</Code>. Each
           holds a random identifier for counting returning visits. Unlike ours, these are readable
           to scripts on the page. None is used for advertising, none is shared with an advertising
-          network, and saying no leaves the app working exactly the same. This is your current
+          network. While you sign in, a note of which button you pressed is also kept in that
+          browser tab. Saying no leaves the app working exactly the same. This is your current
           choice, and you can change it here at any time:
         </P>
         <Note>
           <AnalyticsSetting />
         </Note>
         <P>
-          Session recording and autocapture — which would read the contents of your notes — are
-          switched off in the code rather than left to a setting.
+          Session recording, autocapture and dead-click capture — which could read the contents of
+          your notes — are switched off in the code rather than left to a setting.
         </P>
         <P>
           Preferences such as your theme choice are kept in <Code>localStorage</Code> on your device

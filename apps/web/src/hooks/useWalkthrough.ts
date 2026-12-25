@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Note, Workspace } from "@forkleaf/types";
+import type { WalkthroughResult } from "@/components/Walkthrough";
+import { track } from "@/lib/firebase/analytics";
 import { isNewcomer, markWalkthroughSeen, walkthroughSeen } from "@/lib/walkthrough";
 
 /**
@@ -41,8 +43,10 @@ export function useWalkthrough({
     const timer = window.setTimeout(() => {
       void loadNotes().then((notes) => {
         if (!live) return;
-        if (isNewcomer(workspaces, notes, Date.now())) void begin();
-        else markWalkthroughSeen();
+        if (isNewcomer(workspaces, notes, Date.now())) {
+          track("tour_started", { offered: true });
+          void begin();
+        } else markWalkthroughSeen();
       });
     }, 600);
     return () => {
@@ -51,8 +55,12 @@ export function useWalkthrough({
     };
   }, [quiet, loadNotes, workspaces, begin]);
 
-  const startTour = useCallback(() => void begin(), [begin]);
-  const closeTour = useCallback(() => {
+  const startTour = useCallback(() => {
+    track("tour_started", { offered: false });
+    void begin();
+  }, [begin]);
+  const closeTour = useCallback((result: WalkthroughResult) => {
+    track("tour_closed", { ...result });
     markWalkthroughSeen();
     setTouring(false);
   }, []);

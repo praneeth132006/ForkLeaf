@@ -286,6 +286,7 @@ export function DashboardPanel({
           folder ?? "",
         );
         if (note) {
+          track("note_created", { source: "dashboard" });
           router.push(
             `/editor?ws=${encodeURIComponent(note.workspaceId)}&note=${encodeURIComponent(note.path)}`,
           );
