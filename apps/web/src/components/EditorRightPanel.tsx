@@ -105,7 +105,16 @@ export interface NoteLinks {
  * Showing a machine-written field as an editable box invites someone to change
  * it and then watch it revert on the next keystroke.
  */
-const RESERVED = new Set(["title", "tags", "created", "updated", "editedBy", "generator"]);
+const RESERVED = new Set([
+  "title",
+  "tags",
+  "created",
+  "updated",
+  "editedBy",
+  "generator",
+  // Set beside the word count.
+  "word-limit",
+]);
 
 /**
  * Right panel: everything true about the document that is not the document.
@@ -157,6 +166,8 @@ export function EditorRightPanel({
   // rebuild that callback on every keystroke.
   const frontmatter = useMemo(() => note?.frontmatter ?? {}, [note?.frontmatter]);
   const tags = Array.isArray(frontmatter.tags) ? (frontmatter.tags as string[]) : [];
+  const wordLimit =
+    Number(frontmatter["word-limit"]) > 0 ? Number(frontmatter["word-limit"]) : null;
   const custom = Object.entries(frontmatter).filter(([key]) => !RESERVED.has(key));
 
   const update = useCallback(
@@ -542,7 +553,15 @@ export function EditorRightPanel({
             {stats && (
               <Section title="Stats">
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px]">
-                  <Stat label="Words" value={stats.words.toLocaleString()} />
+                  <Stat
+                    label="Words"
+                    value={
+                      wordLimit
+                        ? `${stats.words.toLocaleString()} of ${wordLimit.toLocaleString()}`
+                        : stats.words.toLocaleString()
+                    }
+                    over={wordLimit !== null && stats.words > wordLimit}
+                  />
                   <Stat label="Read time" value={`${stats.readingMinutes} min`} />
                   <Stat label="Characters" value={stats.characters.toLocaleString()} />
                   <Stat label="Headings" value={String(stats.headings)} />
@@ -558,6 +577,32 @@ export function EditorRightPanel({
                     <Stat label="Tasks" value={`${stats.tasks.done}/${stats.tasks.total}`} />
                   )}
                 </dl>
+                <label className="mt-2.5 flex items-center justify-between gap-3 text-[12.5px] text-[var(--fl-muted)]">
+                  Word limit
+                  <input
+                    key={note.id}
+                    type="number"
+                    min={1}
+                    step={50}
+                    inputMode="numeric"
+                    placeholder="None"
+                    defaultValue={wordLimit ?? ""}
+                    onBlur={(event) => {
+                      const limit = Math.floor(Number(event.target.value));
+                      if ((limit > 0 ? limit : null) !== wordLimit)
+                        update({ "word-limit": limit > 0 ? limit : undefined });
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.currentTarget.blur();
+                    }}
+                    className="w-24 rounded-lg border border-[var(--fl-border)] bg-transparent px-2 py-1 text-right text-[var(--fl-text)]"
+                  />
+                </label>
+                {wordLimit !== null && stats.words > wordLimit && (
+                  <p role="status" className="mt-1.5 text-[12px] text-[var(--fl-danger)]">
+                    {(stats.words - wordLimit).toLocaleString()} over the limit
+                  </p>
+                )}
               </Section>
             )}
 
@@ -797,11 +842,15 @@ function Section({
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, over = false }: { label: string; value: string; over?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
       <dt className="text-[var(--fl-muted)]">{label}</dt>
-      <dd className="font-medium tabular-nums text-[var(--fl-text)]">{value}</dd>
+      <dd
+        className={`font-medium tabular-nums ${over ? "text-[var(--fl-danger)]" : "text-[var(--fl-text)]"}`}
+      >
+        {value}
+      </dd>
     </div>
   );
 }
