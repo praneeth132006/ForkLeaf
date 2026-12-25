@@ -2179,7 +2179,7 @@ export function EditorWorkspace() {
    * is remembered by this browser.
    */
   const [spellingOn, setSpellingOn] = useState(spellingEnabled);
-  const spellingBridge = useSpelling(spellingOn);
+  const spellingBridge = useSpelling(spellingOn, settledNote?.content);
   const toggleSpelling = useCallback(() => {
     setSpellingOn((on) => {
       setSpellingEnabled(!on);
