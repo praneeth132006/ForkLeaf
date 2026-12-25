@@ -71,6 +71,39 @@ export function foldForSearch(text: string): string {
   return foldAccents(text).toLowerCase();
 }
 
+/** Names Windows keeps for itself, with or without an extension. */
+const RESERVED = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?=\.|$)/i;
+
+/** File systems stop at 255 bytes; this leaves room for `-2.md` and a sync suffix. */
+const LONGEST = 180;
+
+/**
+ * A file or folder name every computer accepts, changed only where it must be.
+ *
+ * One `con.md`, or one name of 300 letters, and the whole repository cannot be
+ * cloned on Windows. The limit is in bytes because that is what is counted: a
+ * Japanese or Hindi letter takes three.
+ */
+export function safeSegment(name: string): string {
+  const extension = extname(name);
+  const known = extension.length <= 10 ? extension : "";
+  let stem = known ? name.slice(0, -known.length) : name;
+  const bytes = new TextEncoder();
+  if (bytes.encode(stem).length > LONGEST) {
+    let kept = "";
+    let used = 0;
+    for (const letter of stem) {
+      used += bytes.encode(letter).length;
+      if (used > LONGEST) break;
+      kept += letter;
+    }
+    // Not in the middle of a word, when there is a break near the end.
+    stem = kept.replace(/([\s-])[^\s-]{0,30}$/u, "").trim() || kept;
+  }
+  stem = stem.replace(/[. ]+$/, "") || stem;
+  return `${RESERVED.test(stem) ? stem.replace(RESERVED, "$&-note") : stem}${known}`;
+}
+
 /**
  * Turns a free-text note title into a safe filename segment.
  *
@@ -87,7 +120,8 @@ export function slugifyFilename(title: string): string {
     .replace(/^[-._]+|[-._]+$/g, "")
     .toLowerCase();
 
-  return cleaned || "untitled";
+  // Whole, so a title with a dot in it does not lose what follows as an "extension".
+  return safeSegment(`${cleaned || "untitled"}.md`).slice(0, -3);
 }
 
 /**

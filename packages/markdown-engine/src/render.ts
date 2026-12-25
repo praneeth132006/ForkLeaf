@@ -1,3 +1,4 @@
+import { imageSize } from "./image-size";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
@@ -359,6 +360,10 @@ function rehypeImages(options: RenderOptions) {
 
       if (options.resolveImageSrc) node.properties.src = options.resolveImageSrc(src);
       node.properties.loading = "lazy";
+
+      const alt = typeof node.properties.alt === "string" ? node.properties.alt : "";
+      const size = imageSize(alt);
+      if (size.width) Object.assign(node.properties, size);
     });
   };
 }

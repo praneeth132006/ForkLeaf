@@ -55,6 +55,7 @@ export {
   type WikilinkResolver,
 } from "./wikilinks";
 
+export { imageSize } from "./image-size";
 export { retargetLinks } from "./retarget";
 export { referencedPaths, removeReferencesTo } from "./references";
 
@@ -67,6 +68,7 @@ export {
   stripExtension,
   isMarkdownPath,
   slugifyFilename,
+  safeSegment,
   foldAccents,
   foldForSearch,
   uniquePath,

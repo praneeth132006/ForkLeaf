@@ -1,4 +1,5 @@
 import Image from "@tiptap/extension-image";
+import { imageSize } from "@forkleaf/markdown-engine";
 
 export interface ResolvedImageOptions {
   /**
@@ -151,7 +152,11 @@ export const ResolvedImage = Image.extend<ResolvedImageOptions & Record<string, 
       };
 
       const applyText = () => {
-        const alt = typeof attrs.alt === "string" ? attrs.alt : "";
+        const { alt, width, height } = imageSize(typeof attrs.alt === "string" ? attrs.alt : "");
+        if (width) dom.width = width;
+        else dom.removeAttribute("width");
+        if (height) dom.height = height;
+        else dom.removeAttribute("height");
         const title = typeof attrs.title === "string" ? attrs.title : "";
         if (alt) dom.setAttribute("alt", alt);
         else dom.removeAttribute("alt");

@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### File names that work everywhere, and picture sizes
+
+Very long names are shortened and names Windows reserves, such as CON, are changed. ![Chart|400](chart.png) sets a picture's width, as in Obsidian.
+
 ### Templates that start clean
 
 Saving a note as a template removes its title, ticks and due dates. New notebooks offer Meeting, Project, Launch plan, Essay, Lecture notes and Recipe. Saved exam results keep their title and tags as properties, and say where they went.
