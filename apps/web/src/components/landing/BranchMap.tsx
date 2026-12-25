@@ -31,7 +31,7 @@ const SLIDES: Record<string, { branch: string; commits: string[] }> = {
     commits: ["Read the history", "Date each paragraph", "Name the author"],
   },
   diagram: { branch: "diagram", commits: ["Draw the boxes", "Join them up", "Save as text"] },
-  exam: { branch: "exam", commits: ["Collect the cards", "Start the clock", "Mark the answers"] },
+  read: { branch: "read", commits: ["Open the paper", "Quote a line", "Link the page"] },
 };
 
 const TONES: Tone[] = ["b", "c", "d", "e"];

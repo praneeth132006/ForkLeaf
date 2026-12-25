@@ -21,6 +21,10 @@ One clear blue across the site, the editor, the logo and the app icons. It takes
 
 Diagrams take the app's background, typeface and the accent you chose, and change when you change it. A **Diagram** button at the top of the note adds one. Drawings are no longer cut off for people whose device asks for less motion, and two in one note no longer swap colours.
 
+### Quotes from a PDF arrive whole
+
+Selecting a sentence in a PDF beside a note could lose the selection half way, and the quote was cut short. The page no longer moves while you select.
+
 ### Icons with a wash of colour
 
 The editor's icons share one drawing style, with a light tint of the accent inside. Settings shows the accent colours themselves instead of a list of names. A note in no folder is a dot in the list.

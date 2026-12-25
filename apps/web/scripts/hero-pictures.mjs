@@ -111,8 +111,32 @@ What does the sodium pump move? :: Three sodium ions out and two potassium ions 
 
 What do ribosomes build? :: Proteins
 `,
+  "Research/on-street-life.md":
+    "# On street life\n\nThe paper follows one street for a year after it closed to cars.\n\n## What to use\n\n",
   "reading-list.md": "# Reading list\n\n- [ ] The death and life of great cities\n",
 };
+
+/** A paper to read, set by the browser itself. Made up, like the rest. */
+const PAPER = "Research/street-life.pdf";
+const PAPER_PAGE = `<style>
+  body { font: 15px/1.6 Georgia, serif; margin: 0; color: #1a1a1a }
+  h1 { font-size: 27px; line-height: 1.2; margin: 0 0 6px } h2 { font-size: 17px; margin: 22px 0 6px }
+  p { margin: 0 0 12px } .by { color: #666 }
+</style>
+<h1>A year on a quiet street</h1>
+<p class="by">Notes from one road, before and after the cars left</p>
+<h2>1. What we saw</h2>
+<p>The first thing a quiet street changes is how long people stay. Doors open, chairs come out,
+and a walk to the shop takes twice as long because there is somebody to talk to.</p>
+<p>Strangers become neighbours when they have a reason to stop.</p>
+<p>By the end of the first summer the road had a book swap, two shared gardens and a table
+that nobody remembers putting there.</p>
+<h2>2. What the shops said</h2>
+<p>Most owners expected to lose trade. Instead they lost parking and gained passers-by, who
+bought less at a time and came back more often.</p>
+<h2>3. What did not work</h2>
+<p>Deliveries were the hard part. Early vans woke the street, and late ones met the children
+coming home from school.</p>`;
 
 const sha = (text) => createHash("sha1").update(text).digest("hex");
 const REVISIONS = [
@@ -141,8 +165,8 @@ function packed(paths) {
     dirs,
     in: sorted.map((p) => (p.includes("/") ? dirs.indexOf(path.dirname(p)) : -1)),
     names: sorted.map((p) => path.basename(p)),
-    shas: sorted.map((p) => sha(FILES[p])),
-    sizes: sorted.map((p) => FILES[p].length),
+    shas: sorted.map((p) => sha(FILES[p] ?? p)),
+    sizes: sorted.map((p) => FILES[p]?.length ?? 40_000),
   };
 }
 
@@ -156,7 +180,7 @@ function answer(url, request, size) {
     case "/api/session":
       return { mode: "github", user: USER, githubAvailable: true, scopes: ["repo"] };
     case "/api/gh/tree":
-      return { version: "1", packed: packed(Object.keys(FILES)) };
+      return { version: "1", packed: packed([...Object.keys(FILES), PAPER]) };
     case "/api/gh/file": {
       const content = textOf(at.get("path"), size);
       return { file: content === undefined ? null : { content, sha: sha(content) } };
@@ -226,6 +250,16 @@ const showBoard = async (page) => {
     .catch(() => {});
 };
 
+/** Selects a passage of the paper as a mouse would, from one piece of a line to another. */
+const pick = async (page, from, to) => {
+  const start = await page.getByText(from).first().boundingBox();
+  const end = await page.getByText(to).first().boundingBox();
+  await page.mouse.move(start.x + 1, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + end.width - 1, end.y + end.height / 2, { steps: 8 });
+  await page.mouse.up();
+};
+
 /** Each slide: the note it opens, and what is pressed before the picture. */
 const SLIDES = {
   argument: {
@@ -273,11 +307,39 @@ const SLIDES = {
     note: "Projects/council-talk.md",
     act: (page) => command(page, "Find contradictions in my notes"),
   },
-  exam: {
-    note: "Study/cell-biology.md",
-    act: async (page) => {
-      await command(page, "Take an exam on my notes");
-      await page.getByRole("button", { name: "Start the exam" }).click();
+  read: {
+    note: "Research/on-street-life.md",
+    act: async (page, size) => {
+      const paper = page.getByText("street-life.pdf", { exact: true }).last();
+      if (size === "phone") {
+        // No room beside the note there: a paper takes the window.
+        await page.getByRole("button", { name: "Notes and folders" }).click();
+        await page.waitForTimeout(500);
+        await paper.click();
+        await page.getByText("The first thing a quiet street").waitFor({ timeout: 20_000 });
+        // The contents lie over most of the page; the strip beside them closes them.
+        await page
+          .getByRole("button", { name: "Close panel" })
+          .first()
+          .click({ position: { x: SIZES.phone.width - 40, y: 200 } });
+        await page.waitForTimeout(2500);
+        await pick(page, "Strangers become", "to stop.");
+        return;
+      }
+      await paper.click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Open beside this note" }).click();
+      await page.getByText("The first thing a quiet street").waitFor({ timeout: 20_000 });
+      const edge = await page.getByRole("separator").last().boundingBox();
+      await page.mouse.move(edge.x + edge.width / 2, 400);
+      await page.mouse.down();
+      await page.mouse.move(edge.x + 90, 400, { steps: 6 });
+      await page.mouse.up();
+      await page.waitForTimeout(2500);
+      await pick(page, "Strangers become", "to stop.");
+      await page.getByRole("button", { name: "Quote into note" }).click();
+      // The line that says it was added, gone by itself in a few seconds.
+      await page.waitForTimeout(6000);
+      await pick(page, "gained passers-by", "came back more");
     },
   },
 };
@@ -290,6 +352,13 @@ const SIZES = {
 const asked = process.argv.slice(2);
 await mkdir(OUT, { recursive: true });
 const browser = await chromium.launch();
+const press = await browser.newPage();
+await press.setContent(PAPER_PAGE);
+const paper = await press.pdf({
+  format: "A5",
+  margin: { top: "14mm", bottom: "14mm", left: "13mm", right: "13mm" },
+});
+await press.close();
 
 async function shoot(name, theme, size) {
   const { note, act } = SLIDES[name];
@@ -308,6 +377,9 @@ async function shoot(name, theme, size) {
     [theme],
   );
   await context.route("**/api/**", (route) => {
+    if (route.request().url().includes("/api/gh/raw")) {
+      return route.fulfill({ body: paper, contentType: "application/pdf" });
+    }
     const body = answer(new URL(route.request().url()), route.request(), size);
     if (process.env.DEBUG && !body) console.log("unanswered", route.request().url());
     return body

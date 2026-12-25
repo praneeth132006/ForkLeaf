@@ -48,9 +48,9 @@ const SLIDES = [
     caption: "Draw flowcharts and sequences on a canvas. They are saved as text in the note.",
   },
   {
-    id: "exam",
-    label: "Exam",
-    caption: "Sets you a timed exam from your own notes, then says what to read again.",
+    id: "read",
+    label: "Read",
+    caption: "Read a PDF beside your note. A quote you take keeps a link to its page.",
   },
 ] as const;
 
