@@ -397,10 +397,10 @@ export function EditorSidebar(props: EditorSidebarProps) {
               onClick={() => props.onCreateNote(props.currentFolder)}
               title={
                 props.currentFolder
-                  ? `New note in ${props.currentFolder} (⌘⇧N)`
+                  ? `New note in ${props.currentFolder} (⌘⌥N)`
                   : props.activeWorkspace?.isLocal
-                    ? "New note at the top of this notebook (⌘⇧N)"
-                    : "New note at the top of the repository (⌘⇧N)"
+                    ? "New note at the top of this notebook (⌘⌥N)"
+                    : "New note at the top of the repository (⌘⌥N)"
               }
               className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap ${
                 folders.length > 0 ? "rounded-l-lg" : "rounded-lg"

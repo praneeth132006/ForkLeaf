@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### New note shortcut
+
+⌘⌥N (Ctrl Alt N) makes a note in every browser. Chrome keeps ⌘⇧N for a private window. If the bookmarklet cannot be copied, it is shown for you to copy.
+
 ### Tags and previews
 
 `#project/alpha` is also found under `#project`, and `#include` in code is not a tag. Note previews show words, not symbols.

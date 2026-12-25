@@ -286,7 +286,7 @@ export function FileTree({
   /**
    * Opens every folder above whichever note is selected.
    *
-   * A note made from the "New note" button, the ⌘⇧N shortcut or the folder
+   * A note made from the "New note" button, the ⌘⌥N shortcut or the folder
    * menu became the selected note and was then invisible: it had landed inside
    * a folder that was shut, and nothing in the sidebar said so. People went
    * looking for a file they had just watched the app claim to create. Only the

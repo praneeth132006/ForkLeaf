@@ -3053,6 +3053,26 @@ export function EditorWorkspace() {
    * "New note" from outside the page: the desktop app's menu sends an event,
    * and the installed app's icon shortcut opens `?new=1`.
    */
+  /** Copies the bookmarklet, or shows it to be copied by hand. */
+  const copyBookmarklet = useCallback(async () => {
+    const address = bookmarklet(window.location.origin);
+    try {
+      await navigator.clipboard.writeText(address);
+      setNotice(
+        "Copied. Make a new bookmark and paste this as its address, then press it on any page.",
+      );
+    } catch {
+      setPrompt({
+        title: "Save to ForkLeaf bookmarklet",
+        body: "This page may not write to the clipboard. Copy the text below, make a new bookmark, and paste it as the address.",
+        label: "Address",
+        initialValue: address,
+        confirmLabel: "Done",
+        onConfirm: () => undefined,
+      });
+    }
+  }, []);
+
   const createHere = useRef(() => {});
   useEffect(() => {
     createHere.current = () => handleCreate(currentFolder);
@@ -4110,7 +4130,7 @@ export function EditorWorkspace() {
         id: "new-note",
         label: "New note",
         group: "Notes",
-        hint: "⌘⇧N",
+        hint: "⌘⌥N",
         keywords: "create add write",
         run: () => handleCreate(currentFolder),
       },
@@ -4969,14 +4989,7 @@ export function EditorWorkspace() {
         hint: "Make a bookmark with it as the address — it saves the page, or the text you selected",
         keywords: "save bookmarklet clip clipper web inbox capture bookmark browser read later",
         run: async () => {
-          try {
-            await navigator.clipboard.writeText(bookmarklet(window.location.origin));
-            setNotice(
-              "Copied. Make a new bookmark and paste this as its address, then press it on any page.",
-            );
-          } catch {
-            notebook.reportError("The clipboard could not be written to from this page.");
-          }
+          await copyBookmarklet();
         },
       });
       list.push(
@@ -5512,6 +5525,14 @@ export function EditorWorkspace() {
 
       if (!(event.metaKey || event.ctrlKey)) return;
 
+      // By key position: ⌥N types a letter of its own on a Mac. AltGr is a
+      // Ctrl and an Alt together, and types letters on many keyboards.
+      if (event.altKey && event.code === "KeyN" && !event.getModifierState("AltGraph")) {
+        event.preventDefault();
+        handleCreate(currentFolder);
+        return;
+      }
+
       switch (event.key.toLowerCase()) {
         case "k":
           // Toggle rather than open: ⌘K is how people close it too, and a
@@ -5545,6 +5566,7 @@ export function EditorWorkspace() {
           break;
 
         case "n":
+          // Chrome keeps ⌘⇧N for a private window; ⌘⌥N is free in every browser.
           if (event.shiftKey) {
             event.preventDefault();
             handleCreate(currentFolder);
@@ -7525,13 +7547,7 @@ export function EditorWorkspace() {
               notebook.openNote(path);
             }}
             onCopyBookmarklet={() => {
-              void navigator.clipboard.writeText(bookmarklet(window.location.origin)).then(
-                () =>
-                  setNotice(
-                    "Copied. Make a new bookmark and paste this as its address, then press it on any page.",
-                  ),
-                () => notebook.reportError("The clipboard could not be written to from this page."),
-              );
+              void copyBookmarklet();
             }}
           />
         )}
