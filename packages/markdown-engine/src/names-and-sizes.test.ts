@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { imageSize, markdownToHtml, safeSegment, slugifyFilename } from "./index";
+import { imageSize, markdownToHtml, nameAsTyped, safeSegment, slugifyFilename } from "./index";
 
 describe("names every computer accepts", () => {
   it("steps around what Windows reserves", () => {
@@ -14,6 +14,15 @@ describe("names every computer accepts", () => {
     expect(name.length).toBeLessThanOrEqual(180);
     expect(name).toMatch(/-(?:a|long|title)$/);
   });
+});
+
+it("keeps a new name the way it was typed", () => {
+  expect(nameAsTyped("Heap.md")).toBe("Heap");
+  expect(nameAsTyped("  My Garden  Plan ")).toBe("My Garden Plan");
+  expect(nameAsTyped("Q1/Q2: [draft] #3")).toBe("Q1-Q2- -draft- -3");
+  expect(nameAsTyped("Version 1.2")).toBe("Version 1.2");
+  expect(nameAsTyped("../..")).toBe("untitled");
+  expect(nameAsTyped("CON")).toBe("CON-note");
 });
 
 it("reads a width from a picture's description", () => {

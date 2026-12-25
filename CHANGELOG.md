@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Names stay as typed when renaming
+
+Renaming keeps capitals and spaces, and typing the .md no longer adds a second one.
+
 ### Every note on this device
 
 Search, links, tasks and the study tools now cover the whole GitHub notebook on a new device, not only the notes opened there. Settings says when a notebook is ready for offline and can turn this off.

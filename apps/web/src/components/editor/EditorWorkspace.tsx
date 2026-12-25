@@ -48,6 +48,7 @@ import {
   countWords,
   extname,
   joinPath,
+  nameAsTyped,
   neighbourhood,
   parseRepoTarget,
   referencedPaths,
@@ -2022,6 +2023,7 @@ export function EditorWorkspace() {
     paths: markdownPaths,
     openNotes: notebook.openNotes,
     loadNotes: notebook.allNotes,
+    storedVersion: notebook.kept.version,
     hrefFor: hrefForPath,
     repo: workspace && !workspace.isLocal ? workspace.repo : null,
   });
@@ -3213,7 +3215,8 @@ export function EditorWorkspace() {
           sayRelinked(
             await notebook.renameNote(
               target,
-              joinPath(dirname(path), `${slugifyFilename(value)}${extname(path) || ".md"}`),
+              // As typed: capitals and spaces are how other apps name notes too.
+              joinPath(dirname(path), `${nameAsTyped(value)}${extname(path) || ".md"}`),
             ),
           );
         },
@@ -7695,6 +7698,7 @@ export function EditorWorkspace() {
               setFollowing: writeFollow,
             }}
             folders={collectFolders(notebook.tree)}
+            {...(workspace && !workspace.isLocal ? { kept: notebook.kept } : {})}
             onErase={() => {
               setDialog(null);
               void commands.find((command) => command.id === "erase-local")?.run();

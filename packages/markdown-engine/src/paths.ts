@@ -105,6 +105,21 @@ export function safeSegment(name: string): string {
 }
 
 /**
+ * A file name kept the way somebody typed it, without its extension.
+ *
+ * For renaming, where the name is the thing being chosen. Only what no
+ * computer accepts, or what would end a `[[link]]` early, becomes a dash.
+ */
+export function nameAsTyped(typed: string): string {
+  const name = typed
+    .replace(/\.(?:mdx?|markdown)$/i, "")
+    .replace(/[\\/:*?"<>|#^[\]\u0000-\u001f]+/g, "-")
+    .replace(/\s+/g, " ")
+    .replace(/^[.\s-]+|[.\s-]+$/g, "");
+  return safeSegment(`${name || "untitled"}.md`).slice(0, -3);
+}
+
+/**
  * Turns a free-text note title into a safe filename segment.
  *
  * Uses an allowlist rather than a denylist: a denylist of "illegal on Windows"

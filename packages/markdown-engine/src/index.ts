@@ -76,6 +76,7 @@ export {
   isMarkdownPath,
   slugifyFilename,
   safeSegment,
+  nameAsTyped,
   foldAccents,
   foldForSearch,
   uniquePath,
