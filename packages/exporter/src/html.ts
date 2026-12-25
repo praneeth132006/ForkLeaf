@@ -118,8 +118,16 @@ export async function toHtml(
   frontmatter: Record<string, unknown>,
   options: ExportOptions,
   resolveImage?: ImageResolver,
+  resolveWikilink?: WikilinkResolver,
 ): Promise<string> {
-  const body = await toBodyHtml(markdown, frontmatter, options, resolveImage);
+  const body = await toBodyHtml(
+    markdown,
+    frontmatter,
+    options,
+    resolveImage,
+    resolveWikilink,
+    true,
+  );
 
   return document(
     options.title,
@@ -145,6 +153,8 @@ export async function toBodyHtml(
   options: ExportOptions,
   resolveImage?: ImageResolver,
   resolveWikilink?: WikilinkResolver,
+  /** Folded answers and callouts are open: a sheet of paper cannot be clicked. */
+  open = false,
 ): Promise<string> {
   const written = writeOutCanvases(markdown);
   const source = options.includeFrontmatter ? serializeDocument(written, frontmatter) : written;
@@ -164,7 +174,14 @@ export async function toBodyHtml(
     },
   );
 
-  let body = markdownToHtml(tokenised, resolveWikilink ? { resolveWikilink } : undefined);
+  let body = markdownToHtml(tokenised, {
+    math: "mathml",
+    ...(open ? { open } : {}),
+    ...(resolveWikilink ? { resolveWikilink } : {}),
+  });
+  // A link to a note that is not in the file goes nowhere, so it is only words.
+  if (!resolveWikilink) body = body.replace(WIKILINK, "$1");
+  else if (open) body = body.replace(MISSING_LINK, "$1");
   body = body.replace(
     /FORKLEAFDIAGRAM(\d+)TOKEN/g,
     (_match, index: string) => `<div class="diagram">${svgs[Number(index)] ?? ""}</div>`,
@@ -175,6 +192,9 @@ export async function toBodyHtml(
 
   return body;
 }
+
+const WIKILINK = /<a\b[^>]*\bclass="fl-wikilink[^>]*>([\s\S]*?)<\/a>/g;
+const MISSING_LINK = /<a\b[^>]*\bclass="fl-wikilink fl-wikilink-missing[^>]*>([\s\S]*?)<\/a>/g;
 
 /**
  * Puts every table in a box of its own that can scroll.
@@ -330,6 +350,31 @@ export function pageStyles(theme: "light" | "dark"): string {
     border-inline-start: 3px solid var(--accent);
     color: var(--muted);
   }
+  .fl-callout {
+    margin: 0 0 1.25rem;
+    padding: 0.75rem 1.1rem;
+    border-inline-start: 4px solid var(--callout, var(--accent));
+    border-radius: 6px;
+    background: var(--code-bg);
+    break-inside: avoid;
+  }
+  .fl-callout > :last-child { margin-bottom: 0; }
+  .fl-callout-title { margin: 0 0 0.4rem; font-weight: 650; color: var(--callout, var(--accent)); }
+  .fl-callout-tip { --callout: #2b8a5a; }
+  .fl-callout-warning { --callout: #b26a00; }
+  .fl-callout-danger { --callout: #cc3b3b; }
+  .fl-callout-question { --callout: #7a5af5; }
+  .fl-callout-quote { --callout: var(--muted); }
+  .fl-flashcard {
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    break-inside: avoid;
+  }
+  .fl-flashcard > summary { font-weight: 600; }
+  .fl-flashcard > p { margin: 0.5rem 0 0; }
+  math[display="block"] { margin: 1.25rem 0; overflow-x: auto; }
   code {
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
     font-size: 0.9em;

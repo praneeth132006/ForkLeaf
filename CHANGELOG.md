@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Exports that stand on their own
+
+Flashcards come out with their answers, formulas appear once, and plain text shows ☐ and ☑. Links work between pages in an archive and become words elsewhere. In Word, each numbered list starts at 1, picture widths are kept, and lists inside quotes survive. Copy with formatting pastes into an email or a document as it looks.
+
 ### Callouts and private comments
 
 > [!warning] draws a coloured box with its title, folded if you ask, in Rich view, the preview and exports. Text between %% and %% is dimmed for you and left out of every export.

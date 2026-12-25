@@ -8,6 +8,8 @@ import {
   printToPdf,
   downloadResult,
   exportWorkspace,
+  toBodyHtml,
+  toPlainText,
 } from "@forkleaf/exporter";
 import { deriveTitle, serializeDocument } from "@forkleaf/markdown-engine";
 import { Dialog } from "./Dialog";
@@ -53,7 +55,7 @@ export function ExportDialog({
   const note = asReadable && readable ? readable : stored;
   const elsewhere = useMemo(() => remotePictures(note.content).length > 0, [note.content]);
   const [withRemote, setWithRemote] = useState(true);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"markdown" | "formatted" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -100,6 +102,26 @@ export function ExportDialog({
       setBusy(false);
     }
   };
+
+  /** For an email or a Word file: headings, tables and links as they look. */
+  const copyFormatted = async () => {
+    const options = { format: "html" as const, title, includeFrontmatter: false, theme };
+    const images = exportImageResolver(workspace, note.path, assetUrls, withRemote);
+    const html = toBodyHtml(note.content, {}, { ...options, renderDiagrams }, images);
+    // Handed over as a promise: Safari allows the clipboard only while the
+    // click is being answered, and this takes longer than that.
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        "text/html": html.then((body) => new Blob([body], { type: "text/html" })),
+        "text/plain": new Blob([toPlainText(note.content)], { type: "text/plain" }),
+      }),
+    ]);
+  };
+  const said = (what: "markdown" | "formatted", copying: Promise<void>) =>
+    void copying.then(
+      () => setCopied(what),
+      () => setError("The clipboard could not be written to from this page."),
+    );
 
   return (
     <Dialog title="Export" onClose={onClose}>
@@ -234,16 +256,22 @@ export function ExportDialog({
         <button
           type="button"
           onClick={() =>
-            void navigator.clipboard
-              .writeText(serializeDocument(note.content, note.frontmatter))
-              .then(
-                () => setCopied(true),
-                () => setError("The clipboard could not be written to from this page."),
-              )
+            said(
+              "markdown",
+              navigator.clipboard.writeText(serializeDocument(note.content, note.frontmatter)),
+            )
           }
           className="rounded-md border border-[var(--fl-border)] px-4 py-2 text-sm text-[var(--fl-text)] hover:bg-[var(--fl-elevated)]"
         >
-          {copied ? "Copied" : "Copy as Markdown"}
+          {copied === "markdown" ? "Copied" : "Copy as Markdown"}
+        </button>
+        <button
+          type="button"
+          onClick={() => said("formatted", copyFormatted())}
+          title="Paste into an email, Word or Google Docs with the headings and tables kept"
+          className="rounded-md border border-[var(--fl-border)] px-4 py-2 text-sm text-[var(--fl-text)] hover:bg-[var(--fl-elevated)]"
+        >
+          {copied === "formatted" ? "Copied" : "Copy with formatting"}
         </button>
         <button
           type="button"

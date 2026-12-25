@@ -1,5 +1,16 @@
 import type { ExportFormat, ExportOptions, Note } from "@forkleaf/types";
-import { serializeDocument, documentStats, writeOutCanvases } from "@forkleaf/markdown-engine";
+import {
+  createLinkResolver,
+  deriveTitle,
+  documentStats,
+  hideComments,
+  linksAsWords,
+  readCallout,
+  relativeFromNote,
+  serializeDocument,
+  writeOutCanvases,
+  type WikilinkResolver,
+} from "@forkleaf/markdown-engine";
 import {
   renderDiagram,
   extractDiagramLinks,
@@ -108,6 +119,7 @@ export async function exportNote(
   note: Note,
   options: ExportOptions,
   resolveImage?: ImageResolver,
+  resolveWikilink?: WikilinkResolver,
 ): Promise<ExportResult> {
   const filename = `${safeFilename(options.title)}.${extensionFor(options.format)}`;
 
@@ -120,7 +132,13 @@ export async function exportNote(
     }
 
     case "html": {
-      const html = await toHtml(note.content, note.frontmatter, options, resolveImage);
+      const html = await toHtml(
+        note.content,
+        note.frontmatter,
+        options,
+        resolveImage,
+        resolveWikilink,
+      );
       return { blob: blob(html, "html"), filename };
     }
 
@@ -390,9 +408,30 @@ export async function exportWorkspace(
   const JSZip = (await import("jszip")).default;
   const zip = new JSZip();
 
+  // In an archive of pages, a link between notes can lead to the other page.
+  const find = createLinkResolver(
+    notes.map((note) => ({
+      path: note.path,
+      title: deriveTitle(note.content, note.frontmatter.title, note.path),
+    })),
+  );
+  const linksFrom =
+    (note: Note): WikilinkResolver =>
+    (link) => {
+      const found = find(link.target);
+      if (!found) return { href: "", exists: false };
+      const page = found.path.replace(/\.mdx?$/i, ".html");
+      return { href: encodeURI(relativeFromNote(note.path, page)), exists: true };
+    };
+
   for (const note of notes) {
-    const title = (note.frontmatter.title as string) ?? note.path;
-    const result = await exportNote(note, { ...options, format, title }, resolveImageFor?.(note));
+    const title = deriveTitle(note.content, note.frontmatter.title, note.path);
+    const result = await exportNote(
+      note,
+      { ...options, format, title },
+      resolveImageFor?.(note),
+      format === "html" ? linksFrom(note) : undefined,
+    );
     // Keep the repo's folder layout so the archive mirrors what the user sees.
     const path = note.path.replace(/\.mdx?$/i, `.${extensionFor(format)}`);
     zip.file(path, result.blob);
@@ -432,7 +471,11 @@ function extensionFor(format: ExportFormat): string {
 
 /** Strips markdown syntax, leaving readable prose. */
 export function toPlainText(markdown: string): string {
-  return writeOutCanvases(markdown)
+  return linksAsWords(hideComments(writeOutCanvases(markdown)))
+    .replace(/^((?:>\s?)+)(\[!.*)$/gm, (whole, quote: string, line: string) => {
+      const callout = readCallout(line);
+      return callout ? `${quote}${callout.title}` : whole;
+    })
     .replace(/```[\s\S]*?```/g, (block) => block.replace(/```\w*\n?|```/g, ""))
     .replace(/^#{1,6}\s+/gm, "")
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
@@ -442,7 +485,9 @@ export function toPlainText(markdown: string): string {
     .replace(/~~(.*?)~~/g, "$1")
     .replace(/`([^`]*)`/g, "$1")
     .replace(/^>\s?/gm, "")
-    .replace(/^[-*+]\s+\[[ xX]\]\s+/gm, "")
+    .replace(/^(\s*)(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s+/gm, (_, indent: string, mark: string) =>
+      mark === " " ? `${indent}☐ ` : `${indent}☑ `,
+    )
     .replace(/^[-*+]\s+/gm, "")
     .replace(/^\s*\|.*\|\s*$/gm, (row) =>
       row

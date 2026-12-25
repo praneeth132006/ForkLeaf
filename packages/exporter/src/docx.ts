@@ -12,7 +12,15 @@ import {
   ExternalHyperlink,
   ImageRun,
 } from "docx";
-import { parseToAst, textDirection, writeOutCanvases } from "@forkleaf/markdown-engine";
+import {
+  hideComments,
+  imageSize,
+  linksAsWords,
+  parseToAst,
+  readCallout,
+  textDirection,
+  writeOutCanvases,
+} from "@forkleaf/markdown-engine";
 import type { Root, RootContent, PhrasingContent, Heading, List, Table as MdTable } from "mdast";
 import type { ImageResolver } from "./html";
 
@@ -124,21 +132,22 @@ function toRuns(
          * nowhere to be found. It is honest; it is just no longer the plan.
          */
         const picture = pictures.get(node.url);
+        const { alt, width, height } = imageSize(node.alt ?? "");
         if (picture) {
+          const wide = Math.min(width ?? picture.width, CONTENT_WIDTH);
+          const tall = height ?? Math.round((picture.height * wide) / picture.width);
           runs.push(
             new ImageRun({
               type: picture.type,
               data: picture.data,
-              transformation: { width: picture.width, height: picture.height },
-              ...(node.alt
-                ? { altText: { name: node.alt, description: node.alt, title: node.alt } }
-                : {}),
+              transformation: { width: wide, height: tall },
+              ...(alt ? { altText: { name: alt, description: alt, title: alt } } : {}),
             }),
           );
           break;
         }
 
-        runs.push(new TextRun({ text: node.alt ?? "[image]", italics: true }));
+        runs.push(new TextRun({ text: alt || "[image]", italics: true }));
         break;
       }
       default:
@@ -151,7 +160,15 @@ function toRuns(
   return runs;
 }
 
-function listParagraphs(list: List, pictures: Pictures, depth = 0): (Paragraph | Table)[] {
+/** Numbers each list of its own; without it the second list went on from the first. */
+let runningLists = 0;
+
+function listParagraphs(
+  list: List,
+  pictures: Pictures,
+  depth = 0,
+  instance = (runningLists += 1),
+): (Paragraph | Table)[] {
   const paragraphs: (Paragraph | Table)[] = [];
 
   for (const item of list.children) {
@@ -170,14 +187,15 @@ function listParagraphs(list: List, pictures: Pictures, depth = 0): (Paragraph |
           ],
           bidirectional: isRtl(first.children),
           ...(list.ordered
-            ? { numbering: { reference: "forkleaf-ordered", level: depth } }
+            ? { numbering: { reference: "forkleaf-ordered", level: Math.min(depth, 8), instance } }
             : { bullet: { level: depth } }),
         }),
       );
     }
 
     for (const child of rest) {
-      if (child.type === "list") paragraphs.push(...listParagraphs(child, pictures, depth + 1));
+      if (child.type === "list")
+        paragraphs.push(...listParagraphs(child, pictures, depth + 1, instance));
       else paragraphs.push(...blockToParagraphs(child, pictures));
     }
   }
@@ -260,22 +278,43 @@ function blockToParagraphs(node: RootContent, pictures: Pictures): (Paragraph | 
           }),
       );
 
-    case "blockquote":
-      return node.children.flatMap((child) =>
-        blockToParagraphs(child, pictures).map((p) =>
-          p instanceof Paragraph
-            ? new Paragraph({
-                children: toRuns(
-                  child.type === "paragraph" ? child.children : [],
-                  { italics: true },
-                  pictures,
-                ),
+    case "blockquote": {
+      const first = node.children[0];
+      const text = first?.type === "paragraph" ? first.children[0] : undefined;
+      const callout = text?.type === "text" ? readCallout(text.value) : null;
+      return [
+        ...(callout
+          ? [
+              new Paragraph({
+                children: [new TextRun({ text: callout.title, bold: true })],
+                bidirectional: textDirection(callout.title) === "rtl",
                 indent: { left: 480 },
-                spacing: { after: 160 },
-              })
-            : p,
-        ),
-      );
+                spacing: { after: 80 },
+              }),
+            ]
+          : []),
+        ...node.children.flatMap((child, at) => {
+          // Lists, tables and code inside a quote keep their own shape.
+          if (child.type !== "paragraph") return blockToParagraphs(child, pictures);
+          let words = child.children;
+          if (callout && at === 0 && text?.type === "text") {
+            const cut = text.value.indexOf("\n");
+            const rest = cut === -1 ? "" : text.value.slice(cut + 1);
+            // Styled words in the title are in the title already, as plain ones.
+            words = cut === -1 ? [] : [{ type: "text", value: rest }, ...child.children.slice(1)];
+            if (words.length === 0) return [];
+          }
+          return [
+            new Paragraph({
+              children: toRuns(words, { italics: !callout, rightToLeft: isRtl(words) }, pictures),
+              bidirectional: isRtl(words),
+              indent: { left: 480 },
+              spacing: { after: 160 },
+            }),
+          ];
+        }),
+      ];
+    }
 
     case "thematicBreak":
       return [
@@ -313,7 +352,8 @@ export async function toDocx(
   title: string,
   resolveImage?: ImageResolver,
 ): Promise<Blob> {
-  const tree = parseToAst(writeOutCanvases(markdown)) as Root;
+  const tree = parseToAst(linksAsWords(hideComments(writeOutCanvases(markdown)))) as Root;
+  runningLists = 0;
   const pictures = await gatherPictures(tree, resolveImage);
 
   const children: (Paragraph | Table)[] = [
@@ -330,11 +370,13 @@ export async function toDocx(
       config: [
         {
           reference: "forkleaf-ordered",
-          levels: [0, 1, 2].map((level) => ({
+          levels: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((level) => ({
             level,
             format: "decimal" as const,
             text: `%${level + 1}.`,
             alignment: AlignmentType.START,
+            // Each level further in than the one it belongs to.
+            style: { paragraph: { indent: { left: 720 * (level + 1), hanging: 360 } } },
           })),
         },
       ],
