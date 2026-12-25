@@ -6,7 +6,9 @@ import { ShowMore, useShown } from "@/components/ShowMore";
 import {
   NO_VALUE,
   boardFrom,
+  displayValue,
   filterRows,
+  isLate,
   formatValue,
   statusKey,
   inFolder,
@@ -15,6 +17,7 @@ import {
   tableFrom,
   type ViewSource,
 } from "@/lib/folder-views";
+import { dateStamp } from "@/lib/templates";
 
 /**
  * A folder as a board you drag cards across, or a table you sort and edit.
@@ -417,6 +420,7 @@ function Table({
     direction: "asc",
   });
   const [query, setQuery] = useState("");
+  const [today] = useState(() => dateStamp(new Date()));
   const [extra, setExtra] = useState<string[]>([]);
   const [newColumn, setNewColumn] = useState("");
   const [editing, setEditing] = useState<{ path: string; column: string; text: string } | null>(
@@ -531,6 +535,7 @@ function Table({
                 {allColumns.map((column) => {
                   const active = editing?.path === row.path && editing.column === column;
                   const text = formatValue(row.values[column]);
+                  const late = isLate(column, row.values, today);
                   return (
                     <td key={column} className="max-w-[14rem] px-2 py-1 text-[var(--fl-text)]">
                       {active ? (
@@ -556,7 +561,17 @@ function Table({
                           onClick={() => setEditing({ path: row.path, column, text })}
                           className="block min-h-[1.5rem] w-full truncate rounded px-1 text-left hover:bg-[var(--fl-elevated)]"
                         >
-                          {text || <span className="text-[var(--fl-muted)]">—</span>}
+                          {text ? (
+                            <span
+                              className={late ? "font-medium text-[var(--fl-danger)]" : ""}
+                              title={text}
+                            >
+                              {displayValue(row.values[column])}
+                              {late && " · late"}
+                            </span>
+                          ) : (
+                            <span className="text-[var(--fl-muted)]">—</span>
+                          )}
                         </button>
                       )}
                     </td>

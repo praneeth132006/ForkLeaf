@@ -14,9 +14,12 @@ export interface ViewSource {
   frontmatter: Record<string, unknown>;
 }
 
-/** Notes in a folder or anywhere beneath it. `""` is the whole notebook. */
+/** Exam results and the review schedule: files the study tools keep, not work. */
+export const isStudyFile = (path: string) => /^(?:exams|reviews)\//.test(path);
+
+/** Notes in a folder or anywhere beneath it. `""` is the whole notebook, less its study files. */
 export function inFolder<T extends { path: string }>(notes: readonly T[], folder: string): T[] {
-  if (!folder) return [...notes];
+  if (!folder) return notes.filter((note) => !isStudyFile(note.path));
   return notes.filter((note) => note.path.startsWith(`${folder}/`));
 }
 
@@ -27,6 +30,26 @@ export function formatValue(value: unknown): string {
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
+}
+
+/** A value as it is read in a cell: a moment is shown as its day, here. */
+export function displayValue(value: unknown): string {
+  const text = formatValue(value);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(text)) return text;
+  const moment = new Date(text);
+  if (Number.isNaN(moment.getTime())) return text;
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
+}
+
+/** Whether a row's due date has gone by with the work not done. */
+export function isLate(column: string, values: Record<string, unknown>, today: string): boolean {
+  if (!/^(?:due|deadline)\b/i.test(column)) return false;
+  const day = displayValue(values[column]);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day >= today) return false;
+  return !["done", "complete", "completed", "cancelled", "canceled"].includes(
+    statusKey(formatValue(values.status)),
+  );
 }
 
 /**
