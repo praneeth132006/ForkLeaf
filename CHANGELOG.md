@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Callouts and private comments
+
+> [!warning] draws a coloured box with its title, folded if you ask, in Rich view, the preview and exports. Text between %% and %% is dimmed for you and left out of every export.
+
 ### More comes across when you import
 
 Notion databases become notes with their columns as properties, so Table and Board show them. Canvas boards and .txt files are imported, embeds keep their heading, block or width, PDFs become links, and the preview is in order.

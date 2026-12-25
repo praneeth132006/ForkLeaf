@@ -1292,6 +1292,53 @@ mark.fl-hl-orange {
   border-top: 1px dashed var(--fl-border);
 }
 
+/* `> [!warning] Mind the gap`, in the preview and (as decorations) the editor. */
+.fl-callout {
+  margin: 0.9rem 0;
+  border-inline-start: 4px solid var(--fl-callout, var(--fl-accent));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fl-callout, var(--fl-accent)) 9%, transparent);
+  padding: 0.7rem 1rem;
+  color: var(--fl-text);
+  font-style: normal;
+}
+
+.fl-callout > :last-child {
+  margin-bottom: 0;
+}
+
+.fl-callout-title {
+  margin: 0 0 0.35rem;
+  font-weight: 600;
+}
+
+summary.fl-callout-title {
+  cursor: pointer;
+}
+
+.fl-callout-tip {
+  --fl-callout: #2f9e6b;
+}
+.fl-callout-warning {
+  --fl-callout: #d08700;
+}
+.fl-callout-danger {
+  --fl-callout: var(--fl-danger);
+}
+.fl-callout-question {
+  --fl-callout: #8b6cf0;
+}
+.fl-callout-quote {
+  --fl-callout: var(--fl-muted);
+}
+
+/* The parts of a note only its writer sees: a callout's marker, a %% comment %%. */
+.fl-writer-only {
+  color: var(--fl-muted);
+  font-weight: 400;
+  opacity: 0.8;
+}
+
 /*
  * A block, not a flex row.
  *

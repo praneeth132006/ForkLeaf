@@ -1,3 +1,4 @@
+import { hideComments, remarkCallouts } from "./callouts";
 import { imageSize } from "./image-size";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
@@ -70,8 +71,15 @@ const schema: SanitizeSchema = {
     ],
     div: [...(defaultSchema.attributes?.div ?? []), "className", "dataMermaid"],
     // A flashcard: the question as the summary, the answer inside.
-    details: [...(defaultSchema.attributes?.details ?? []), ["className", "fl-flashcard"]],
-    summary: [...(defaultSchema.attributes?.summary ?? []), ["className", "fl-flashcard-question"]],
+    details: [
+      ...(defaultSchema.attributes?.details ?? []),
+      ["className", "fl-flashcard", /^fl-callout(-[a-z]+)?$/],
+    ],
+    summary: [
+      ...(defaultSchema.attributes?.summary ?? []),
+      ["className", "fl-flashcard-question", "fl-callout-title"],
+    ],
+    p: [...(defaultSchema.attributes?.p ?? []), ["className", "fl-callout-title"]],
     // Highlight colours, by name from a closed set — never an arbitrary class,
     // which would let note content borrow any style in the app.
     mark: [
@@ -336,6 +344,18 @@ export interface RenderOptions {
    * as prose instead of as syntax.
    */
   resolveWikilink?: WikilinkResolver;
+
+  /**
+   * For a file somebody opens or prints: folded answers and callouts are open.
+   */
+  open?: boolean;
+
+  /**
+   * How a formula is written out. The app draws it with KaTeX's own styles and
+   * fonts; a file on its own has neither, and showed every formula twice.
+   * MathML needs nothing but the browser.
+   */
+  math?: "mathml";
 }
 
 /**
@@ -457,7 +477,7 @@ function rehypeYoutube() {
  * paragraph around the cards. A `<details>` needs no script, so the card works
  * in the preview, an export and a published page alike.
  */
-function rehypeFlashcards() {
+function rehypeFlashcards(options: RenderOptions) {
   return (tree: HastRoot) => {
     visit(tree, "element", (node: Element, index, parent) => {
       if (node.tagName !== "p" || !parent || index === undefined) return;
@@ -507,7 +527,7 @@ function rehypeFlashcards() {
         replacement.push({
           type: "element",
           tagName: "details",
-          properties: { className: ["fl-flashcard"] },
+          properties: { className: ["fl-flashcard"], ...(options.open ? { open: true } : {}) },
           children: [
             {
               type: "element",
@@ -663,6 +683,7 @@ const buildHtmlPipeline = (options: RenderOptions) =>
      * portable already is.
      */
     .use(remarkBreaks)
+    .use(remarkCallouts, { open: options.open })
     .use(remarkHighlight)
     // Before remark-rehype, which is where unparsed HTML nodes are dropped.
     .use(remarkColouredHighlight)
@@ -683,7 +704,7 @@ const buildHtmlPipeline = (options: RenderOptions) =>
     .use(rehypeHighlight, { detect: false, languages: allLanguages, plainText: ["math"] })
     .use(rehypeImages, options)
     .use(rehypeYoutube)
-    .use(rehypeFlashcards)
+    .use(rehypeFlashcards, options)
     // After the YouTube pass, which turns some links into iframes and leaves
     // the rest as links — those are the ones that need a tab of their own.
     .use(rehypeExternalLinks)
@@ -695,7 +716,11 @@ const buildHtmlPipeline = (options: RenderOptions) =>
      * note can use to reach outside the formula — and a formula that does not
      * parse shows as its source in red rather than breaking the preview.
      */
-    .use(rehypeKatex, { trust: false, strict: "ignore" })
+    .use(rehypeKatex, {
+      trust: false,
+      strict: "ignore",
+      ...(options.math ? { output: options.math } : {}),
+    })
     .use(rehypeAudio, options)
     .use(rehypeReadable)
     .use(rehypeStringify);
@@ -712,10 +737,10 @@ const defaultHtmlPipeline = buildHtmlPipeline({});
 /** Renders markdown to sanitised HTML. Safe to inject with innerHTML. */
 export function markdownToHtml(markdown: string, options?: RenderOptions): string {
   const pipeline =
-    options?.resolveImageSrc || options?.resolveWikilink
+    options && Object.values(options).some((option) => option !== undefined)
       ? buildHtmlPipeline(options)
       : defaultHtmlPipeline;
-  return String(pipeline.processSync(markdown));
+  return String(pipeline.processSync(hideComments(markdown)));
 }
 
 const stringifyPipeline = unified().use(remarkStringify, {

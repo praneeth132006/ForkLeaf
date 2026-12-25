@@ -72,7 +72,7 @@ const WIKILINK_RE = /(!?)\[\[([^[\]|#\n]+)(?:#([^[\]|\n]*))?(?:\|([^[\]\n]*))?\]
  * split at a `|`, and reassembling it is more fragile than masking the two
  * constructs it must not appear in.
  */
-function maskCode(markdown: string): string {
+export function maskCode(markdown: string): string {
   let masked = markdown;
 
   const blank = (match: string) => " ".repeat(match.length);

@@ -55,6 +55,13 @@ export {
   type WikilinkResolver,
 } from "./wikilinks";
 
+export {
+  hideComments,
+  linksAsWords,
+  readCallout,
+  type Callout,
+  type CalloutTone,
+} from "./callouts";
 export { imageSize } from "./image-size";
 export { retargetLinks } from "./retarget";
 export { referencedPaths, removeReferencesTo } from "./references";
