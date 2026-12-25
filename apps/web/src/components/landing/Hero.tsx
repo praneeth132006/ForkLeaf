@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { GITHUB_SIGN_IN_URL } from "@/lib/constants";
 import { AppPreview } from "./AppPreview";
-import { ForkLines } from "./ForkLines";
 import { GitHubGlyph } from "./Nav";
 import { DesktopDownload } from "./DesktopDownload";
 import { SectionLink } from "./SectionLink";
@@ -60,7 +59,7 @@ import { SectionLink } from "./SectionLink";
 export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
   return (
     <section className="fl-hero relative overflow-hidden">
-      <div className="relative mx-auto w-full max-w-6xl px-6 pb-20 pt-14 sm:pt-16">
+      <div className="relative mx-auto w-full max-w-6xl fl-gutter pb-20 pt-14 sm:pt-16">
         {/* ── Statement ─────────────────────────────────────────────────── */}
         <div className="fl-rise mx-auto max-w-[53rem] text-center">
           <h1 className="text-balance font-display text-[clamp(2.5rem,6.7vw,4.9rem)] font-medium leading-[1.02] tracking-[-0.045em] text-[var(--fl-text)]">
@@ -110,11 +109,9 @@ export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
           </p>
         </div>
 
-        {/* The forks rise beside the buttons where there is room, and below them
-            where there is not. */}
-        <div className="relative h-36 md:h-24">
-          <ForkLines name="fork" className="max-md:left-[calc(50%-150px)] max-md:scale-50" />
-        </div>
+        {/* The branch the preview is on runs through here, round the window and
+            back. See `BranchMap`. */}
+        <div data-map="hero-row" className="h-20 min-[1180px]:h-28" />
 
         {/* ── Product ───────────────────────────────────────────────────── */}
         <div className="fl-rise mt-4 min-w-0 [animation-delay:140ms]">
@@ -123,7 +120,7 @@ export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
 
         {/* The same app in its own window, for people who would rather not
             keep it in a browser tab. */}
-        <DesktopDownload className="mt-8 justify-center text-center" />
+        <DesktopDownload className="mt-16 justify-center text-center min-[1180px]:mt-28" />
       </div>
     </section>
   );

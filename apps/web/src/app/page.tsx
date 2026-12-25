@@ -3,6 +3,7 @@ import { githubOAuthConfigured } from "@/lib/session";
 import { SITE_DESCRIPTION } from "@/lib/site";
 import { HomeError } from "@/components/landing/HomeError";
 import { Nav } from "@/components/landing/Nav";
+import { BranchMap } from "@/components/landing/BranchMap";
 import { Hero } from "@/components/landing/Hero";
 import { Tour } from "@/components/landing/Tour";
 import { Toolkit } from "@/components/landing/Toolkit";
@@ -63,7 +64,9 @@ export default function Home() {
         <HomeError />
       </Suspense>
 
-      <main className="flex-1">
+      <main className="relative flex-1">
+        <BranchMap />
+
         {/* Argument, then inventory.
 
             The tour names the four jobs ForkLeaf does and gives each a chapter

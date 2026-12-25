@@ -29,8 +29,8 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "any",
     // Matches --fl-bg in the light theme, so the splash screen does not flash
     // a colour the app itself never uses.
-    background_color: "#fcfcfa",
-    theme_color: "#fcfcfa",
+    background_color: "#f3f8f6",
+    theme_color: "#f3f8f6",
     categories: ["productivity", "utilities"],
 
     /**

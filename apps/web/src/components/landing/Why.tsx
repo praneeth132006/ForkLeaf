@@ -14,7 +14,7 @@ import { ComparisonSummary } from "./Comparison";
  */
 export function Why() {
   return (
-    <section id="why" className="fl-anchor mx-auto w-full max-w-6xl px-6 py-24">
+    <section id="why" className="fl-anchor mx-auto w-full max-w-6xl fl-gutter py-24">
       <SectionHeading
         title="Every other notes app is a rented room. This one is a deed."
         body="You already have somewhere to put notes, so here is the honest case for moving."

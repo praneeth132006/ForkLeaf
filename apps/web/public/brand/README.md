@@ -29,12 +29,15 @@ corners itself and fills any gaps.
 
 ## Colours
 
-| Token        | Value     | Use                  |
-| ------------ | --------- | -------------------- |
-| Leaf green   | `#3ecf8e` | The accent, on dark  |
-| Forest green | `#16794c` | The accent, on light |
-| Ink black    | `#0a0c0a` | The canvas           |
-| Paper        | `#fcfcfa` | The light canvas     |
+| Token        | Value     | Use                        |
+| ------------ | --------- | -------------------------- |
+| Leaf green   | `#3ecf8e` | The mark, on dark          |
+| Forest green | `#16794c` | The mark, on light         |
+| Ink black    | `#0a0c0a` | Behind the mark            |
+| Aubergine    | `#4b2352` | The app's accent, on light |
+| Sea glass    | `#7fd0bf` | The app's accent, on dark  |
+| Mist         | `#f3f8f6` | The app's light canvas     |
+| Graphite     | `#0a0a0b` | The app's dark canvas      |
 
 ## Type
 

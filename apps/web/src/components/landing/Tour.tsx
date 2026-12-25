@@ -1,7 +1,6 @@
 import React from "react";
 import Link from "next/link";
 import { HeroVideo } from "./HeroVideo";
-import { ForkLines, type ForkLinesName } from "./ForkLines";
 import { SectionLink } from "./SectionLink";
 import {
   ConflictArt,
@@ -26,9 +25,10 @@ import {
  * much was left to read. It is one system now. An index right under the hero
  * names the four jobs, and each job is a chapter made of the same parts: a
  * short title, one line, the pictures that prove it, and six capabilities with
- * a few words each. The pictures lie on a deep plate under fork lines of the
- * chapter's own, and the parts are arranged two ways, turn about, so four
- * chapters read as a sequence rather than one block repeated.
+ * a few words each. The pictures lie on a deep plate, and the capabilities are
+ * the commits of the chapter's own branch, which is merged before the next one
+ * begins. Pictures and commits change places from one chapter to the next, so
+ * four chapters read as a sequence rather than one block repeated.
  *
  * Every capability named here exists in the repository today. The complete
  * list is the toolkit section further down.
@@ -53,7 +53,8 @@ interface Chapter {
   id: string;
   title: string;
   line: string;
-  lines: ForkLinesName;
+  /** Its name as a branch, in the lines `BranchMap` draws. */
+  branch: string;
   items: { name: string; detail: string }[];
   panels: Panel[];
   docs: { href: string; label: string };
@@ -64,7 +65,7 @@ const CHAPTERS: Chapter[] = [
     id: "own",
     title: "Your notes are files in your repo",
     line: "Saved on this device first, then committed to GitHub under your name.",
-    lines: "own",
+    branch: "own-your-notes",
     items: [
       { name: "Local-first", detail: "Writes land offline and sync when you reconnect" },
       { name: "Clean commits", detail: "A burst of edits becomes one commit" },
@@ -84,7 +85,7 @@ const CHAPTERS: Chapter[] = [
     id: "write",
     title: "Write once, link everything",
     line: "Three editors over one Markdown file, and links that turn a folder into a knowledge base.",
-    lines: "merge",
+    branch: "link-everything",
     items: [
       { name: "Three editors", detail: "Rich text, split or raw source, same file" },
       { name: "Wikilinks and backlinks", detail: "Each backlink quotes the line it is on" },
@@ -104,7 +105,7 @@ const CHAPTERS: Chapter[] = [
     id: "learn",
     title: "A notebook that tests you back",
     line: "Turn notes into memory, and catch what your notes do not support.",
-    lines: "repeat",
+    branch: "test-yourself",
     items: [
       { name: "Flashcards in the note", detail: "Question :: Answer becomes a card" },
       { name: "Explain it back", detail: "Recall a hidden note, see what you missed" },
@@ -124,7 +125,7 @@ const CHAPTERS: Chapter[] = [
     id: "share",
     title: "Bring things in, send things out",
     line: "Clip the web, work with an AI assistant, and publish from your own repository.",
-    lines: "spread",
+    branch: "send-things-out",
     items: [
       { name: "Web clipper", detail: "Pages, quotes and highlights to your inbox" },
       { name: "Voice and meetings", detail: "Decisions and to-dos pulled out" },
@@ -156,7 +157,7 @@ export function Tour() {
 /** The four jobs, each a jump to its chapter, beside the walkthrough. */
 function TourIndex() {
   return (
-    <section id="tour" className="fl-anchor mx-auto w-full max-w-6xl px-6 py-24">
+    <section id="tour" className="fl-anchor mx-auto w-full max-w-6xl fl-gutter py-24">
       <h2 className="text-balance text-center font-display text-[clamp(2.35rem,5.3vw,4.1rem)] font-medium leading-[1.02] tracking-[-0.045em] text-[var(--fl-text)]">
         One notebook. Four jobs.
       </h2>
@@ -169,13 +170,21 @@ function TourIndex() {
         <HeroVideo videoId={TOUR_VIDEO_ID} title="ForkLeaf walkthrough" />
 
         <ol className="border-t border-[var(--fl-border)]">
-          {CHAPTERS.map((chapter) => (
+          {CHAPTERS.map((chapter, index) => (
             <li key={chapter.id} className="border-b border-[var(--fl-border)]">
               <SectionLink
                 hash={`#${chapter.id}`}
                 className="group flex items-center justify-between gap-4 py-5 font-display font-medium text-[1.35rem] leading-[1.16] tracking-[-0.03em] text-[var(--fl-text)] transition-colors hover:text-[var(--fl-accent)] sm:text-[1.5rem]"
               >
-                {chapter.title}
+                <span className="flex items-baseline gap-4">
+                  {/* The colour of the branch this job turns up on below. */}
+                  <span
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 rounded-full border-[3.5px]"
+                    style={{ borderColor: `var(--fl-line-${"bcde"[index]})` }}
+                  />
+                  {chapter.title}
+                </span>
                 <span
                   aria-hidden="true"
                   className="font-sans text-[18px] text-[var(--fl-muted)] transition-transform group-hover:translate-y-1 group-hover:text-[var(--fl-accent)]"
@@ -192,68 +201,55 @@ function TourIndex() {
 }
 
 function ChapterSection({ chapter, split }: { chapter: Chapter; split: boolean }) {
-  const title = (
-    <h2
-      id={`${chapter.id}-title`}
-      className="text-balance font-display text-[clamp(2.05rem,4.1vw,3.1rem)] font-medium leading-[1.06] tracking-[-0.045em] text-[var(--fl-text)]"
-    >
-      {chapter.title}
-    </h2>
-  );
-  const line = (
-    <p className="max-w-md text-pretty text-[17px] leading-relaxed text-[var(--fl-muted)]">
-      {chapter.line}
-    </p>
-  );
-  const docs = (
-    <Link
-      href={chapter.docs.href}
-      className="mt-7 inline-flex items-center gap-1.5 text-[15px] font-medium text-[var(--fl-accent)] hover:underline"
-    >
-      {chapter.docs.label} →
-    </Link>
+  const pictures = <Plate chapter={chapter} window={!split} />;
+  const commits = (
+    <>
+      <Capabilities chapter={chapter} />
+      <Link
+        href={chapter.docs.href}
+        className="mt-14 inline-flex items-center gap-1.5 text-[15px] font-medium text-[var(--fl-accent)] hover:underline min-[1180px]:mt-9"
+      >
+        {chapter.docs.label} →
+      </Link>
+    </>
   );
 
   return (
     <section
       id={chapter.id}
-      className="fl-anchor mx-auto w-full max-w-6xl px-6 py-24"
+      className="fl-anchor mx-auto w-full max-w-6xl fl-gutter py-24"
       aria-labelledby={`${chapter.id}-title`}
     >
-      {split ? (
-        <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
-          <div className="min-w-0">
-            {title}
-            <div className="mt-5">{line}</div>
-            <Capabilities items={chapter.items} className="mt-8 sm:grid-cols-2" />
-            {docs}
-          </div>
-          <Plate chapter={chapter} split />
-        </div>
-      ) : (
-        <>
-          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end lg:gap-16">
-            <div className="max-w-2xl">{title}</div>
-            {line}
-          </div>
-          <Plate chapter={chapter} />
-          <Capabilities items={chapter.items} className="mt-10 sm:grid-cols-2 lg:grid-cols-3" />
-          {docs}
-        </>
-      )}
+      <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end lg:gap-16">
+        <h2
+          id={`${chapter.id}-title`}
+          className="max-w-2xl text-balance font-display text-[clamp(2.05rem,4.1vw,3.1rem)] font-medium leading-[1.06] tracking-[-0.045em] text-[var(--fl-text)]"
+        >
+          {chapter.title}
+        </h2>
+        <p className="max-w-md text-pretty text-[17px] leading-relaxed text-[var(--fl-muted)]">
+          {chapter.line}
+        </p>
+      </div>
+      {split ? commits : pictures}
+      {split ? pictures : commits}
     </section>
   );
 }
 
-function Capabilities({ items, className }: { items: Chapter["items"]; className: string }) {
+/** Six commits on the chapter's branch, which `BranchMap` draws above or beside them. */
+function Capabilities({ chapter }: { chapter: Chapter }) {
   return (
-    <ul className={`grid gap-x-10 gap-y-6 ${className}`}>
-      {items.map((item) => (
+    <ul
+      data-branch={chapter.branch}
+      className="mt-28 grid gap-y-6 pl-8 min-[1180px]:grid-cols-6 min-[1180px]:gap-x-6 min-[1180px]:pl-0"
+    >
+      {chapter.items.map((item) => (
         <li key={item.name} className="min-w-0">
-          <span className="block text-[15.5px] font-semibold text-[var(--fl-text)]">
+          <span className="block text-[15.5px] font-semibold leading-snug text-[var(--fl-text)]">
             {item.name}
           </span>
-          <span className="mt-0.5 block text-[14.5px] leading-snug text-[var(--fl-muted)]">
+          <span className="mt-1 block text-[14.5px] leading-snug text-[var(--fl-muted)]">
             {item.detail}
           </span>
         </li>
@@ -262,22 +258,14 @@ function Capabilities({ items, className }: { items: Chapter["items"]; className
   );
 }
 
-/** The chapter's pictures on a deep plate, with its fork lines running above. */
-function Plate({ chapter, split = false }: { chapter: Chapter; split?: boolean }) {
+/** The chapter's pictures on a deep plate. */
+function Plate({ chapter, window }: { chapter: Chapter; window: boolean }) {
   // A whole window is tall enough to stand beside the two small pictures; a
   // short panel would be mostly empty there, so it goes above them.
-  const tall = !split && chapter.panels.some((panel) => panel.bare);
+  const tall = window && chapter.panels.some((panel) => panel.bare);
 
   return (
-    <div
-      className={`fl-plate relative overflow-hidden rounded-3xl p-4 !pt-0 sm:p-8 ${
-        split ? "xl:-mr-16" : "mt-12 lg:p-12 xl:-mx-16"
-      }`}
-    >
-      <div className="relative -mx-4 mb-3 h-36 sm:-mx-8 sm:mb-6 sm:h-40 lg:-mx-12">
-        <ForkLines name={chapter.lines} className="max-sm:scale-[0.65]" />
-      </div>
-
+    <div className="fl-plate relative mt-12 overflow-hidden rounded-3xl p-4 sm:p-8 lg:p-10">
       <div
         className={`relative grid min-w-0 gap-3 sm:grid-cols-2 ${
           tall ? "xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]" : ""

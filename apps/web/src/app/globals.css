@@ -36,11 +36,9 @@
    Every component references these semantic tokens rather than raw hex, so
    the two blocks below re-theme the entire app.
 
-   The dark theme is the reference design: true black, with a muted slate-blue
-   accent that carries emphasis without shouting — a notes app is somewhere
-   people sit for an hour, and a saturated accent is exhausting at that length.
-   Light mode is the same relationships inverted, with the slate darkened to
-   stay legible on white. */
+   Light is sea glass: a pale green page, aubergine for the text and for the
+   one thing worth pressing. Dark is graphite, and there the sea glass itself
+   becomes the accent, because aubergine disappears on it. */
 :root {
   /* The surface ramp.
 
@@ -49,90 +47,98 @@
      the hairline was doing all of the separating on its own. Widened so the
      steps read as steps: a panel is now distinguishable from the page with
      the border covered up. */
-  --fl-bg: #fbfbf8;
+  --fl-bg: #f3f8f6;
   --fl-surface: #ffffff;
-  --fl-elevated: #eff1ea;
+  --fl-elevated: #e5efeb;
   /* Hairlines have to be *seen*. These were #e4e6e0 / #cfd3ca, which on a
      white card is a border you find by squinting — and the dark pair was
      worse. Raised until every panel, field and dialog edge reads at a glance
      without turning the page into a grid. */
-  --fl-border: #d2d6cb;
-  --fl-border-strong: #b0b5a8;
+  --fl-border: #c6d8d1;
+  --fl-border-strong: #9bb6ad;
   /* The edge of something to type in or tick. Three to one against the page,
      so the field can be found without the words inside it. */
-  --fl-field: #868c7f;
+  --fl-field: #738c83;
   /* Lines that carry meaning rather than separate surfaces: a diagram's
      outlines and arrows. Close to body text, because an arrow you cannot
      follow is not an arrow. */
-  --fl-ink-line: #5a6156;
-  --fl-text: #12150f;
-  --fl-muted: #63695f;
+  --fl-ink-line: #5b4f62;
+  --fl-text: #25122b;
+  --fl-muted: #605467;
 
   /* The accent carries one job: marking the single thing on a screen worth
-     pressing. The old pair was desaturated far enough that the primary
-     button read as grey, and a primary action that does not look primary is
-     not one. One notch of chroma, no more — this is still a surface people
-     sit in front of for an hour. Contrast is 6.76:1 either way against
-     white, so the button and its label both clear AA. */
-  --fl-accent: #2f5f87;
-  --fl-accent-hover: #26506f;
+     pressing. 11.8:1 on the page, and 12.6:1 under its own label. */
+  --fl-accent: #4b2352;
+  --fl-accent-hover: #391a3f;
   --fl-accent-contrast: #ffffff;
-  --fl-accent-soft: rgba(47, 95, 135, 0.12);
+  --fl-accent-soft: rgba(75, 35, 82, 0.1);
   /* Selected text, which has to be *seen* — `--fl-accent-soft` is a tint for
      hover states, and at a tenth of an opacity it left a selection you had to
      hunt for. Strong enough to read at a glance, light enough to keep the text
      on top of it legible. */
-  --fl-selection: rgba(47, 95, 135, 0.32);
+  --fl-selection: rgba(69, 173, 155, 0.34);
 
-  --fl-warn: #a76a0a;
+  --fl-warn: #98600a;
   --fl-danger: #c2372d;
   /* Work that has safely landed — saved, synced, committed. The one green in
      the palette, and the only place the leaf in the name is answered by
      anything on screen. Kept for state, never for decoration. */
-  --fl-ok: #3f7d53;
+  --fl-ok: #2f7a55;
 
-  --fl-inverse-bg: #0a0c0a;
-  --fl-inverse-text: #e9ece7;
+  --fl-inverse-bg: #1c0f21;
+  --fl-inverse-text: #eef3f1;
 
-  --fl-shadow: 0 1px 2px rgba(18, 21, 15, 0.05), 0 8px 24px -12px rgba(18, 21, 15, 0.14);
-  --fl-shadow-lg: 0 2px 4px rgba(18, 21, 15, 0.06), 0 24px 48px -20px rgba(18, 21, 15, 0.22);
+  --fl-shadow: 0 1px 2px rgba(37, 18, 43, 0.05), 0 8px 24px -12px rgba(37, 18, 43, 0.14);
+  --fl-shadow-lg: 0 2px 4px rgba(37, 18, 43, 0.06), 0 24px 48px -20px rgba(37, 18, 43, 0.22);
+
+  /* The branches on the home page, and the deep panels they run past. The main
+     line is the accent, so it follows the colour a reader picks; the branches
+     only have to be told apart. */
+  --fl-line-a: var(--fl-accent);
+  --fl-line-b: #45ad9b;
+  --fl-line-c: #f08f73;
+  --fl-line-d: #a084dc;
+  --fl-line-e: #dfab3c;
+  --fl-plate: color-mix(in oklab, var(--fl-accent) 86%, #12041a);
 
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  /* True black stays — it is the reference design, and it is right for a
-     page of text at night. What changes is everything stacked on it: the
-     ramp was #000 → #0a0a0a → #131313, three values inside 7% luminance, so
-     a dialog over a panel over the page was one flat field held apart by
-     hairlines. The steps below are roughly double each time. */
-  --fl-bg: #000000;
-  --fl-surface: #101010;
-  --fl-elevated: #1a1a1a;
-  --fl-border: #333333;
-  --fl-border-strong: #525252;
-  --fl-field: #737373;
-  --fl-ink-line: #a4adbb;
-  --fl-text: #f0f0f0;
-  --fl-muted: #949494;
+  /* A ramp of graphite, in steps wide enough that a dialog over a panel over
+     the page reads as three surfaces with the hairlines covered up. */
+  --fl-bg: #0a0a0b;
+  --fl-surface: #141416;
+  --fl-elevated: #1f1f22;
+  --fl-border: #343438;
+  --fl-border-strong: #55555b;
+  --fl-field: #77777e;
+  --fl-ink-line: #a8b3b0;
+  --fl-text: #f3f3f4;
+  --fl-muted: #9c9ca3;
 
-  /* Same reasoning as the light pair: enough blue left in it to be a colour
-     rather than another grey. 7.66:1 on the panel surface. */
-  --fl-accent: #7fa8d4;
-  --fl-accent-hover: #9bbde2;
-  --fl-accent-contrast: #08111c;
-  --fl-accent-soft: rgba(127, 168, 212, 0.15);
-  --fl-selection: rgba(127, 168, 212, 0.4);
+  --fl-accent: #7fd0bf;
+  --fl-accent-hover: #9be0d1;
+  --fl-accent-contrast: #08201b;
+  --fl-accent-soft: rgba(127, 208, 191, 0.14);
+  --fl-selection: rgba(127, 208, 191, 0.34);
 
   --fl-warn: #d4b94f;
   --fl-danger: #d4544f;
   --fl-ok: #7fc08f;
 
-  --fl-inverse-bg: #050505;
-  --fl-inverse-text: #f0f0f0;
+  --fl-inverse-bg: #060607;
+  --fl-inverse-text: #f3f3f4;
 
   --fl-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 8px 24px -12px rgba(0, 0, 0, 0.9);
   --fl-shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.7), 0 24px 48px -20px rgba(0, 0, 0, 1);
+
+  --fl-line-a: #f1eef2;
+  --fl-line-b: #6cc9b6;
+  --fl-line-c: #e08f63;
+  --fl-line-d: #a994e6;
+  --fl-line-e: #d9b45c;
+  --fl-plate: color-mix(in oklab, var(--fl-accent) 5%, #1f1526);
 
   color-scheme: dark;
 }
@@ -1519,13 +1525,10 @@ summary.fl-callout-title {
 }
 
 /* ── The hero's backdrop ───────────────────────────────────────────────────
-   The page's own background washed with the accent, deepest behind the product
+   The page's own background washed with sea glass, deepest behind the product
    and gone again before the next section starts. */
 .fl-hero {
-  --fl-line-a: var(--fl-accent);
-  --fl-line-b: color-mix(in oklab, var(--fl-accent) 45%, #ffffff);
-  --fl-line-c: #f2a48e;
-  --fl-hero-wash: color-mix(in oklab, var(--fl-accent) 18%, var(--fl-bg));
+  --fl-hero-wash: color-mix(in oklab, var(--fl-line-b) 24%, var(--fl-bg));
   background: linear-gradient(
     to bottom,
     var(--fl-bg),
@@ -1535,37 +1538,20 @@ summary.fl-callout-title {
   );
 }
 
-/* The wash darkens the light page enough to pull small grey text under 4.5:1,
-   so the grey darkens with it. */
-:root:not([data-theme="dark"]) .fl-hero {
-  --fl-muted: #535950;
-}
-
-/* Black swallows a tint that would show on paper. */
 [data-theme="dark"] .fl-hero {
-  --fl-hero-wash: color-mix(in oklab, var(--fl-accent) 34%, var(--fl-bg));
+  --fl-hero-wash: color-mix(in oklab, var(--fl-line-b) 9%, #17171a);
 }
 
 /* The accent at full depth, for a section that should stand out. Mixed from it, so a plate follows the colour the reader picked. */
 .fl-plate {
-  --fl-plate: color-mix(in oklab, var(--fl-accent) 80%, #04101f);
   --fl-plate-text: #f6f9fc;
   --fl-plate-muted: rgba(246, 249, 252, 0.8);
   --fl-plate-line: rgba(246, 249, 252, 0.45);
-  --fl-line-a: #ffffff;
-  --fl-line-b: color-mix(in oklab, var(--fl-accent) 48%, #ffffff);
-  --fl-line-c: #ffb7a1;
   background: radial-gradient(
     120% 90% at 50% 0%,
     color-mix(in oklab, var(--fl-plate) 90%, #ffffff),
     var(--fl-plate) 70%
   );
-  view-timeline: --fl-plate block;
-}
-
-/* The dark theme's accent is a pale one, so it takes more night. */
-[data-theme="dark"] .fl-plate {
-  --fl-plate: color-mix(in oklab, var(--fl-accent) 20%, #04142b);
 }
 
 .fl-btn-on-plate {
@@ -1586,29 +1572,162 @@ summary.fl-callout-title {
   border-color: var(--fl-plate-text);
 }
 
-/* The fork lines, drawn by `ForkLines`. */
-.fl-line,
-.fl-stop {
-  --tone: var(--fl-line-a);
+/* ── The branches ──────────────────────────────────────────────────────────
+   Drawn over the home page by `BranchMap`. */
+
+/* The space the lines run in. A wide screen keeps a gutter each side: main on
+   the left, the branches on the right. Anything narrower has main alone. */
+.fl-gutter {
+  padding-left: 2.75rem;
+  padding-right: 1.5rem;
+}
+
+@media (min-width: 1180px) {
+  .fl-gutter {
+    padding-inline: max(1.5rem, calc(6.5rem - (100vw - 72rem) / 2));
+  }
+}
+
+.fl-map {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.fl-map svg {
+  display: block;
+}
+
+.fl-map [data-tone] {
+  --line: var(--fl-line-a);
+  --tone: var(--line);
+}
+
+.fl-map [data-tone="b"] {
+  --line: var(--fl-line-b);
+}
+
+.fl-map [data-tone="c"] {
+  --line: var(--fl-line-c);
+}
+
+.fl-map [data-tone="d"] {
+  --line: var(--fl-line-d);
+}
+
+.fl-map [data-tone="e"] {
+  --line: var(--fl-line-e);
+}
+
+.fl-map-plate [data-tone="a"] {
+  --line: #ffffff;
+}
+
+/* Not read yet: the same line, faint. Mixed rather than made see-through, or
+   the lines would show through their own joints. */
+.fl-map-ahead [data-tone] {
+  --tone: color-mix(in oklab, var(--line) 26%, var(--fl-bg));
+}
+
+.fl-map-ahead .fl-map-plate [data-tone] {
+  --tone: color-mix(in oklab, var(--line) 30%, var(--fl-plate));
+}
+
+.fl-map path {
   stroke: var(--tone);
+  stroke-width: 4px;
 }
 
-.fl-line[data-tone="b"],
-.fl-stop[data-tone="b"] {
-  --tone: var(--fl-line-b);
+.fl-map path.fl-map-main {
+  stroke-width: 5px;
 }
 
-.fl-line[data-tone="c"],
-.fl-stop[data-tone="c"] {
-  --tone: var(--fl-line-c);
+.fl-map circle,
+.fl-map svg g rect {
+  fill: var(--fl-bg);
+  stroke: var(--tone);
+  stroke-width: 3px;
 }
 
-.fl-line {
+.fl-map .fl-map-plate circle {
+  fill: var(--fl-plate);
+}
+
+.fl-map-commit {
+  r: 5px;
+}
+
+.fl-map-joint {
+  r: 6.5px;
+}
+
+.fl-map-end {
+  r: 9px;
+}
+
+@media (min-width: 1180px) {
+  .fl-map path {
+    stroke-width: 6px;
+  }
+
+  .fl-map path.fl-map-main {
+    stroke-width: 9px;
+  }
+
+  .fl-map circle,
+  .fl-map svg g rect {
+    stroke-width: 4px;
+  }
+
+  .fl-map-commit {
+    r: 7px;
+  }
+
+  .fl-map-joint {
+    r: 10px;
+  }
+
+  .fl-map-end {
+    r: 14px;
+  }
+}
+
+.fl-map-name,
+.fl-map-note {
+  position: absolute;
+  white-space: nowrap;
+  line-height: 1;
+  color: var(--fl-text);
+}
+
+.fl-map-name {
+  padding: 6px 11px;
+  border: 2px solid var(--tone);
+  border-radius: 99px;
+  background: var(--fl-bg);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.fl-map-note {
+  font-size: 13.5px;
+}
+
+/* The hero's branch is drawn again for each slide, and its commits land one
+   after another while the slide plays. */
+.fl-map-live path {
   stroke-dasharray: 1;
-  animation: fl-line 1.2s cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation: fl-map-draw 1.5s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
-@keyframes fl-line {
+.fl-map-live circle,
+.fl-map [data-live] {
+  animation: fl-map-arrive 320ms ease-out both;
+  animation-delay: calc(250ms + var(--order) * 420ms);
+}
+
+@keyframes fl-map-draw {
   from {
     stroke-dashoffset: 1;
   }
@@ -1618,12 +1737,7 @@ summary.fl-callout-title {
   }
 }
 
-.fl-stop {
-  fill: var(--fl-plate, var(--fl-hero-wash));
-  animation: fl-stop 300ms ease-out both;
-}
-
-@keyframes fl-stop {
+@keyframes fl-map-arrive {
   from {
     opacity: 0;
   }
@@ -1633,32 +1747,10 @@ summary.fl-callout-title {
   }
 }
 
-/* On a plate the lines are drawn as it is scrolled into view, and are complete
-   well before the plate reaches the middle of the screen. A browser without
-   scroll timelines plays them on load instead, and shows them complete. */
-@supports (animation-timeline: view()) {
-  .fl-plate .fl-line,
-  .fl-plate .fl-stop {
-    animation-timeline: --fl-plate;
-    animation-duration: auto;
-    animation-delay: 0s !important;
-  }
-
-  .fl-plate .fl-line {
-    animation-range: cover calc(6% + var(--at) * 16%) cover calc(28% + var(--at) * 16%);
-  }
-
-  .fl-plate .fl-stop {
-    animation-range: cover calc(10% + var(--at) * 26%) cover calc(16% + var(--at) * 26%);
-  }
-}
-
-/* Still, and all there from the first frame. */
 @media (prefers-reduced-motion: reduce) {
-  .fl-line,
-  .fl-stop,
-  .fl-plate .fl-line,
-  .fl-plate .fl-stop {
+  .fl-map-live path,
+  .fl-map-live circle,
+  .fl-map [data-live] {
     animation: none;
   }
 }

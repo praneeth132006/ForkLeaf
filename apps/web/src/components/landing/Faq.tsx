@@ -108,7 +108,7 @@ export function Faq() {
   return (
     <section
       id="faq"
-      className="fl-anchor mx-auto grid w-full max-w-6xl gap-x-16 gap-y-12 px-6 py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
+      className="fl-anchor mx-auto grid w-full max-w-6xl gap-x-16 gap-y-12 fl-gutter py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
     >
       <div className="self-start lg:sticky lg:top-28">
         <SectionHeading

@@ -8,16 +8,16 @@
  *
  * Only four variables change between palettes. Every neutral — the background,
  * the surfaces, the borders, the text, the warning and danger colours — is
- * identical across all five, because those are what make the app legible and
+ * identical across all of them, because those are what make the app legible and
  * they were chosen once. A palette is a mood, not a redesign.
  *
- * Applied as inline custom properties on `<html>` rather than as five near
+ * Applied as inline custom properties on `<html>` rather than as several near
  * identical CSS blocks. That is not a shortcut: the "custom" option has to work
  * the same way as the built-in ones, and a stylesheet cannot contain a colour
  * the user has not chosen yet. One code path serves both.
  */
 
-export type PaletteId = "slate" | "lavender" | "sage" | "fog" | "taupe" | "custom";
+export type PaletteId = "seaglass" | "slate" | "lavender" | "sage" | "fog" | "taupe" | "custom";
 export type ThemeMode = "light" | "dark";
 
 /** The four variables a palette owns. */
@@ -39,9 +39,26 @@ export interface Palette {
 
 export const PALETTES: Palette[] = [
   {
+    id: "seaglass",
+    name: "Sea Glass",
+    note: "Aubergine by day, sea glass by night. The default.",
+    light: {
+      accent: "#4b2352",
+      hover: "#391a3f",
+      contrast: "#ffffff",
+      soft: "rgba(75, 35, 82, 0.1)",
+    },
+    dark: {
+      accent: "#7fd0bf",
+      hover: "#9be0d1",
+      contrast: "#08201b",
+      soft: "rgba(127, 208, 191, 0.14)",
+    },
+  },
+  {
     id: "slate",
     name: "Slate",
-    note: "Cool blue-grey. The default.",
+    note: "Cool blue-grey.",
     light: {
       accent: "#3d5a78",
       hover: "#324a63",
@@ -125,7 +142,7 @@ export const PALETTES: Palette[] = [
   },
 ];
 
-export const DEFAULT_PALETTE: PaletteId = "slate";
+export const DEFAULT_PALETTE: PaletteId = "seaglass";
 
 /** A palette by id, falling back to the default rather than to nothing. */
 export function paletteById(id: string | null | undefined): Palette {

@@ -19,7 +19,7 @@ export function Toolkit() {
   return (
     <section
       id="toolkit"
-      className="fl-anchor mx-auto grid w-full max-w-6xl gap-12 px-6 py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
+      className="fl-anchor mx-auto grid w-full max-w-6xl gap-12 fl-gutter py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
     >
       <div>
         <SectionHeading

@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { GITHUB_SIGN_IN_URL } from "@/lib/constants";
 import { GitHubGlyph } from "./Nav";
-import { ForkLines } from "./ForkLines";
 
 /**
  * The closing ask.
  *
- * Ends the page where it started: the hero's lines on the full
- * colour, turned round so that the forks come back and join.
+ * Ends the page on the full colour, where the main line that has run down all
+ * of it, with every branch merged, stops under the buttons.
  * Every colour comes from the tokens, so it follows the theme and the accent
  * the reader has chosen.
  *
@@ -18,7 +17,7 @@ import { ForkLines } from "./ForkLines";
 export function CallToAction({ githubAvailable }: { githubAvailable: boolean }) {
   return (
     <section className="fl-plate relative overflow-hidden">
-      <div className="relative mx-auto w-full max-w-4xl px-6 pt-32 text-center lg:pt-44">
+      <div className="relative mx-auto w-full max-w-4xl fl-gutter pt-32 text-center lg:pt-44">
         <h2 className="mx-auto max-w-3xl text-balance font-display text-[clamp(2.25rem,5.2vw,4.1rem)] font-medium leading-[1.03] tracking-[-0.045em] text-[var(--fl-plate-text)]">
           Write the first note. It is a commit by the time you look up.
         </h2>
@@ -49,9 +48,8 @@ export function CallToAction({ githubAvailable }: { githubAvailable: boolean }) 
         </p>
       </div>
 
-      <div className="relative mb-16 h-40 lg:mb-20 lg:h-36">
-        <ForkLines name="fork" mirror className="max-md:left-[calc(50%+150px)] max-md:scale-50" />
-      </div>
+      {/* Main ends here, under the buttons. See `BranchMap`. */}
+      <div data-map="end" className="mb-16 h-24 lg:mb-20" />
     </section>
   );
 }

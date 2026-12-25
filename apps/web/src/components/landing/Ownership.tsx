@@ -27,7 +27,7 @@ const LINKS = [
 export function Ownership() {
   return (
     <section id="ownership" className="fl-anchor fl-plate relative overflow-hidden">
-      <div className="relative mx-auto w-full max-w-5xl px-6 py-24 lg:py-32">
+      <div className="relative mx-auto w-full max-w-5xl fl-gutter py-24 lg:py-32">
         <h2 className="max-w-4xl text-balance font-display text-[clamp(2.15rem,4.9vw,3.9rem)] font-medium leading-[1.04] tracking-[-0.045em] text-[var(--fl-plate-text)]">
           Most notes apps ask you to trust them. This one is arranged so you don&rsquo;t have to.
         </h2>

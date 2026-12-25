@@ -157,6 +157,7 @@ export function AppPreview() {
 
   return (
     <div
+      data-scene={scene.id}
       onMouseEnter={() => setRunning(false)}
       onMouseLeave={() => setRunning(true)}
       onFocusCapture={() => setRunning(false)}

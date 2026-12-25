@@ -106,6 +106,6 @@ describe("accentFor", () => {
   it("falls back to the default when custom is selected but unset", () => {
     // Storage cleared, or a half-written value: the app must still have an
     // accent rather than rendering with the variables unset.
-    expect(accentFor("custom", "dark", null).accent).toBe(paletteById("slate").dark.accent);
+    expect(accentFor("custom", "dark", null).accent).toBe(paletteById(DEFAULT_PALETTE).dark.accent);
   });
 });

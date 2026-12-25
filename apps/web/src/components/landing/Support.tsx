@@ -51,7 +51,7 @@ const ROUTES = [
 export function Support() {
   return (
     <section id="support" className="fl-anchor py-24">
-      <div className="mx-auto w-full max-w-6xl px-6">
+      <div className="mx-auto w-full max-w-6xl fl-gutter">
         <SectionHeading
           title="If something breaks, here is who to tell"
           body="ForkLeaf is free and open source, and it is also somebody's notes. Every route below reaches a person; the first one that fits is the right one."

@@ -16,7 +16,7 @@ import { SPONSOR_URL } from "@/lib/constants";
  */
 export function Pricing() {
   return (
-    <section id="pricing" className="fl-anchor mx-auto w-full max-w-6xl px-6 py-24">
+    <section id="pricing" className="fl-anchor mx-auto w-full max-w-6xl fl-gutter py-24">
       <div className="grid items-center gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
         <div>
           <h2 className="font-display text-[clamp(6.9rem,19.7vw,15.6rem)] font-medium leading-[0.84] tracking-[-0.045em] text-[var(--fl-accent)]">
