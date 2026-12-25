@@ -115,6 +115,8 @@ export class SyncEngine {
   private readonly exclusively: <T>(work: () => Promise<T>) => Promise<T>;
   /** How many queue writes have started and not finished. */
   private writing = 0;
+  /** How many callers have asked for reports to wait. */
+  private quiet = 0;
   /** Changes inside the commit being sent right now. */
   private inFlight = new Set<string>();
 
@@ -1182,7 +1184,25 @@ export class SyncEngine {
     this.emit();
   }
 
+  /**
+   * Holds back progress reports while many changes are recorded in a row.
+   *
+   * Each report lists everything that is waiting, so recording 1,500 notes one
+   * by one drew a list of up to 1,500 rows 1,500 times. Everything is still
+   * written as it comes; only the telling waits until the end.
+   */
+  async quietly<T>(work: () => Promise<T>): Promise<T> {
+    this.quiet += 1;
+    try {
+      return await work();
+    } finally {
+      this.quiet -= 1;
+      if (this.quiet === 0) this.emit();
+    }
+  }
+
   private emit(): void {
+    if (this.quiet > 0) return;
     const snapshot = this.state;
     for (const listener of this.listeners) listener(snapshot);
   }

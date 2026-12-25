@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ImportDialog } from "./ImportDialog";
 
 afterEach(cleanup);
@@ -33,6 +33,28 @@ describe("ImportDialog", () => {
     open();
     const input = screen.getByLabelText("Folder to import");
     expect(input.hasAttribute("webkitdirectory")).toBe(true);
+  });
+
+  it("shows how far it is and can be stopped", async () => {
+    let watch: { onProgress: (done: number) => void; signal: AbortSignal } | undefined;
+    open({
+      initialSource: "obsidian",
+      onImport: (_plan, given) => {
+        watch = given;
+        return new Promise((resolve) => {
+          given.signal.addEventListener("abort", () =>
+            resolve({ notes: 1, assets: 0, failed: [] }),
+          );
+        });
+      },
+    });
+    choose([picked("Vault/one.md", "# One"), picked("Vault/two.md", "# Two")]);
+    fireEvent.click(await screen.findByRole("button", { name: "Import 2 notes" }));
+    await screen.findByText("0 of 2");
+    act(() => watch!.onProgress(1));
+    expect(screen.getByText("1 of 2")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    expect(await screen.findByText(/Stopped\. Imported 1 note and 0 files of 2/)).toBeTruthy();
   });
 
   it("shows what an Obsidian vault will bring, then imports it", async () => {

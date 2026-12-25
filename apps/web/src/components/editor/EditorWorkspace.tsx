@@ -7086,10 +7086,11 @@ export function EditorWorkspace() {
               if (next) notebook.switchWorkspace(next);
             }}
             ready={notebook.treeFor === workspace.id}
-            onImport={(plan) =>
+            onImport={(plan, watch) =>
               notebook.importDocuments(
                 plan.notes.map((entry) => ({ path: entry.path, raw: entry.content })),
                 plan.assets.map((entry) => ({ path: entry.path, file: entry.file })),
+                watch,
               )
             }
             onOpenNote={(path) => {

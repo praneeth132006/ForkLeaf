@@ -2505,6 +2505,7 @@ export function useNotebook(request: NotebookRequest = {}) {
     async (
       documents: readonly { path: string; raw: string }[],
       files: readonly { path: string; file: File }[],
+      watch: { onProgress?: (done: number) => void; signal?: AbortSignal } = {},
     ): Promise<{ notes: number; assets: number; failed: { path: string; reason: string }[] }> => {
       const notes = repoRef.current;
       const workspace = state.activeWorkspace;
@@ -2518,36 +2519,47 @@ export function useNotebook(request: NotebookRequest = {}) {
       let saved = 0;
       let stored = 0;
 
-      for (const document of documents) {
-        try {
-          const parsed = parseDocument(document.raw);
-          const blank: Note = {
-            id: `${workspace.id}::${document.path}`,
-            workspaceId: workspace.id,
-            path: document.path,
-            content: "",
-            frontmatter: {},
-            baseSha: null,
-            updatedAt: null,
-            dirty: true,
-          };
-          await notes.saveNote(blank, parsed.content, parsed.frontmatter);
-          tree = insertIntoTree(tree, document.path);
-          saved += 1;
-        } catch (error) {
-          failed.push({ path: document.path, reason: reason(error) });
+      let done = 0;
+      const bring = async () => {
+        for (const document of documents) {
+          if (watch.signal?.aborted) return;
+          try {
+            const parsed = parseDocument(document.raw);
+            const blank: Note = {
+              id: `${workspace.id}::${document.path}`,
+              workspaceId: workspace.id,
+              path: document.path,
+              content: "",
+              frontmatter: {},
+              baseSha: null,
+              updatedAt: null,
+              dirty: true,
+            };
+            await notes.saveNote(blank, parsed.content, parsed.frontmatter);
+            tree = insertIntoTree(tree, document.path);
+            saved += 1;
+          } catch (error) {
+            failed.push({ path: document.path, reason: reason(error) });
+          }
+          done += 1;
+          watch.onProgress?.(done);
         }
-      }
 
-      for (const item of files) {
-        try {
-          await putAsset(item.path, item.file, false);
-          if (/\.pdf$/i.test(item.path)) tree = insertIntoTree(tree, item.path);
-          stored += 1;
-        } catch (error) {
-          failed.push({ path: item.path, reason: reason(error) });
+        for (const item of files) {
+          if (watch.signal?.aborted) return;
+          try {
+            await putAsset(item.path, item.file, false);
+            if (/\.pdf$/i.test(item.path)) tree = insertIntoTree(tree, item.path);
+            stored += 1;
+          } catch (error) {
+            failed.push({ path: item.path, reason: reason(error) });
+          }
+          done += 1;
+          watch.onProgress?.(done);
         }
-      }
+      };
+      // Stopping keeps what has already come across; nothing is half written.
+      await (syncRef.current ? syncRef.current.quietly(bring) : bring());
 
       patch({ tree });
       return { notes: saved, assets: stored, failed };

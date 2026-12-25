@@ -35,7 +35,7 @@ describe("hiddenTools", () => {
   });
 
   it("drops the least used first and never undo, bold or the to-do list", () => {
-    expect([...hiddenTools(880)]).toEqual(["clear", "divider"]);
+    expect([...hiddenTools(845)]).toEqual(["clear", "divider"]);
     const phone = hiddenTools(300);
     expect(phone.has("link")).toBe(true);
     for (const id of ["undo", "bold", "italic", "task"]) expect(phone.has(id)).toBe(false);

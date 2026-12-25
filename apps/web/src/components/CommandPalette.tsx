@@ -174,14 +174,24 @@ export function CommandPalette({
 
   const commandResults = useMemo(() => rankCommands(commands, query), [commands, query]);
 
+  // A command typed out in full is what was meant, even with a note of a
+  // similar name.
+  const named =
+    query.trim() !== "" &&
+    commandResults[0]?.label.toLowerCase() === query.trim().toLowerCase() &&
+    commandResults[0];
+
   // One flat list, because that is what the arrow keys move through.
   const rows = useMemo(
     () => [
+      ...(named ? [{ kind: "command" as const, command: named }] : []),
       ...noteResults.map((entry) => ({ kind: "note" as const, entry })),
       ...documentResults.map((hit) => ({ kind: "document" as const, hit })),
-      ...commandResults.map((command) => ({ kind: "command" as const, command })),
+      ...commandResults
+        .filter((command) => command !== named)
+        .map((command) => ({ kind: "command" as const, command })),
     ],
-    [noteResults, documentResults, commandResults],
+    [named, noteResults, documentResults, commandResults],
   );
 
   // Clamped rather than reset: typing narrows the list, and snapping the

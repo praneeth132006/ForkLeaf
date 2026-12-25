@@ -9,6 +9,12 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Importing a large vault takes seconds
+
+1,500 notes used to take almost three minutes with nothing but "Importing…" on
+screen. The same import takes about ten seconds, counts along, and can be
+stopped.
+
 ### Settings in one place, and a ⌘K that finds the right thing
 
 Settings gathers the theme, text size, spelling, folders for templates and daily

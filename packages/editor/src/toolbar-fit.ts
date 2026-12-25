@@ -9,7 +9,7 @@
 const BUTTON = 34;
 
 /** What the whole bar takes, with every button showing. */
-export const FULL_WIDTH = 930;
+export const FULL_WIDTH = 895;
 
 /** First to leave the bar, first in this list. Undo, style, bold and to-do stay. */
 const LEAVES_FIRST: readonly { id: string; width: number }[] = [

@@ -35,7 +35,10 @@ export interface ImportDialogProps {
   onClose: () => void;
   /** Every path already in the repository being imported into. */
   taken: readonly string[];
-  onImport: (plan: ImportPlan) => Promise<ImportResult>;
+  onImport: (
+    plan: ImportPlan,
+    watch: { onProgress: (done: number) => void; signal: AbortSignal },
+  ) => Promise<ImportResult>;
   onOpenNote: (path: string) => void;
   /** Where to start: plain Markdown files unless a caller says otherwise. */
   initialSource?: ImportSource;
@@ -125,6 +128,9 @@ export function ImportDialog({
   const [result, setResult] = useState<ImportResult | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [done, setDone] = useState(0);
+  const [stopped, setStopped] = useState(false);
+  const stopper = useRef<AbortController | null>(null);
   const folderPicker = useRef<HTMLInputElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
 
@@ -203,8 +209,20 @@ export function ImportDialog({
     setImported(current);
     setPhase("importing");
     setProblem(null);
+    setDone(0);
+    setStopped(false);
+    const abort = new AbortController();
+    stopper.current = abort;
+    // Every note would be a redraw of its own; four a second is plenty to watch.
+    let shown = 0;
+    const onProgress = (count: number) => {
+      const now = Date.now();
+      if (now - shown < 250) return;
+      shown = now;
+      setDone(count);
+    };
     try {
-      setResult(await onImport(current));
+      setResult(await onImport(current, { onProgress, signal: abort.signal }));
       setPhase("done");
     } catch (error: unknown) {
       setProblem(error instanceof Error ? error.message : "The import did not finish.");
@@ -223,7 +241,9 @@ export function ImportDialog({
       <Dialog title="Import notes" subtitle="Done" onClose={onClose} wide>
         <div className="flex flex-col gap-3 text-[13px]">
           <p className="text-[var(--fl-text)]">
-            Imported {plural(result.notes, "note")} and {plural(result.assets, "file")}.
+            {stopped && "Stopped. "}
+            Imported {plural(result.notes, "note")} and {plural(result.assets, "file")}
+            {stopped && ` of ${plan.notes.length + plan.assets.length}`}.
           </p>
           {result.failed.length > 0 && (
             <div role="alert" className="text-[var(--fl-danger)]">
@@ -466,6 +486,30 @@ export function ImportDialog({
               <p role="status" className="text-[var(--fl-muted)]">
                 Reading what is already in this repository, so nothing is overwritten…
               </p>
+            )}
+
+            {importing && (
+              <div className="flex items-center gap-3">
+                <progress
+                  value={done}
+                  max={plan.notes.length + plan.assets.length}
+                  aria-label="Import progress"
+                  className="h-2 flex-1 accent-[var(--fl-accent)]"
+                />
+                <span role="status" className="tabular-nums text-[var(--fl-muted)]">
+                  {done} of {plan.notes.length + plan.assets.length}
+                </span>
+                <button
+                  type="button"
+                  className="fl-btn fl-btn-ghost"
+                  onClick={() => {
+                    setStopped(true);
+                    stopper.current?.abort();
+                  }}
+                >
+                  Stop
+                </button>
+              </div>
             )}
 
             <div className="flex gap-2">

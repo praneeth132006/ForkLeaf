@@ -626,6 +626,20 @@ describe("SyncEngine", () => {
     ctx = setup();
   });
 
+  it("reports once, at the end, when many changes are recorded quietly", async () => {
+    const reports: number[] = [];
+    ctx.engine.subscribe((state) => reports.push(state.pendingCount));
+    reports.length = 0;
+    await ctx.engine.quietly(async () => {
+      for (const path of ["a.md", "b.md", "c.md"]) {
+        await ctx.engine.recordUpsert(makeNote({ id: `ws::${path}`, path }), "x");
+      }
+      expect(await ctx.db.listQueue()).toHaveLength(3);
+      expect(reports).toEqual([]);
+    });
+    expect(reports).toEqual([3]);
+  });
+
   it("persists locally before any network call happens", async () => {
     await ctx.engine.recordUpsert(makeNote(), "hello");
 
