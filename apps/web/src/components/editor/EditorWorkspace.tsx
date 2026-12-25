@@ -6268,7 +6268,7 @@ export function EditorWorkspace() {
                       title="An edit reversed what this note said — record why"
                       className="inline-flex items-center gap-1.5 rounded-full bg-[var(--fl-accent-soft)] px-2.5 py-1 text-[12px] font-medium text-[var(--fl-accent)] hover:bg-[var(--fl-accent)] hover:text-[var(--fl-accent-contrast)]"
                     >
-                      Changed your mind? Say why
+                      <span className="hidden @6xl:inline">Changed your mind?&nbsp;</span>Say why
                       {openReversals.length > 1 ? ` (${openReversals.length})` : ""}
                     </button>
                   )}
