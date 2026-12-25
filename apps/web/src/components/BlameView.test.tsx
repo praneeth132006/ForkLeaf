@@ -82,6 +82,15 @@ describe("BlameView", () => {
     expect(document.querySelectorAll("[data-blame-date]")).toHaveLength(4);
   });
 
+  it("leaves out the properties, which nobody wrote", () => {
+    const stamped = Object.fromEntries(
+      Object.entries(TEXTS).map(([sha, text]) => [sha, `---\nupdated: ${sha}\n---\n\n${text}`]),
+    );
+    view({ revisions: cache(stamped) });
+    expect(document.querySelectorAll("[data-blame-date]")).toHaveLength(4);
+    expect(screen.queryByText(/updated:/)).toBeNull();
+  });
+
   it("attributes each paragraph to the commit that introduced it", () => {
     view();
     const rows = paragraphs();

@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Who wrote what shows only your writing
+
+The properties at the top of a note, which change with every save, are left out.
+
 ### Names stay as typed when renaming
 
 Renaming keeps capitals and spaces, and typing the .md no longer adds a second one.

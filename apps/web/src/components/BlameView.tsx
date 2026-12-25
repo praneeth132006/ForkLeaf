@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   buildBlame,
   ageRatio,
+  parseDocument,
   priorWording,
   type BlameBlock,
   type BlameRevision,
@@ -26,6 +27,9 @@ export interface BlameViewProps {
   /** The note's path, so a commit's other files can exclude it. */
   path: string;
 }
+
+const withoutProperties = (text: string | null | undefined) =>
+  text ? parseDocument(text).content : (text ?? null);
 
 /**
  * When each paragraph was written, and what you were doing at the time.
@@ -63,7 +67,8 @@ export function BlameView({ commits, revisions, repo, path }: BlameViewProps) {
       commits.map((commit) => ({
         sha: commit.sha,
         date: commit.date,
-        text: has(commit.sha) ? (texts[commit.sha] ?? null) : null,
+        // The properties at the top change with every save and nobody wrote them.
+        text: has(commit.sha) ? withoutProperties(texts[commit.sha]) : null,
         message: commit.byForkLeaf && !commit.message ? "Autosaved" : commit.message,
         authorName: commit.authorName,
         authorLogin: commit.authorLogin,
