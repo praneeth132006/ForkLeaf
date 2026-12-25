@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Simple mode and lecture view
+
+Simple mode keeps GitHub, code and study tools out of the menus; searching still finds them. Lecture view shows just the note in very large type.
+
 ### Live tables
 
 A `dataview` block with TABLE, LIST or TASK shows matching notes under it, with FROM, WHERE, SORT and LIMIT.

@@ -318,6 +318,7 @@ import {
 } from "@/lib/private-mode";
 import type { QueryBridge } from "@forkleaf/editor";
 import { runQuery } from "@/lib/note-query";
+import { onSimpleMode, setSimpleMode, simpleMode, simpler } from "@/lib/simple-mode";
 import { finishCommands } from "@/lib/command-list";
 import { StorageBlocked } from "@/components/StorageBlocked";
 import { BootScreen } from "@/components/BootScreen";
@@ -667,6 +668,11 @@ export function EditorWorkspace() {
    * open because that is what "show" means.
    */
   const [focusMode, setFocusMode] = useState(false);
+  /** The note alone, in type a lecture hall can read. */
+  const [lecture, setLecture] = useState(false);
+  // Leaving focus mode by any of its ways ends the lecture too.
+  if (lecture && !focusMode) setLecture(false);
+  const simple = useSyncExternalStore(onSimpleMode, simpleMode, () => false);
   /** Which half of the board-and-table dialog opens first. */
   const [folderView, setFolderView] = useState<FolderView>("board");
 
@@ -4253,7 +4259,29 @@ export function EditorWorkspace() {
         group: "View",
         hint: "⌘⇧F — just the note",
         keywords: "zen distraction free fullscreen hide writing",
-        run: () => setFocusMode((value) => !value),
+        run: () => {
+          setFocusMode((value) => !value);
+          setLecture(false);
+        },
+      },
+      {
+        id: "lecture",
+        label: lecture ? "Leave lecture view" : "Lecture view, in very large type",
+        group: "View",
+        hint: "Just the note, readable from the back of a room",
+        keywords: "present projector big large type font teach class screen share zoom",
+        run: () => {
+          setLecture((value) => !value);
+          setFocusMode(!lecture);
+        },
+      },
+      {
+        id: "simple-mode",
+        label: simple ? "Show every tool again" : "Simple mode: only the everyday tools",
+        group: "View",
+        hint: "Leaves GitHub, code and study tools out of the menus. Searching still finds them",
+        keywords: "simple easy basic beginner fewer less hide advanced clutter",
+        run: () => setSimpleMode(!simple),
       },
       {
         id: "dashboard",
@@ -5381,11 +5409,14 @@ export function EditorWorkspace() {
       }
     }
 
-    return finishCommands(list, () => {
+    const all = finishCommands(list, () => {
       if (user) setDialog("connect");
       else signIn();
     });
+    return simple ? simpler(all) : all;
   }, [
+    lecture,
+    simple,
     blockRunner,
     copyBookmarklet,
     handleMoveTo,
@@ -5504,6 +5535,7 @@ export function EditorWorkspace() {
    * a flashcard and a canvas are the editor's own blocks, drawn in the note.
    */
   const slashTools = useMemo<InsertAction[]>(() => {
+    if (simple) return [];
     const byId = new Map(commands.map((command) => [command.id, command]));
     const tool = (id: string, group: string, icon: string, hint?: string): InsertAction[] => {
       const command = byId.get(id);
@@ -5673,7 +5705,7 @@ export function EditorWorkspace() {
       ...tool("extension-docs", "Help", TOOL_ICONS.help),
       ...tool("help", "Help", TOOL_ICONS.help),
     ];
-  }, [commands, notePath, links.graph, links.ready, workspace]);
+  }, [simple, commands, notePath, links.graph, links.ready, workspace]);
 
   /** What the editor reports chosen: a `/` tool, or one of its own extras. */
   const runEditorAction = useCallback(
@@ -6799,7 +6831,11 @@ export function EditorWorkspace() {
                     onClose={() => setExplainingPath(null)}
                   />
                 ) : note ? (
-                  <div lang={language ?? undefined} className="contents">
+                  <div
+                    lang={language ?? undefined}
+                    data-lecture={lecture ? "" : undefined}
+                    className="contents"
+                  >
                     <MarkdownEditor
                       key={opened ? `${note.id}:unlocked` : `${note.id}:${replacements}`}
                       readOnly={noteLocked}

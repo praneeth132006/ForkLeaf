@@ -1869,6 +1869,11 @@ html[data-text-size="larger"] {
   --fl-reading-scale: 1.35;
 }
 
+/* Read from the back of a room, whatever size was chosen for the desk. */
+[data-lecture] {
+  --fl-reading-scale: 2;
+}
+
 html[data-ui-size="large"] .text-\[11px\] {
   font-size: 12.5px;
 }

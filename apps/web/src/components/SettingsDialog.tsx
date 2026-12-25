@@ -22,6 +22,7 @@ import {
   writeRemoteChoice,
 } from "@/lib/remote-pictures";
 import { onPrivateMode, privateMode, setPrivateMode } from "@/lib/private-mode";
+import { onSimpleMode, setSimpleMode, simpleMode } from "@/lib/simple-mode";
 import { journalFolder, setNoteFolder, templateFolder } from "@/lib/templates";
 
 /**
@@ -71,6 +72,7 @@ export function SettingsDialog({
     useSyncExternalStore(onRemoteChoice, readRemoteChoice, () => ""),
   );
   const hushed = useSyncExternalStore(onPrivateMode, privateMode, () => false);
+  const simple = useSyncExternalStore(onSimpleMode, simpleMode, () => false);
   const [scheduler, setScheduler] = useState<Scheduler>(readScheduler);
   const [places, setPlaces] = useState({ templates: templateFolder(), journal: journalFolder() });
   const choosePlace = (which: "templates" | "journal", folder: string) => {
@@ -126,6 +128,11 @@ export function SettingsDialog({
             value={uiSize}
             options={DISPLAY_SIZES}
             onChange={(value) => writeDisplaySize("uiSize", value as DisplaySize)}
+          />
+          <Toggle
+            label="Simple mode: keep GitHub, code and study tools out of the menus. Searching still finds them"
+            on={simple}
+            onChange={() => setSimpleMode(!simple)}
           />
         </Section>
 
