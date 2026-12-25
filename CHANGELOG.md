@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Other languages
+
+Claims, Explain it back and Ask understand Spanish, French, German, Portuguese, Italian, Dutch, Hindi, Chinese and Japanese as well as English.
+
 ### Very long tables
 
 Typing in a table of thousands of rows is about three times as fast, and the pause after you stop is shorter.

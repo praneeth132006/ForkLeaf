@@ -1,6 +1,7 @@
 import { splitSentences } from "@forkleaf/markdown-engine";
 import { terms } from "@/lib/ask";
 import { plainText } from "@/lib/mind";
+import { ASSERTS_ELSEWHERE, HEDGED_ELSEWHERE, isShortWord, wordsOf } from "@/lib/words";
 
 /**
  * The claim checker: which sentences in a note nothing else in the notebook backs.
@@ -53,19 +54,20 @@ const MIN_MATCHED = 3;
 
 const numbersIn = (text: string) =>
   new Set((text.match(NUMBER) ?? []).map((number) => number.replace(/,/g, "")));
-const keyTerms = (text: string) => [...new Set(terms(text).filter((term) => term.length >= 3))];
+const keyTerms = (text: string) => [...new Set(terms(text).filter((term) => !isShortWord(term)))];
 
 /** Sentences of prose, split where one ends and the next begins. */
 export const sentencesIn = splitSentences;
 
 export function isClaim(sentence: string): boolean {
   const text = sentence.trim();
-  if (!text || text.endsWith("?") || text.endsWith(":")) return false;
+  if (!text || /[?？]$/.test(text) || text.endsWith(":")) return false;
   // Already cites something: a link, a wikilink, a footnote.
   if (/https?:\/\/|\]\(|\[\[|\[\^/.test(text)) return false;
-  if (text.split(/\s+/).length < MIN_WORDS) return false;
+  if (wordsOf(text).length < MIN_WORDS) return false;
   if (/^(i|we|you|let's|todo|note to self)\b/i.test(text) || HEDGED.test(text)) return false;
-  return /\d/.test(text) || ASSERTS.test(text);
+  if (HEDGED_ELSEWHERE.test(text)) return false;
+  return /\d/.test(text) || ASSERTS.test(text) || ASSERTS_ELSEWHERE.test(text);
 }
 
 /** Every passage in the notebook that could back a claim, indexed by word. */

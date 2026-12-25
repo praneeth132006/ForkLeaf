@@ -57,7 +57,9 @@ export function ClaimsBar({
             {open ? "Hide the list" : "Show the list"}
           </button>
         )}
-        <span>Understands English sentences.</span>
+        <span title="English, Spanish, French, German, Portuguese, Italian, Dutch, Hindi, Chinese and Japanese">
+          Understands ten languages.
+        </span>
         <button type="button" onClick={onStop} className={`${quiet} ml-auto`}>
           Stop checking
         </button>

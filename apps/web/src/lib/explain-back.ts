@@ -1,6 +1,7 @@
 import { splitSentences } from "@forkleaf/markdown-engine";
 import { terms } from "@/lib/ask";
 import { plainText } from "@/lib/mind";
+import { isShortWord, wordsOf } from "@/lib/words";
 
 /**
  * Explain it back: what a written recollection of a note got, and what it left out.
@@ -47,7 +48,6 @@ export interface RecallReport {
 const REMEMBERED = 0.6;
 const PARTLY = 0.3;
 const IN_NOTE = 0.5;
-const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
 const FENCE = /^\s*(```|~~~)/;
 
 const split = splitSentences;
@@ -122,7 +122,7 @@ const CONNECTIVE = new Set(
 
 /** The meaning-carrying words of a sentence, stemmed, each once. */
 const keyTerms = (text: string) => [
-  ...new Set(terms(text).filter((term) => term.length >= 3 && !CONNECTIVE.has(term))),
+  ...new Set(terms(text).filter((term) => !isShortWord(term) && !CONNECTIVE.has(term))),
 ];
 
 /** True when a term is in the set, or shares a long stem with one that is. */
@@ -155,11 +155,10 @@ export function compareRecall(note: string, attempt: string): RecallReport {
     // A sentence about 34 has not been remembered by somebody who said 100.
     const figureLost = figures.some((figure) => !saidFigures.has(figure));
     const missing: string[] = [];
-    for (const word of text.match(WORD) ?? []) {
+    for (const word of wordsOf(text)) {
       const [term] = terms(word);
-      if (!term || term.length < 3 || CONNECTIVE.has(term) || recalled(term, recalledTerms)) {
-        continue;
-      }
+      // `key` leaves out what is common in the sentence's own language.
+      if (!term || !key.includes(term) || recalled(term, recalledTerms)) continue;
       const lower = word.toLowerCase();
       if (!missing.includes(lower)) missing.push(lower);
     }
