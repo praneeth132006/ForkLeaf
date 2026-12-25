@@ -260,6 +260,7 @@ import { EditorRightPanel } from "@/components/EditorRightPanel";
 import { AssistantPanel } from "@/components/AssistantPanel";
 import { Walkthrough } from "@/components/Walkthrough";
 import { useWalkthrough } from "@/hooks/useWalkthrough";
+import { SAMPLE_NOTE, SAMPLE_TITLE } from "@/lib/sample-note";
 import { walkthroughSteps } from "@/lib/walkthrough";
 import { ConversationPanel } from "@/components/ConversationPanel";
 import { SidePanelTabs, type SideView } from "@/components/SidePanelTabs";
@@ -3069,7 +3070,15 @@ export function EditorWorkspace() {
     router.replace("/editor");
   }, [askedForNew, notebookLoading, router]);
 
+  /** A note to look around in. Only ever added to a notebook with none. */
+  const openSample = async () => {
+    await notebook.createNote(SAMPLE_TITLE, "", SAMPLE_NOTE);
+  };
   const { touring, startTour, closeTour } = useWalkthrough({
+    prepare: async () => {
+      // Never into a repository without being asked: there it is a commit.
+      if (!note && workspace?.isLocal && notebook.tree.length === 0) await openSample();
+    },
     quiet: notebookLoading || saveKey !== "",
     workspaces: notebook.workspaces,
     loadNotes: loadNotesForSave,
@@ -6593,6 +6602,7 @@ export function EditorWorkspace() {
                   <EmptyState
                     onCreate={() => handleCreate("")}
                     onHelp={() => setDialog("help")}
+                    onSample={() => void openSample()}
                     hasNotes={notebook.tree.length > 0}
                   />
                 )}
@@ -6937,7 +6947,10 @@ export function EditorWorkspace() {
 
         {touring && !dialog && !prompt && (
           <Walkthrough
-            steps={walkthroughSteps({ local: workspace?.isLocal ?? true })}
+            steps={walkthroughSteps({
+              local: workspace?.isLocal ?? true,
+              touch: window.matchMedia?.("(hover: none)").matches ?? false,
+            })}
             onClose={closeTour}
           />
         )}
@@ -8134,21 +8147,23 @@ function IconButton({
 function EmptyState({
   onCreate,
   onHelp,
+  onSample,
   hasNotes,
 }: {
   onCreate: () => void;
   onHelp: () => void;
+  onSample: () => void;
   hasNotes: boolean;
 }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
       <h2 className="mb-2 text-xl font-semibold tracking-tight text-[var(--fl-text)]">
-        {hasNotes ? "Pick a note to start" : "Your notebook is empty"}
+        {hasNotes ? "Pick a note to start" : "Write your first note"}
       </h2>
       <p className="mb-6 max-w-sm text-[14px] leading-relaxed text-[var(--fl-muted)]">
         {hasNotes
           ? "Choose something from the sidebar, or start something new."
-          : "Create your first note. It saves to this device instantly, and to your GitHub repository once you connect one."}
+          : "It is saved on this device as you type. No account needed, and you can connect GitHub for a backup whenever you like."}
       </p>
       <div className="flex flex-wrap items-center justify-center gap-2">
         <button
@@ -8159,6 +8174,11 @@ function EmptyState({
         >
           New note
         </button>
+        {!hasNotes && (
+          <button type="button" onClick={onSample} className="fl-btn fl-btn-ghost !py-2.5">
+            Look at an example
+          </button>
+        )}
         <button type="button" onClick={onHelp} className="fl-btn fl-btn-ghost !py-2.5">
           How does this work?
         </button>

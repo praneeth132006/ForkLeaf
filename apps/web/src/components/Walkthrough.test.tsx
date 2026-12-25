@@ -50,6 +50,18 @@ describe("Walkthrough", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("stays on the screen when the window changes size", () => {
+    show();
+    const card = () => screen.getByRole("heading").closest<HTMLElement>(".fixed.rounded-2xl")!;
+    const before = parseFloat(card().style.left);
+    vi.stubGlobal("innerWidth", 390);
+    fireEvent(window, new Event("resize"));
+    const left = parseFloat(card().style.left);
+    expect(left).toBeLessThan(before);
+    expect(left + 330).toBeLessThanOrEqual(390);
+    vi.unstubAllGlobals();
+  });
+
   it("works from the keyboard", () => {
     const onClose = show();
     expect(document.activeElement?.textContent).toBe("Show me");

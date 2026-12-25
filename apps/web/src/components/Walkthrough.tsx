@@ -30,6 +30,8 @@ export function Walkthrough({
   const [index, setIndex] = useState(0);
   const [spot, setSpot] = useState<DOMRect | null>(null);
   const [height, setHeight] = useState(200);
+  // A turned phone or a resized window moves a card that points at nothing too.
+  const [screen, setScreen] = useState("");
   const cardRef = useRef<HTMLDivElement | null>(null);
   const nextRef = useRef<HTMLButtonElement | null>(null);
 
@@ -49,6 +51,7 @@ export function Walkthrough({
     const measure = () => {
       setSpot((step?.target && find(step.target)?.getBoundingClientRect()) || null);
       setHeight(cardRef.current?.offsetHeight || 200);
+      setScreen(`${window.innerWidth}x${window.innerHeight}`);
     };
     measure();
     window.addEventListener("resize", measure);
@@ -81,7 +84,8 @@ export function Walkthrough({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [go, onClose]);
 
-  const place = useMemo(() => placeCard(spot, height), [spot, height]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `screen` is read from the window
+  const place = useMemo(() => placeCard(spot, height), [spot, height, screen]);
   if (!step) return null;
 
   return (

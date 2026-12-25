@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Note, Workspace } from "@forkleaf/types";
 import { isNewcomer, markWalkthroughSeen, walkthroughSeen } from "@/lib/walkthrough";
 
@@ -15,12 +15,24 @@ export function useWalkthrough({
   quiet,
   workspaces,
   loadNotes,
+  prepare,
 }: {
   quiet: boolean;
   workspaces: readonly Workspace[];
   loadNotes: () => Promise<Note[]>;
+  /** Puts a note on screen for the tour to point at, when there is none. */
+  prepare: () => Promise<void>;
 }) {
   const [touring, setTouring] = useState(false);
+  const ready = useRef(prepare);
+  useEffect(() => {
+    ready.current = prepare;
+  });
+  const begin = useCallback(async () => {
+    // A tour with nothing to point at is still better than none.
+    await ready.current().catch(() => undefined);
+    setTouring(true);
+  }, []);
 
   useEffect(() => {
     if (quiet || walkthroughSeen()) return;
@@ -29,7 +41,7 @@ export function useWalkthrough({
     const timer = window.setTimeout(() => {
       void loadNotes().then((notes) => {
         if (!live) return;
-        if (isNewcomer(workspaces, notes, Date.now())) setTouring(true);
+        if (isNewcomer(workspaces, notes, Date.now())) void begin();
         else markWalkthroughSeen();
       });
     }, 600);
@@ -37,9 +49,9 @@ export function useWalkthrough({
       live = false;
       window.clearTimeout(timer);
     };
-  }, [quiet, loadNotes, workspaces]);
+  }, [quiet, loadNotes, workspaces, begin]);
 
-  const startTour = useCallback(() => setTouring(true), []);
+  const startTour = useCallback(() => void begin(), [begin]);
   const closeTour = useCallback(() => {
     markWalkthroughSeen();
     setTouring(false);

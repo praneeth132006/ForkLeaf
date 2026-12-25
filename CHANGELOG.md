@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### The tour
+
+Somebody new gets an example note to look around in. On a phone the tour talks about tapping, and its card stays on screen when you turn it.
+
 ### Is it backed up?
 
 The status bar, dashboard and profile say “Saved on this device, not backed up” or “Everything is on GitHub”, and count notes that live only on this device.
