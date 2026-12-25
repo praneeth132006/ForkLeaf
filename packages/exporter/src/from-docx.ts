@@ -311,6 +311,9 @@ function paragraph(node: Element, book: Book): Block | null {
     const counted = format ? !["bullet", "none"].includes(format) : /list number/.test(style);
     return { kind: "item", text, level, marker: counted ? "1." : "-" };
   }
+  // TextEdit, and people in a hurry, type the bullet instead of making a list.
+  const typed = /^[•◦▪‣]\s+/.exec(text);
+  if (typed) return { kind: "item", text: text.slice(typed[0].length), level: 0, marker: "-" };
   if (/\bquote\b|block text/.test(style)) return { kind: "quote", text };
   return { kind: "text", text: text.split("\n").map(guardStart).join("\n") };
 }

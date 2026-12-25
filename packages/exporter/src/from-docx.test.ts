@@ -59,6 +59,12 @@ it("nests lists under what they belong to", async () => {
   );
 });
 
+it("makes a list of bullets somebody typed", async () => {
+  const typed = `<w:r><w:tab/><w:t>•</w:t><w:tab/></w:r>${run("Beans")}`;
+  const { markdown } = await fromDocx(await word(p(typed) + p(run("• Peas"))));
+  expect(markdown.trim()).toBe("- Beans\n- Peas");
+});
+
 it("reads checkboxes, quotes, code and tables", async () => {
   const cell = (text: string, looks = "") =>
     `<w:tc><w:tcPr>${looks}</w:tcPr>${p(run(text))}</w:tc>`;
