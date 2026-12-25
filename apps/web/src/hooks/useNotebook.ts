@@ -1,6 +1,8 @@
 "use client";
 
 import { forgetVisits } from "@/lib/note-memory";
+import { isEncrypted } from "@/lib/encryption";
+import { forgetVersions, moveVersions } from "@/lib/versions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { track } from "@/lib/firebase/analytics";
 import {
@@ -1434,9 +1436,19 @@ export function useNotebook(request: NotebookRequest = {}) {
   const forgetDeleted = useCallback(
     async (ids: readonly string[]) => {
       const workspace = state.activeWorkspace;
-      if (workspace) await repoRef.current?.bin.forget(workspace.id, ids);
+      if (!workspace) return;
+      const gone = (await repoRef.current?.bin.list(workspace.id)) ?? [];
+      await repoRef.current?.bin.forget(workspace.id, ids);
+      // Gone for good means its earlier versions too, unless a new note has
+      // the name by now.
+      const here = new Set(collectPaths(state.tree));
+      for (const { id, path } of gone) {
+        if (ids.includes(id) && !here.has(path)) {
+          await forgetVersions(workspace.id, path).catch(() => undefined);
+        }
+      }
     },
-    [state.activeWorkspace],
+    [state.activeWorkspace, state.tree],
   );
 
   const deleteNote = useCallback(async (note: Note) => deleteNoteAt(note.path), [deleteNoteAt]);
@@ -1451,6 +1463,9 @@ export function useNotebook(request: NotebookRequest = {}) {
       const notes = repoRef.current;
       const workspace = stateRef.current.activeWorkspace;
       if (!notes || !workspace) return 0;
+      for (const [from, to] of moved) {
+        void moveVersions(workspace.id, from, to).catch(() => undefined);
+      }
       const open = stateRef.current.openNotes;
       const changed = await notes
         .retargetLinks(workspace.id, moved, paths, open)
@@ -1999,6 +2014,7 @@ export function useNotebook(request: NotebookRequest = {}) {
       if (!notes) return;
 
       await notes.removeWorkspace(id);
+      void forgetVersions(id).catch(() => undefined);
       if (gatewayRef.current instanceof GitHubGateway) gatewayRef.current.unregister(id);
 
       const remaining = state.workspaces.filter((w) => w.id !== id);
@@ -2287,6 +2303,7 @@ export function useNotebook(request: NotebookRequest = {}) {
       if (!note) return false;
 
       const saved = await persist(notes, note, content, frontmatter);
+      if (isEncrypted(content)) await forgetVersions(workspace.id, path).catch(() => undefined);
       patchOpenNote(path, { content, frontmatter: saved.frontmatter, dirty: true });
       return true;
     },

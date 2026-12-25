@@ -54,6 +54,8 @@ const GROUPS: Record<string, readonly string[]> = {
     "open-pdf",
     "canvas-new",
     "recently-deleted",
+    "versions",
+    "storage",
     "deleted",
     "freshness",
     "contradictions",

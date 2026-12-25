@@ -23,7 +23,7 @@ export async function eraseLocalData(reload = () => location.assign("/editor")):
 }
 
 async function databases(): Promise<string[]> {
-  const names = new Set(["forkleaf"]);
+  const names = new Set(["forkleaf", "forkleaf-versions"]);
   try {
     for (const { name } of await indexedDB.databases()) if (name) names.add(name);
   } catch {

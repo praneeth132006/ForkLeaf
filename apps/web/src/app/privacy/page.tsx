@@ -168,7 +168,8 @@ export default function PrivacyPage() {
         </P>
         <P>
           Preferences such as your theme choice are kept in <Code>localStorage</Code> on your device
-          and are never sent to us.
+          and are never sent to us. So are earlier versions of your notes and the notes you deleted,
+          for 30 days.
         </P>
 
         <H2 id="processors">6. Who else is involved</H2>
@@ -272,7 +273,9 @@ export default function PrivacyPage() {
             your data in your account; we cannot delete it for you.
           </li>
           <li>
-            <strong>Notes in your browser</strong> — clear site data for this domain.
+            <strong>Notes in your browser</strong> — ⌘K → “Erase everything on this device”, or
+            clear site data for this domain. Both also remove earlier versions and deleted notes,
+            which otherwise stay in this browser for 30 days.
           </li>
           <li>
             <strong>Your session</strong> — sign out, then revoke ForkLeaf at{" "}

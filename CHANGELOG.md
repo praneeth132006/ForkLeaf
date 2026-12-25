@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Earlier versions
+
+Every note keeps how it read before, in this browser, for 30 days and without GitHub. ⌘K → “Earlier versions of this note” shows what changed and puts one back. Erasing, encrypting or deleting a note for good removes them.
+
 ### Sharing
 
 On a phone, Export has “Share as text…”, which sends a note to any other app.

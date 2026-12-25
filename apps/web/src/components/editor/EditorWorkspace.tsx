@@ -294,6 +294,9 @@ import { Dialog } from "@/components/Dialog";
 import { PromptDialog, type PromptRequest } from "@/components/PromptDialog";
 import { CommandPalette, type Command } from "@/components/CommandPalette";
 import { SettingsDialog } from "@/components/SettingsDialog";
+import { VersionsDialog } from "@/components/VersionsDialog";
+import { useVersions } from "@/hooks/useVersions";
+import { keepVersion, versionsOf } from "@/lib/versions";
 import { finishCommands } from "@/lib/command-list";
 import { StorageBlocked } from "@/components/StorageBlocked";
 import { BootScreen } from "@/components/BootScreen";
@@ -766,6 +769,8 @@ export function EditorWorkspace() {
     | "decisions"
     | "deleted"
     | "recently-deleted"
+    | "versions"
+    | "storage"
     | "graph"
     | "folder-views"
     | "flashcards"
@@ -862,6 +867,27 @@ export function EditorWorkspace() {
   const [encryptedFolders, setEncryptedFolders] = useState<Record<string, string[]>>({});
   const sealed = note ? isEncrypted(note.content) : false;
   const opened = encrypted.openedFor(note);
+
+  /**
+   * Counts texts put in place of an open note's own. The editor ignores a text
+   * it wrote itself not long ago, taking it for a late echo, so an earlier
+   * version put back needs an editor that starts from it.
+   */
+  const [replacements, setReplacements] = useState(0);
+  const { replaceNoteContent } = notebook;
+  const replaceText = useCallback(
+    (path: string, content: string) => {
+      setReplacements((count) => count + 1);
+      return replaceNoteContent(path, content);
+    },
+    [replaceNoteContent],
+  );
+  useVersions(
+    notebook.activeWorkspace?.id ?? null,
+    note?.path ?? null,
+    note?.content ?? null,
+    sealed,
+  );
 
   // Left alone, open notes lock themselves, and so does this person's key.
   const { lockAll } = encrypted;
@@ -2693,7 +2719,7 @@ export function EditorWorkspace() {
   const adoptFile = useCallback(
     async (file: LocalFile, existingNotePath: string | null): Promise<string | null> => {
       if (existingNotePath) {
-        await notebook.replaceNoteContent(existingNotePath, file.text);
+        await replaceText(existingNotePath, file.text);
         notebook.openNote(existingNotePath);
         return existingNotePath;
       }
@@ -2723,7 +2749,7 @@ export function EditorWorkspace() {
         });
       });
     },
-    [notebook, currentFolder],
+    [notebook, currentFolder, replaceText],
   );
 
   const localFiles = useLocalFiles(adoptFile, openLocalPdf);
@@ -4531,6 +4557,16 @@ export function EditorWorkspace() {
         keywords: "restore undelete recover deleted removed trash bin lost undo",
         run: () => setDialog("recently-deleted"),
       });
+      if (note && !sealed) {
+        list.push({
+          id: "versions",
+          label: "Earlier versions of this note",
+          group: "Notes",
+          hint: "How it read before, kept in this browser, and a way back",
+          keywords: "history undo restore previous version revert changes diff recover",
+          run: () => setDialog("versions"),
+        });
+      }
       list.push({
         id: "freshness",
         label: "Check which of my notes have gone stale",
@@ -6579,7 +6615,7 @@ export function EditorWorkspace() {
                   />
                 ) : note ? (
                   <MarkdownEditor
-                    key={opened ? `${note.id}:unlocked` : note.id}
+                    key={opened ? `${note.id}:unlocked` : `${note.id}:${replacements}`}
                     readOnly={noteLocked}
                     extraActions={editorExtras}
                     onExtraAction={runEditorAction}
@@ -7935,6 +7971,27 @@ export function EditorWorkspace() {
               setDialog(null);
               notebook.openNote(path);
             }}
+          />
+        )}
+
+        {openDialog === "versions" && workspace && note && !sealed && (
+          <VersionsDialog
+            current={note.content}
+            load={() => versionsOf(workspace.id, note.path)}
+            onRestore={(content) => {
+              setDialog(null);
+              if (noteLocked) {
+                setNotice("This note is locked against changes. Unlock it first.");
+                return;
+              }
+              // What is replaced becomes a version too, so this can be undone.
+              void keepVersion(workspace.id, note.path, note.content)
+                .catch(() => undefined)
+                .then(() => replaceText(note.path, content))
+                .then(() => setNotice("Put back. The text it replaced is in Earlier versions."));
+            }}
+            onClose={() => setDialog(null)}
+            {...(workspace.isLocal ? {} : { onGitHub: () => setDialog("history") })}
           />
         )}
 

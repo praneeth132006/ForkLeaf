@@ -663,6 +663,14 @@ export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
         tags: ["new"],
       },
       {
+        id: "versions",
+        title: "Earlier versions",
+        summary:
+          "How a note read before, kept in this browser for 30 days, compared with now and put back in one click.",
+        how: "⌘K → Earlier versions of this note",
+        tags: ["new"],
+      },
+      {
         id: "deleted",
         title: "Bring back a deleted note",
         summary:
