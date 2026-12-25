@@ -5042,9 +5042,9 @@ export function EditorWorkspace() {
       }
       list.push({
         id: "ai-receipts",
-        label: "See what the AI has read",
+        label: "See what left this device",
         group: "Notes",
-        hint: "Every note and question this browser sent to a model, and where it went",
+        hint: "Every note and question sent to an AI model, and where else anything goes",
         keywords: "ai receipts privacy log audit sent model assistant claude openai gemini data",
         run: () => setDialog("receipts"),
       });
@@ -7525,6 +7525,11 @@ export function EditorWorkspace() {
 
         {openDialog === "receipts" && (
           <ReceiptsDialog
+            savedTo={
+              workspace && !workspace.isLocal
+                ? `${workspace.repo.owner}/${workspace.repo.repo}`
+                : null
+            }
             onClose={() => setDialog(null)}
             onOpenNote={(path) => {
               setDialog(null);

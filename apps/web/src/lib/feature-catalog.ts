@@ -347,7 +347,7 @@ export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
       },
       {
         id: "ai-receipts",
-        title: "What the AI has read",
+        title: "What left this device",
         summary:
           "A receipt for every send from this browser to a model: when, which provider and model, which note and how much of it, and what was asked. Kept on this device; the note's text is never stored in it.",
         how: "⌘K → See what the AI has read, or Receipts in the assistant",
@@ -668,6 +668,49 @@ export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
         summary:
           "How a note read before, kept in this browser for 30 days, compared with now and put back in one click.",
         how: "⌘K → Earlier versions of this note",
+        tags: ["new"],
+      },
+      {
+        id: "split-note",
+        title: "Split a long note",
+        summary: "Each section becomes a note of its own, linked from where it was.",
+        how: "⌘K → Split this note by its headings",
+        tags: ["new"],
+      },
+      {
+        id: "dataview",
+        title: "Live tables from your notes",
+        summary:
+          "A dataview block with TABLE, LIST or TASK shows what matches, as Obsidian’s does.",
+        how: "Write a code block with the language dataview",
+        tags: ["new"],
+      },
+      {
+        id: "bibliography",
+        title: "References from BibTeX",
+        summary: "[@key] becomes a numbered note, with the reference at the end.",
+        how: "⌘K → Add references from BibTeX",
+        tags: ["new"],
+      },
+      {
+        id: "private-mode",
+        title: "Private mode",
+        summary: "One switch that stops AI, visit counting and pictures from other sites.",
+        how: "⌘K → Turn private mode on",
+        tags: ["new"],
+      },
+      {
+        id: "simple-mode",
+        title: "Simple mode",
+        summary: "Keeps GitHub, code and study tools out of the menus. Searching still finds them.",
+        how: "⌘K → Simple mode",
+        tags: ["new"],
+      },
+      {
+        id: "lecture",
+        title: "Lecture view",
+        summary: "Just the note, in type that can be read from the back of a room.",
+        how: "⌘K → Lecture view",
         tags: ["new"],
       },
       {

@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { analyticsAllowed } from "@/lib/analytics-consent";
+import { privateMode } from "@/lib/private-mode";
+import { parseRemoteChoice, readRemoteChoice } from "@/lib/remote-pictures";
 import { Dialog } from "@/components/Dialog";
 import {
   RECEIPTS_KEY,
@@ -21,6 +24,8 @@ import {
 export interface ReceiptsDialogProps {
   onClose: () => void;
   onOpenNote?: (path: string) => void;
+  /** The repository these notes are saved to, or null when they stay here. */
+  savedTo?: string | null;
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -32,7 +37,42 @@ function time(at: string): string {
     : date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 }
 
-export function ReceiptsDialog({ onClose, onOpenNote }: ReceiptsDialogProps) {
+/** The other ways out, as they are set right now. */
+function OtherWays({ savedTo }: { savedTo: string | null }) {
+  const hushed = privateMode();
+  const pictures = parseRemoteChoice(readRemoteChoice());
+  const rows: [string, string][] = [
+    ["Your notes", savedTo ? `Saved to ${savedTo} on GitHub` : "Kept in this browser only"],
+    [
+      "Pictures on other sites",
+      hushed
+        ? "Not asked for: private mode is on"
+        : pictures.always
+          ? "Always asked for, so those sites can see when you open a note"
+          : pictures.hosts.length > 0
+            ? `Asked for from ${pictures.hosts.join(", ")}`
+            : "Not asked for until you say so",
+    ],
+    [
+      "Counting visits",
+      analyticsAllowed()
+        ? "On: which features are used, never note names or text"
+        : "Off: nothing is counted",
+    ],
+  ];
+  return (
+    <dl className="grid gap-x-4 gap-y-1.5 rounded-xl border border-[var(--fl-border)] p-3 text-[var(--fl-text)] sm:grid-cols-[max-content_1fr]">
+      {rows.map(([what, where]) => (
+        <Fragment key={what}>
+          <dt className="text-[var(--fl-muted)]">{what}</dt>
+          <dd>{where}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
+
+export function ReceiptsDialog({ onClose, onOpenNote, savedTo }: ReceiptsDialogProps) {
   const [receipts, setReceipts] = useState<Receipt[]>(readReceipts);
   const [confirming, setConfirming] = useState(false);
 
@@ -51,12 +91,14 @@ export function ReceiptsDialog({ onClose, onOpenNote }: ReceiptsDialogProps) {
 
   return (
     <Dialog
-      title="What the AI has read"
-      subtitle="Every time this browser sent a note or a question to a model"
+      title="What left this device"
+      subtitle="Every note or question sent to an AI model, and where else anything goes"
       onClose={onClose}
       wide
     >
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto text-[13px]">
+        {savedTo !== undefined && <OtherWays savedTo={savedTo} />}
+        <h3 className="text-[14px] font-semibold text-[var(--fl-text)]">Sent to an AI model</h3>
         {receipts.length === 0 ? (
           <p className="text-[var(--fl-muted)]">
             Nothing has been sent from this browser. When the assistant or the flashcards send a

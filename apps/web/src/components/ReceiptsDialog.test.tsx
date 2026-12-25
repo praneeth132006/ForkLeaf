@@ -59,3 +59,14 @@ describe("ReceiptsDialog", () => {
     expect(screen.getByText(/Nothing has been sent/)).toBeTruthy();
   });
 });
+
+it("says where else anything goes, as it is set now", () => {
+  const { rerender } = render(<ReceiptsDialog onClose={vi.fn()} savedTo="ana/notes" />);
+  expect(screen.getByText("Saved to ana/notes on GitHub")).toBeTruthy();
+  expect(screen.getByText("Not asked for until you say so")).toBeTruthy();
+  expect(screen.getByText("Off: nothing is counted")).toBeTruthy();
+  store.set("forkleaf:remote-pictures", JSON.stringify({ always: false, hosts: ["x.org"] }));
+  rerender(<ReceiptsDialog onClose={vi.fn()} savedTo={null} />);
+  expect(screen.getByText("Asked for from x.org")).toBeTruthy();
+  expect(screen.getByText("Kept in this browser only")).toBeTruthy();
+});
