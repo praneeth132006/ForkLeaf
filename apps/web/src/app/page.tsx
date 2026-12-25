@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { githubOAuthConfigured } from "@/lib/session";
+import { SITE_DESCRIPTION } from "@/lib/site";
 import { HomeError } from "@/components/landing/HomeError";
 import { Nav } from "@/components/landing/Nav";
 import { Hero } from "@/components/landing/Hero";
@@ -22,8 +23,7 @@ import {
 
 export const metadata = {
   title: { absolute: "ForkLeaf — Markdown notes stored in your own GitHub repo" },
-  description:
-    "A local-first Markdown workspace whose storage is a GitHub repository you own. Wikilinks, backlinks, full-text search, a visual Mermaid studio, offline editing and PDF/Word/HTML export — over plain .md files, with real commit history and no lock-in. Free and open source.",
+  description: SITE_DESCRIPTION,
   alternates: { canonical: "/" },
 };
 

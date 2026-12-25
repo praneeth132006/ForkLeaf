@@ -6,7 +6,7 @@ import { FEATURE_CATEGORIES, allFeatures } from "@/lib/feature-catalog";
 export const metadata = {
   title: "Features",
   description:
-    "Everything ForkLeaf does: writing, linking, flashcards, boards, saving from the web, reading papers, diagrams, history and publishing — all as plain files in your own GitHub repository.",
+    "Everything ForkLeaf does: writing, linking, flashcards, boards, saving from the web, reading papers, diagrams, history and publishing.",
   alternates: { canonical: "/features" },
 };
 

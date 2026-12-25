@@ -153,7 +153,7 @@ export const COMPETITORS: readonly Competitor[] = [
     name: "Obsidian",
     title: "ForkLeaf vs Obsidian — an Obsidian alternative with free GitHub sync",
     description:
-      "ForkLeaf and Obsidian both keep notes as plain Markdown with [[wikilinks]]. ForkLeaf syncs through a GitHub repository you own — free, with every save a git commit — and runs in any browser with nothing to install.",
+      "Both keep notes as plain Markdown with [[wikilinks]]. ForkLeaf syncs free through a GitHub repository you own and runs in any browser.",
     verdict:
       "Both keep your notes as Markdown files you own. Obsidian keeps them in a folder on each device and sells sync as an add-on; ForkLeaf keeps them in a GitHub repository, so sync, history and publishing come from git — free, and in any browser.",
     pickThemIf: [
@@ -170,7 +170,7 @@ export const COMPETITORS: readonly Competitor[] = [
     ],
     switching: [
       "Open ForkLeaf and sign in with GitHub, then create or connect the repository your notes will live in.",
-      "⌘K → Import notes from Obsidian or Notion, choose Obsidian vault, and pick the vault folder.",
+      "⌘K → Import Markdown files, choose Obsidian vault, and pick the vault folder.",
       "Folders and front matter come across as they are; ![[picture.png]] embeds become ordinary images and .obsidian and .trash are left behind.",
       "Your [[wikilinks]] keep working — it is the dialect ForkLeaf speaks natively — and the files still open in Obsidian afterwards.",
     ],
@@ -198,7 +198,7 @@ export const COMPETITORS: readonly Competitor[] = [
     name: "Notion",
     title: "ForkLeaf vs Notion — a Notion alternative where you own the files",
     description:
-      "Notion stores pages as blocks in its own database. ForkLeaf stores every note as a Markdown file in a GitHub repository you own — offline-first, with real git history, free and open source.",
+      "Notion keeps pages in its own database. ForkLeaf keeps every note as a Markdown file in a GitHub repository you own: free, open source and offline.",
     verdict:
       "Notion is an excellent shared workspace whose pages live in Notion's database. ForkLeaf is a notebook whose pages are Markdown files in your own GitHub repository — readable without ForkLeaf, versioned by git, and yours if the app ever goes away.",
     pickThemIf: [
@@ -216,7 +216,7 @@ export const COMPETITORS: readonly Competitor[] = [
     switching: [
       "In Notion: Settings → Export all workspace content → Markdown & CSV, then unzip the export.",
       "Open ForkLeaf, sign in with GitHub and choose the repository your notes will live in.",
-      "⌘K → Import notes from Obsidian or Notion, choose Notion export, and pick the unzipped folder.",
+      "⌘K → Import Markdown files, choose Notion export, and pick the unzipped folder.",
       "The long ids Notion adds to file names are removed and links are rewritten to match. Database tables (CSV) are skipped, and the import says so.",
     ],
     faq: [
@@ -243,7 +243,7 @@ export const COMPETITORS: readonly Competitor[] = [
     name: "Evernote",
     title: "ForkLeaf vs Evernote — a free, open-source Evernote alternative",
     description:
-      "Evernote keeps notes in its cloud and exports them as ENEX. ForkLeaf keeps every note as plain Markdown in a GitHub repository you own — free, open source, offline-first and with full version history.",
+      "Evernote keeps notes in its cloud. ForkLeaf keeps every note as plain Markdown in a GitHub repository you own: free, offline, with full history.",
     verdict:
       "Evernote keeps your notes in Evernote's cloud, and on the way out hands you an ENEX file. ForkLeaf never holds them at all: every note is a Markdown file in your own GitHub repository, free, with full history.",
     pickThemIf: [
@@ -281,7 +281,7 @@ export const COMPETITORS: readonly Competitor[] = [
     name: "OneNote",
     title: "ForkLeaf vs OneNote — Markdown notes instead of a proprietary notebook",
     description:
-      "OneNote stores notebooks in a proprietary format in OneDrive. ForkLeaf stores every note as plain Markdown in a GitHub repository you own, with wikilinks, Mermaid diagrams and real git history.",
+      "OneNote uses its own format in OneDrive. ForkLeaf keeps every note as plain Markdown in a GitHub repository you own, with links, diagrams and history.",
     verdict:
       "OneNote is a free-form canvas whose notebooks live in OneDrive in a format only OneNote reads. ForkLeaf is a Markdown notebook whose pages are plain files in your own GitHub repository.",
     pickThemIf: [
