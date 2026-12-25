@@ -609,6 +609,10 @@ describe("commit messages", () => {
     expect(describeChanges([change()])).toBe("update todo.md");
     expect(describeChanges([change({ baseSha: null })])).toBe("create todo.md");
     expect(describeChanges([change({ op: "delete" })])).toBe("delete todo.md");
+    const moved = (toPath: string) => describeChanges([change({ op: "rename", toPath })]);
+    expect(moved("done.md")).toBe("rename todo.md to done.md");
+    expect(moved("Home/todo.md")).toBe("move todo.md to Home");
+    expect(moved("todo.md")).toBe("move todo.md to the top folder");
   });
 
   it("summarises a batch", () => {
