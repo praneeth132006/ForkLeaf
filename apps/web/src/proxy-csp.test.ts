@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { config, policy } from "./proxy";
+import { NextRequest } from "next/server";
+import { ACTIVE_COOKIE } from "./lib/session-cookies";
+import { config, policy, proxy } from "./proxy";
 
 /** One directive's sources, split out of the header. */
 function directive(csp: string, name: string): string[] {
@@ -79,5 +81,18 @@ describe("which requests get the security headers", () => {
   it("does not let a request header opt out of them", () => {
     // `missing` or `has` here would hand the decision to whoever is asking.
     for (const rule of config.matcher) expect(Object.keys(rule)).toEqual(["source"]);
+  });
+});
+
+describe("the home page", () => {
+  const visit = (url: string, cookie = "") =>
+    proxy(new NextRequest(url, cookie ? { headers: { cookie } } : {})).headers.get("location");
+
+  it("sends somebody signed in to their notes, unless they asked for the page", () => {
+    const cookie = `${ACTIVE_COOKIE}=1`;
+    expect(visit("https://forkleaf.test/", cookie)).toBe("https://forkleaf.test/dashboard");
+    expect(visit("https://forkleaf.test/?home=1", cookie)).toBeNull();
+    expect(visit("https://forkleaf.test/?error=access_denied", cookie)).toBeNull();
+    expect(visit("https://forkleaf.test/")).toBeNull();
   });
 });

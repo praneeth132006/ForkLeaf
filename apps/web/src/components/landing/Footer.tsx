@@ -29,7 +29,6 @@ const COLUMNS = [
     heading: "Product",
     links: [
       { label: "Tour", href: "#tour" },
-      { label: "What it does", href: "#toolkit" },
       { label: "Features", href: "/features" },
       { label: "Changelog", href: "/changelog" },
       { label: "Where it fits", href: "#why" },

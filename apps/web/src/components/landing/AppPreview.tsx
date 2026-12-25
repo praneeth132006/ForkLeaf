@@ -87,7 +87,7 @@ const SCENES = [
     id: "publish",
     label: "Publish",
     caption: "Publish one note as a page, or export the lot.",
-    status: "Published to your repo · nothing on our servers",
+    status: "Published to your repo",
   },
 ] as const;
 

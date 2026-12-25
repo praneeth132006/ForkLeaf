@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { ACTIVE_COOKIE } from "@/lib/session-cookies";
 import { THEME_INIT_HASH } from "@/lib/theme-script-hash";
 
 /**
@@ -62,6 +63,18 @@ export function proxy(request: NextRequest): NextResponse {
   }
 
   const path = request.nextUrl.pathname;
+  // Somebody already signed in wants their notes, not the pitch. `?home=1`
+  // still shows it, and a sign-in that failed has something to say there.
+  const query = request.nextUrl.searchParams;
+  if (
+    path === "/" &&
+    request.cookies.has(ACTIVE_COOKIE) &&
+    !query.has("error") &&
+    query.get("home") !== "1"
+  ) {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
+  }
+
   const nonced = NONCED_ROUTES.some((route) => path === route || path.startsWith(`${route}/`));
   const nonce = nonced ? Buffer.from(crypto.randomUUID()).toString("base64") : null;
 

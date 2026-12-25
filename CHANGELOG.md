@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Faster public pages
+
+Every public page is made once and served from a cache. The home page is shorter: the full list of features is on its own page.
+
 ### Comparisons on a phone
 
 Each question shows every answer under it, instead of a table with columns off the screen.

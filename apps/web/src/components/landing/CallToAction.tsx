@@ -51,7 +51,7 @@ export function CallToAction({ githubAvailable }: { githubAvailable: boolean }) 
           </div>
 
           <p className="mt-4 text-[13px] text-[var(--fl-muted)]">
-            No card. No trial. Your notes never touch our servers.
+            No card. No trial. Your notes are never stored on our servers.
           </p>
         </div>
       </div>
