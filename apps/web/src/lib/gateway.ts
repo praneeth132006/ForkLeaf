@@ -941,6 +941,11 @@ export async function previewLink(url: string): Promise<LinkPreviewResult> {
   return call(`/api/link-preview?url=${encodeURIComponent(url)}`, { timeoutMs: 8_000 });
 }
 
+/** One reference as BibTeX, found by its DOI. */
+export async function lookUpReference(doi: string): Promise<{ bibtex: string }> {
+  return call(`/api/reference?doi=${encodeURIComponent(doi)}`, { timeoutMs: 15_000 });
+}
+
 // ─── Books ──────────────────────────────────────────────────────────────────
 
 /** One chapter, as the book's own record describes it. */

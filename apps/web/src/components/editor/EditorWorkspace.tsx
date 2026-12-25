@@ -23,6 +23,7 @@ import type {
 import {
   describeRepo,
   listChangesSince,
+  lookUpReference,
   readRepoFile,
   readSharedDeck,
   shareDeck,
@@ -4698,7 +4699,7 @@ export function EditorWorkspace() {
           },
           {
             id: "bibliography",
-            label: "Add references from BibTeX…",
+            label: "Add references from BibTeX or a DOI…",
             group: "Notes",
             hint: "Turns [@key] into numbered notes, with the references at the end",
             keywords:
@@ -8251,6 +8252,7 @@ export function EditorWorkspace() {
 
         {openDialog === "bibliography" && note && (
           <BibliographyDialog
+            {...(signedIn && !hushed ? { lookUp: lookUpReference } : {})}
             onClose={() => setDialog(null)}
             onAdd={(references) => {
               const made = withReferences(note.content, references);

@@ -4,6 +4,14 @@ export interface Reference {
   text: string;
 }
 
+/** The DOI in what somebody pasted: bare, as `doi:…`, or as a link. */
+export function readDoi(text: string): string | null {
+  const found = /^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)?(10\.\d{4,9}\/\S{1,200})$/i.exec(
+    text.trim(),
+  );
+  return found?.[1]?.replace(/[.,;]+$/, "") ?? null;
+}
+
 const ACCENTS: Record<string, string> = {
   "`": "\u0300",
   "'": "\u0301",

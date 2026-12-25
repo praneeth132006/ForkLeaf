@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### References by DOI
+
+Look a paper up by its DOI and its reference is filled in. Only the DOI is sent, by our server, and only when asked.
+
 ### A clearer import
 
 Before importing, see which lines will change and which links lead nowhere; an import can be paused; an Obsidian vault's own folders for templates and daily notes can be kept.
