@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Boards
+
+Any canvas can be read as a list: each card, its group and where its lines lead.
+
 ### References
 
 Add references from BibTeX: `[@key]` becomes a numbered note with the reference at the end.

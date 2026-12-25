@@ -250,3 +250,33 @@ describe("a canvas in the note", () => {
     });
   });
 });
+
+describe("any board as a list", () => {
+  it("reads cards by group, with where their lines lead", async () => {
+    const node = (id: string, type: string, extra: object) => ({
+      id,
+      type,
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 50,
+      ...extra,
+    });
+    const board = {
+      nodes: [
+        node("b", "text", { text: "Second", y: 400 }),
+        node("a", "text", { text: "First", x: 10, y: 10 }),
+        node("g", "group", { label: "Ideas", width: 300, height: 200 }),
+      ],
+      edges: [{ id: "e", fromNode: "a", toNode: "b" }],
+    };
+    await mount(`\`\`\`canvas\n${JSON.stringify(board)}\n\`\`\``);
+    fireEvent.click(await screen.findByRole("button", { name: "List" }));
+    expect(screen.getByRole("region", { name: "Ideas" }).textContent).toBe(
+      "IdeasFirstLeads to Second",
+    );
+    expect(screen.queryByTestId("canvas-viewport")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Map" }));
+    expect(screen.getByTestId("canvas-viewport")).toBeTruthy();
+  });
+});

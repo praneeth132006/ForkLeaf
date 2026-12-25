@@ -42,6 +42,7 @@ import {
   type NewNode,
   type View,
 } from "@forkleaf/markdown-engine";
+import { CanvasList } from "./CanvasList";
 import { ArgumentOutline } from "./ArgumentOutline";
 import { printHandout, saveBoard } from "./save-board";
 
@@ -268,6 +269,11 @@ export function CanvasBoard({
 
   const argument = useMemo(() => readArgumentBoard(canvas), [canvas]);
   const listing = mode === "list" && argument !== null;
+  /** Any other board as a list, when somebody asks for one. */
+  const plainList = chosen === "list" && argument === null;
+  const drawn = !listing && !plainList;
+
+  const shown = drawn ? "map" : "list";
 
   const focusBoard = () => rootRef.current?.focus({ preventScroll: true });
 
@@ -297,7 +303,7 @@ export function CanvasBoard({
     element.addEventListener("wheel", onWheel, { passive: false });
     return () => element.removeEventListener("wheel", onWheel);
     // The drawing area is a new element each time the map is shown.
-  }, [wheel, listing]);
+  }, [wheel, drawn]);
 
   // ── Delete, Enter and Escape, while the board has focus ────────────────
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -317,7 +323,7 @@ export function CanvasBoard({
       ArrowUp: [0, -1],
       ArrowDown: [0, 1],
     }[event.key];
-    if (arrow && !listing && !event.metaKey && !event.ctrlKey && !event.altKey) {
+    if (arrow && drawn && !event.metaKey && !event.ctrlKey && !event.altKey) {
       event.preventDefault();
       event.stopPropagation();
       const [dx, dy] = arrow as [number, number];
@@ -698,20 +704,20 @@ export function CanvasBoard({
       className="flex min-h-0 flex-1 flex-col gap-2 text-[13px] outline-none"
     >
       <div className="flex flex-wrap items-center gap-1.5">
-        {argument && (
+        {(argument || canvas.nodes.length > 0) && (
           <div
             role="group"
-            aria-label="Show the argument as"
+            aria-label={argument ? "Show the argument as" : "Show the board as"}
             className="mr-1 flex rounded-lg border border-[var(--fl-border)] p-0.5"
           >
             {(["map", "list"] as const).map((each) => (
               <button
                 key={each}
                 type="button"
-                aria-pressed={mode === each}
+                aria-pressed={shown === each}
                 onClick={() => setMode(each)}
                 className={`rounded-md px-2.5 py-0.5 text-[12.5px] ${
-                  mode === each
+                  shown === each
                     ? "bg-[var(--fl-elevated)] font-medium text-[var(--fl-text)]"
                     : "text-[var(--fl-muted)] hover:text-[var(--fl-text)]"
                 }`}
@@ -721,7 +727,7 @@ export function CanvasBoard({
             ))}
           </div>
         )}
-        {!readOnly && !listing && (
+        {!readOnly && drawn && (
           <>
             <button type="button" onClick={() => addText()} className={button}>
               Add card
@@ -877,7 +883,14 @@ export function CanvasBoard({
               })}
         />
       )}
-      {!listing && (
+      {plainList && (
+        <CanvasList
+          canvas={canvas}
+          {...(onOpenNote ? { onOpenNote } : {})}
+          {...(viewportClassName ? { className: viewportClassName } : {})}
+        />
+      )}
+      {drawn && (
         <div
           ref={viewportRef}
           data-testid="canvas-viewport"
@@ -1282,7 +1295,7 @@ export function CanvasBoard({
           )}
         </div>
       )}
-      {!listing && (
+      {drawn && (
         <details className="text-[11.5px] text-[var(--fl-muted)]">
           <summary className="w-fit cursor-pointer select-none">Moving around</summary>
           <p className="mt-1">
