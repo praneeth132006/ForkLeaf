@@ -65,3 +65,7 @@ describe("corrections keep the writer's case", () => {
     expect(matchCase("english", "English")).toBe("English");
   });
 });
+
+it("does not ask an English dictionary about other scripts", () => {
+  expect(findWords("Привет мир 言葉 hello").map((word) => word.word)).toEqual(["hello"]);
+});

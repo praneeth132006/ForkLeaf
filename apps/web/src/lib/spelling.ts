@@ -38,6 +38,8 @@ export class SpellService {
   private readonly asking = new Set<string>();
   private readonly ignored = new Set<string>();
   private readonly personal: Set<string>;
+  /** Terms the open note defines or puts in bold: the writer means them. */
+  private defined: ReadonlySet<string> = new Set();
   private readonly waiting = new Map<number, (suggestions: string[]) => void>();
   private queue: string[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -61,7 +63,8 @@ export class SpellService {
   }
 
   check(word: string): boolean | undefined {
-    if (this.ignored.has(word) || this.personal.has(word.toLowerCase())) return true;
+    const lower = word.toLowerCase();
+    if (this.ignored.has(word) || this.personal.has(lower) || this.defined.has(lower)) return true;
     return this.known.get(word);
   }
 
@@ -99,6 +102,15 @@ export class SpellService {
       }
       this.transport?.postMessage({ type: "add", words: [lower] });
     }
+    this.emit();
+  }
+
+  /** Replaces the terms taken from the open note. */
+  define(words: ReadonlySet<string>): void {
+    const same =
+      words.size === this.defined.size && [...words].every((word) => this.defined.has(word));
+    if (same) return;
+    this.defined = words;
     this.emit();
   }
 
@@ -215,6 +227,25 @@ export function spellService(): SpellService {
   return shared;
 }
 
+/**
+ * The words a note itself introduces: what is in bold, and what stands before
+ * the `::` of a definition or a flashcard.
+ *
+ * No dictionary has every term a lecture uses, and the one place a writer is
+ * certain to have looked at a word is where they defined it.
+ */
+export function definedTerms(note: string): Set<string> {
+  const terms = new Set<string>();
+  const add = (text: string) => {
+    // A whole bold sentence is emphasis, not a term.
+    const words = text.match(/\p{L}[\p{L}\p{M}'’]*/gu) ?? [];
+    if (words.length <= 4) for (const word of words) terms.add(word.toLowerCase());
+  };
+  for (const match of note.matchAll(/\*\*([^*\n]{2,60})\*\*/g)) add(match[1]!);
+  for (const match of note.matchAll(/^\s*(?:[-*]\s+)?([^\n:]{2,60}?)\s*::\s/gm)) add(match[1]!);
+  return terms;
+}
+
 /** Whether spelling suggestions are on. On unless switched off. */
 export function spellingEnabled(): boolean {
   try {
@@ -238,8 +269,12 @@ export function setSpellingEnabled(enabled: boolean): void {
  * A new object each time the dictionary answers, which is how the editors
  * know to repaint.
  */
-export function useSpelling(enabled: boolean): SpellBridge | undefined {
+export function useSpelling(enabled: boolean, note = ""): SpellBridge | undefined {
   const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    if (enabled) spellService().define(definedTerms(note));
+  }, [enabled, note]);
 
   useEffect(() => {
     if (!enabled) return;

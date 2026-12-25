@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Spelling in other languages and British English
+
+Words in other scripts, and paragraphs in another language, are no longer underlined. British spellings such as colour and organise are accepted, along with more science words, and so are the terms a note puts in bold or defines.
+
 ### Phones and narrow windows
 
 The top bar no longer runs off the edge of a phone. Search and the document panel (export, history, properties) always have a button, and what does not fit is in a **More** menu. Below 1200px the side panel opens over the note instead of squeezing it. Open tabs keep a readable width, with a list of all open notes beside them. Passing messages float at the bottom instead of pushing the text down, and “Only on this device” takes one line. The page can be zoomed again. From the keyboard there is “Skip to the note”, the toolbar and every row of tabs is one Tab stop, and the arrow keys move inside them.

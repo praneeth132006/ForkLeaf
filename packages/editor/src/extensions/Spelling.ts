@@ -4,6 +4,7 @@ import { Plugin, PluginKey, type EditorState, type Transaction } from "@tiptap/p
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import {
   findWords,
+  looksForeign,
   matchCase,
   stillJustAfter,
   SuggestionBubble,
@@ -88,15 +89,36 @@ function wordsIn(node: ProseMirrorNode): FoundWord[] {
 }
 
 /** Every checkable word in the document, with document positions. */
-function eachWord(doc: ProseMirrorNode, visit: (word: Located) => void): void {
+function eachWord(
+  doc: ProseMirrorNode,
+  visit: (word: Located) => void,
+  /** Leaves out paragraphs in another language. */
+  bridge?: SpellBridge,
+  inForeignNote = false,
+): void {
   doc.descendants((node, pos) => {
     if (SKIPPED.has(node.type.name)) return false;
     if (!node.isTextblock) return true;
-    for (const word of wordsIn(node)) {
+    const words = wordsIn(node);
+    if (bridge && looksForeign(words, bridge.check, inForeignNote)) return false;
+    for (const word of words) {
       visit({ word: word.word, from: pos + 1 + word.from, to: pos + 1 + word.to });
     }
     return false;
   });
+}
+
+/**
+ * Whether the note as a whole is in another language, for its short lines: a
+ * heading of two Spanish words is not enough to tell by itself.
+ */
+function noteIsForeign(doc: ProseMirrorNode, bridge: SpellBridge): boolean {
+  const words: { word: string }[] = [];
+  eachWord(doc, (word) => {
+    // A page is plenty to tell a language by.
+    if (words.length < 400) words.push(word);
+  });
+  return words.length >= 12 && looksForeign(words, bridge.check);
 }
 
 /** The word covering a position in the document, if it is a checkable one. */
@@ -121,16 +143,22 @@ function paint(
   const typingAt = typing && selection.empty ? selection.head : -1;
   const decorations: Decoration[] = [];
 
-  eachWord(state.doc, (word) => {
-    if (word.to === typingAt) return;
-    if (bridge.check(word.word) !== false) return;
-    decorations.push(
-      Decoration.inline(word.from, word.to, {
-        class: "fl-misspelt",
-        "data-misspelt": word.word,
-      }),
-    );
-  });
+  const foreign = noteIsForeign(state.doc, bridge);
+  eachWord(
+    state.doc,
+    (word) => {
+      if (word.to === typingAt) return;
+      if (bridge.check(word.word) !== false) return;
+      decorations.push(
+        Decoration.inline(word.from, word.to, {
+          class: "fl-misspelt",
+          "data-misspelt": word.word,
+        }),
+      );
+    },
+    bridge,
+    foreign,
+  );
 
   return DecorationSet.create(state.doc, decorations);
 }
@@ -307,6 +335,11 @@ class SpellingView {
 
     // The word the caret is inside (but not merely at the end of, since that
     // one may still be being typed), else the one just finished.
+    const inForeignText = looksForeign(
+      wordsIn(state.selection.$head.parent),
+      bridge.check,
+      noteIsForeign(state.doc, bridge),
+    );
     const candidates = [
       atCaret && head < atCaret.to ? atCaret : null,
       // At the very end of a word only when the caret was put there, never
@@ -315,8 +348,9 @@ class SpellingView {
       finished,
     ];
     const target =
-      candidates.find((word): word is Located => !!word && bridge.check(word.word) === false) ??
-      null;
+      (inForeignText ? [] : candidates).find(
+        (word): word is Located => !!word && bridge.check(word.word) === false,
+      ) ?? null;
 
     if (!target) {
       this.dismissed = null;

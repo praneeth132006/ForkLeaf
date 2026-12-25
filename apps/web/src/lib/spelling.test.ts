@@ -1,3 +1,5 @@
+import { americanForms } from "./spell-british";
+import { definedTerms } from "./spelling";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
@@ -235,4 +237,20 @@ describe("the dictionary worker, with the real English dictionary", () => {
     expect((replies[1] as { suggestions: string[] }).suggestions[0]).toBe("receive");
     expect(replies[2]).toEqual({ id: 3, type: "checked", results: [["forkleaf", true]] });
   }, 30_000);
+});
+
+it("knows British spellings by their American ones", () => {
+  const forms = (word: string) => americanForms(word)[0];
+  expect(
+    ["colours", "organised", "analyse", "centre", "travelling", "programme"].map(forms),
+  ).toEqual(["colors", "organized", "analyze", "center", "traveling", "program"]);
+  expect(americanForms("hour")).toEqual([]);
+  expect(americanForms("doctour")).toEqual([]);
+});
+
+it("takes bold words and defined terms as meant", () => {
+  const terms = definedTerms(
+    "The **stroma** matters.\n\nGlycolisis :: splitting sugar\n\n**This whole sentence is bold for emphasis**",
+  );
+  expect([...terms].sort()).toEqual(["glycolisis", "stroma"]);
 });
