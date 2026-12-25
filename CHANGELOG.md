@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### A calmer editor
+
+The note is one page, with the notes list resting on the background beside it and drawn as branches. The formatting bar floats at the top with Rich, Split and Source in it, and what is used less often is under its **+**. The document panel starts closed.
+
 ### A link anyone can read
 
 Send a note to somebody with no account: the note travels inside the link and nothing is uploaded.
