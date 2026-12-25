@@ -58,6 +58,9 @@ export function parseValue(input: string, previous: unknown): unknown {
 export const NO_VALUE = "";
 export const DEFAULT_COLUMNS = ["To do", "Doing", "Done"];
 
+/** One status however it is typed: "To do", "todo", "to-do" and "TO_DO". */
+export const statusKey = (value: string) => value.toLowerCase().replace(/[\s_-]+/g, "");
+
 export interface BoardColumn {
   /** The property value; `NO_VALUE` for notes that have none. */
   value: string;
@@ -78,16 +81,16 @@ export function boardFrom(
     groups.set(value, [...(groups.get(value) ?? []), note]);
   }
 
-  const lower = (value: string) => value.toLowerCase();
   const order: string[] = [];
   const add = (value: string) => {
-    if (!order.some((existing) => lower(existing) === lower(value))) order.push(value);
+    if (!order.some((existing) => statusKey(existing) === statusKey(value))) order.push(value);
   };
 
   // The usual three first when the folder uses any of them — or when it uses
   // nothing yet — so a new board has somewhere to drag to.
   const usesDefaults =
-    found.length === 0 || found.some((value) => DEFAULT_COLUMNS.map(lower).includes(lower(value)));
+    found.length === 0 ||
+    found.some((value) => DEFAULT_COLUMNS.map(statusKey).includes(statusKey(value)));
   if (usesDefaults) DEFAULT_COLUMNS.forEach(add);
   [...found].sort((a, b) => a.localeCompare(b)).forEach(add);
   extraColumns.forEach(add);
@@ -96,7 +99,7 @@ export function boardFrom(
   const columns: BoardColumn[] = order.map((value) => ({
     value,
     cards: [...groups.entries()]
-      .filter(([key]) => key && lower(key) === lower(value))
+      .filter(([key]) => key && statusKey(key) === statusKey(value))
       .flatMap(([, cards]) => cards)
       .sort(byTitle),
   }));

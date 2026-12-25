@@ -122,3 +122,13 @@ describe("tableFrom, sortRows, filterRows", () => {
     expect(filterRows(rows, "  ")).toHaveLength(3);
   });
 });
+
+it("puts To do, todo and to-do in one column", () => {
+  const note = (path: string, status: string) => ({ path, title: path, frontmatter: { status } });
+  const columns = boardFrom([note("a", "todo"), note("b", "To-Do"), note("c", "To do")], "status");
+  expect(columns.map((column) => [column.value, column.cards.length])).toEqual([
+    ["To do", 3],
+    ["Doing", 0],
+    ["Done", 0],
+  ]);
+});

@@ -8,6 +8,7 @@ import {
   boardFrom,
   filterRows,
   formatValue,
+  statusKey,
   inFolder,
   parseValue,
   sortRows,
@@ -260,8 +261,7 @@ function Board({
   const move = (path: string, value: string) => {
     const note = byPath.get(path);
     if (!note) return;
-    if (formatValue(note.frontmatter[property]).trim().toLowerCase() === value.toLowerCase())
-      return;
+    if (statusKey(formatValue(note.frontmatter[property])) === statusKey(value)) return;
     follow.current = path;
     void onChange(path, { [property]: value === NO_VALUE ? undefined : value }).then(() =>
       setSaid(`${note.title} moved to ${value === NO_VALUE ? `no ${property}` : value}`),

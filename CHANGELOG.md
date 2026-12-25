@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### One column for To do and todo
+
+A board treats “To do”, “todo” and “to-do” as the same status.
+
 ### To-dos understand the dates people write
 
 “by Friday”, “28.12.2026” and “due 12/28” are read as dates, to-dos inside quotes and callouts are found, and each list starts with what is due first. There is a view by date, links show as names, and a long list from one note folds.
