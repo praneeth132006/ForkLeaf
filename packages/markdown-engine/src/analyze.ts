@@ -6,7 +6,7 @@ import { visit } from "unist-util-visit";
 import { toString as mdastToString } from "mdast-util-to-string";
 import GithubSlugger from "github-slugger";
 import type { Root, Code, Heading, ListItem } from "mdast";
-import { extractWikilinks } from "./wikilinks";
+import { extractWikilinks, maskCode } from "./wikilinks";
 
 /** Reusable parser — building the unified pipeline per call is measurably slower. */
 const parser = unified().use(remarkParse).use(remarkGfm);
@@ -264,7 +264,8 @@ export function extractTags(markdown: string, frontmatterTags: unknown): string[
 
   // Only match hashtags that begin a word, and skip markdown headings (`# foo`)
   // by requiring a non-space character straight after the hash.
-  for (const match of markdown.matchAll(/(?:^|[\s(])#([\p{L}][\p{L}\p{N}_/-]*)/gu)) {
+  // Not in code, where `#include` and `#main` mean something else.
+  for (const match of maskCode(markdown).matchAll(/(?:^|[\s(])#([\p{L}][\p{L}\p{N}_/-]*)/gu)) {
     if (match[1]) tags.add(match[1]);
   }
 

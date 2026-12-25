@@ -117,9 +117,17 @@ export function excerptOf(content: string, limit = 140): string {
   if (!line) return "";
 
   const plain = line
+    .replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, "")
+    .replace(/%%.*?%%/g, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\[\^[^\]]+\]/g, "")
+    .replace(/!?\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\s+:{2,3}\s+/g, " — ")
+    .replace(/==|~~|\$/g, "")
     .replace(/[*_`]+/g, "")
+    .replace(/\s{2,}/g, " ")
     .trim();
 
   return plain.length > limit ? `${plain.slice(0, limit).trimEnd()}…` : plain;
@@ -349,7 +357,7 @@ export function queryIndex(entries: IndexEntry[], options: QueryOptions = {}): I
       if (folder != null && entry.folder !== folder && !entry.folder.startsWith(`${folder}/`)) {
         return false;
       }
-      if (tag && !entry.tags.includes(tag)) return false;
+      if (tag && !hasTag(entry.tags, tag)) return false;
       return true;
     })
     .map((entry) => ({
@@ -461,11 +469,26 @@ export function folderTrail(folder: string | null): { path: string; name: string
   }));
 }
 
-/** Every tag in the index, most used first. */
+/** `#project/alpha` is also a note about `project`. */
+export function hasTag(tags: readonly string[], tag: string): boolean {
+  return tags.some((each) => each === tag || each.startsWith(`${tag}/`));
+}
+
+/** A note's tags and every level above them, each once. */
+function withParents(tags: readonly string[]): Set<string> {
+  const all = new Set<string>();
+  for (const tag of tags) {
+    const levels = tag.split("/").filter(Boolean);
+    levels.forEach((_, index) => all.add(levels.slice(0, index + 1).join("/")));
+  }
+  return all;
+}
+
+/** Every tag in the index, parents included, most used first. */
 export function tagCounts(entries: IndexEntry[]): { tag: string; count: number }[] {
   const counts = new Map<string, number>();
   for (const entry of entries) {
-    for (const tag of entry.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    for (const tag of withParents(entry.tags)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
   }
 
   return [...counts.entries()]

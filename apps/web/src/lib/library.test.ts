@@ -471,3 +471,33 @@ describe("buildNoteTree", () => {
     expect(root.notes).toEqual([]);
   });
 });
+
+describe("tag levels", () => {
+  const entry = (path: string, tags: string[]) => ({
+    ...buildIndex(
+      workspace,
+      [],
+      [{ path, content: "", frontmatter: { tags } } as unknown as Note],
+    )[0]!,
+    tags,
+  });
+
+  it("counts and finds a note under every level of its tag", () => {
+    const entries = [
+      entry("a.md", ["project/alpha", "project/beta"]),
+      entry("b.md", ["projector"]),
+    ];
+    expect(tagCounts(entries)).toContainEqual({ tag: "project", count: 1 });
+    expect(tagCounts(entries)).toContainEqual({ tag: "project/alpha", count: 1 });
+    expect(queryIndex(entries, { tag: "project" }).map((each) => each.path)).toEqual(["a.md"]);
+  });
+});
+
+describe("excerptOf without symbols", () => {
+  it.each([
+    ["- [ ] Buy ==oat== milk", "Buy oat milk"],
+    ["1. See [[notes/plan|the plan]][^1]", "See the plan"],
+    ["Capital of Japan :: Tokyo", "Capital of Japan — Tokyo"],
+    ["%%private%% Hello <br> there", "Hello there"],
+  ])("%s", (raw, shown) => expect(excerptOf(raw)).toBe(shown));
+});
