@@ -22,6 +22,14 @@ export interface ImportResult {
   failed: { path: string; reason: string }[];
 }
 
+/** How a running import is followed, held and stopped. */
+export interface ImportWatch {
+  onProgress: (done: number) => void;
+  signal: AbortSignal;
+  /** Waited for before each file: settled at once, unless the import is paused. */
+  ready: () => Promise<void>;
+}
+
 /** A repository the import can go into. */
 export interface ImportRepository {
   id: string;
@@ -35,11 +43,10 @@ export interface ImportDialogProps {
   onClose: () => void;
   /** Every path already in the repository being imported into. */
   taken: readonly string[];
-  onImport: (
-    plan: ImportPlan,
-    watch: { onProgress: (done: number) => void; signal: AbortSignal },
-  ) => Promise<ImportResult>;
+  onImport: (plan: ImportPlan, watch: ImportWatch) => Promise<ImportResult>;
   onOpenNote: (path: string) => void;
+  /** Uses the vault's own folders for templates and daily notes from now on. */
+  onUsePlaces?: (places: ImportPlan["places"]) => void;
   /** Where to start: plain Markdown files unless a caller says otherwise. */
   initialSource?: ImportSource;
   /** The folder Markdown files go into to begin with; the top by default. */
@@ -101,12 +108,15 @@ const inOrder = <T extends { path: string }>(notes: readonly T[]): T[] =>
 
 /** How many planned notes the dialog lists by name before summarising. */
 const LISTED = 200;
+/** How many changed lines of one note are shown. */
+const SHOWN_LINES = 12;
 
 export function ImportDialog({
   onClose,
   taken,
   onImport,
   onOpenNote,
+  onUsePlaces,
   initialSource = "markdown",
   initialFolder = "",
   folders = [],
@@ -135,6 +145,23 @@ export function ImportDialog({
   const [done, setDone] = useState(0);
   const [stopped, setStopped] = useState(false);
   const stopper = useRef<AbortController | null>(null);
+  const [paused, setPaused] = useState(false);
+  /** Set while paused: the promise the import waits on, and what lets it go. */
+  const hold = useRef<{ wait: Promise<void>; release: () => void } | null>(null);
+  const [usePlaces, setUsePlaces] = useState(true);
+
+  const setHeld = (held: boolean) => {
+    hold.current?.release();
+    hold.current = null;
+    if (held) {
+      let release = () => {};
+      const wait = new Promise<void>((resolve) => (release = resolve));
+      hold.current = { wait, release };
+    }
+    setPaused(held);
+  };
+  // Closing the window while paused must not leave the import waiting for good.
+  useEffect(() => () => hold.current?.release(), []);
   const folderPicker = useRef<HTMLInputElement>(null);
   const filePicker = useRef<HTMLInputElement>(null);
 
@@ -215,6 +242,7 @@ export function ImportDialog({
     setProblem(null);
     setDone(0);
     setStopped(false);
+    setHeld(false);
     const abort = new AbortController();
     stopper.current = abort;
     // Every note would be a redraw of its own; four a second is plenty to watch.
@@ -226,7 +254,9 @@ export function ImportDialog({
       setDone(count);
     };
     try {
-      setResult(await onImport(current, { onProgress, signal: abort.signal }));
+      const ready = () => hold.current?.wait ?? Promise.resolve();
+      setResult(await onImport(current, { onProgress, signal: abort.signal, ready }));
+      if (usePlaces && Object.keys(current.places).length > 0) onUsePlaces?.(current.places);
       setPhase("done");
     } catch (error: unknown) {
       setProblem(error instanceof Error ? error.message : "The import did not finish.");
@@ -262,6 +292,7 @@ export function ImportDialog({
               </ul>
             </div>
           )}
+          <BrokenLinks broken={plan.broken} onOpenNote={onOpenNote} />
           <div className="flex flex-row-reverse justify-start gap-2">
             {first && (
               <button
@@ -456,8 +487,9 @@ export function ImportDialog({
                       note.path !==
                         normalizePath(`${folder}/${note.from.replace(/\.(?:txt|docx)$/i, ".md")}`);
                     return (
-                      <li key={note.path} className="flex items-baseline gap-2 py-0.5">
+                      <li key={note.path} className="flex flex-wrap items-baseline gap-x-2 py-0.5">
                         <span className="truncate text-[var(--fl-text)]">{note.path}</span>
+                        {note.changes && <Changes changes={note.changes} />}
                         {renamed && (
                           <span className="shrink-0 font-sans text-[11px] text-[var(--fl-warn)]">
                             renamed — that name is taken or not allowed
@@ -488,6 +520,27 @@ export function ImportDialog({
                 </ul>
               </details>
             )}
+            {!importing && <BrokenLinks broken={plan.broken} />}
+            {onUsePlaces && Object.keys(plan.places).length > 0 && (
+              <label className="flex items-start gap-2 text-[var(--fl-text)]">
+                <input
+                  type="checkbox"
+                  checked={usePlaces}
+                  disabled={importing}
+                  onChange={(event) => setUsePlaces(event.target.checked)}
+                  className="mt-0.5 accent-[var(--fl-accent)]"
+                />
+                <span>
+                  Keep using this vault&rsquo;s folders:{" "}
+                  {[
+                    plan.places.templates && `templates in ${plan.places.templates}`,
+                    plan.places.journal && `daily notes in ${plan.places.journal}`,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </span>
+              </label>
+            )}
             {plan.notes.length === 0 && (
               <p className="text-[var(--fl-muted)]">There are no notes in that folder to import.</p>
             )}
@@ -511,9 +564,17 @@ export function ImportDialog({
                 <button
                   type="button"
                   className="fl-btn fl-btn-ghost"
+                  onClick={() => setHeld(!paused)}
+                >
+                  {paused ? "Continue" : "Pause"}
+                </button>
+                <button
+                  type="button"
+                  className="fl-btn fl-btn-ghost"
                   onClick={() => {
                     setStopped(true);
                     stopper.current?.abort();
+                    setHeld(false);
                   }}
                 >
                   Stop
@@ -549,6 +610,61 @@ export function ImportDialog({
         )}
       </div>
     </Dialog>
+  );
+}
+
+/** The lines of one note that come across differently, before and after. */
+function Changes({ changes }: { changes: NonNullable<ImportPlan["notes"][number]["changes"]> }) {
+  const count = Math.max(changes.before.length, changes.after.length);
+  const lines = (list: string[], sign: string, colour: string) =>
+    list.slice(0, SHOWN_LINES).map((line, index) => (
+      <li key={`${sign}${index}`} className={`break-words whitespace-pre-wrap ${colour}`}>
+        {sign} {line}
+      </li>
+    ));
+  return (
+    <details className="w-full pl-4 font-sans text-[11.5px] text-[var(--fl-muted)]">
+      <summary className="cursor-pointer">{plural(count, "line")} changed</summary>
+      <ul className="py-1 font-mono">
+        {lines(changes.before, "−", "text-[var(--fl-danger)]")}
+        {lines(changes.after, "+", "text-[var(--fl-text)]")}
+        {count > SHOWN_LINES && <li>and more like these</li>}
+      </ul>
+    </details>
+  );
+}
+
+/** Links that lead nowhere, so they can be put right rather than found later. */
+function BrokenLinks({
+  broken,
+  onOpenNote,
+}: {
+  broken: ImportPlan["broken"];
+  onOpenNote?: (path: string) => void;
+}) {
+  if (broken.length === 0) return null;
+  return (
+    <details className="rounded-lg border border-[var(--fl-border)] p-2" open={Boolean(onOpenNote)}>
+      <summary className="cursor-pointer text-[var(--fl-muted)]">
+        {plural(broken.length, "link")} {broken.length === 1 ? "leads" : "lead"} to something that
+        is not here
+      </summary>
+      <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-[12px]">
+        {broken.slice(0, LISTED).map((entry) => (
+          <li key={`${entry.path}\n${entry.target}`}>
+            <code>{entry.target}</code> in{" "}
+            {onOpenNote ? (
+              <button type="button" className="underline" onClick={() => onOpenNote(entry.path)}>
+                {entry.path}
+              </button>
+            ) : (
+              entry.path
+            )}
+          </li>
+        ))}
+        {broken.length > LISTED && <li>and {broken.length - LISTED} more</li>}
+      </ul>
+    </details>
   );
 }
 

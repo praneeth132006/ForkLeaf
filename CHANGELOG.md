@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### A clearer import
+
+Before importing, see which lines will change and which links lead nowhere; an import can be paused; an Obsidian vault's own folders for templates and daily notes can be kept.
+
 ### Each note has its own commits
 
 Quick saves are combined only when they are about the same note, so the history never files one note's changes under another's name.

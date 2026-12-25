@@ -1,9 +1,11 @@
 import type { NoteFrontmatter } from "@forkleaf/types";
 import {
   basename,
+  createLinkResolver,
   dirname,
   extname,
   isCanvasPath,
+  maskCode,
   normalizePath,
   parseCanvas,
   parseDocument,
@@ -12,6 +14,8 @@ import {
   serializeCanvas,
   serializeDocument,
   uniquePath,
+  wikilinkTargets,
+  type LinkCandidate,
 } from "@forkleaf/markdown-engine";
 import { MAX_COMMITTABLE_BYTES, servableTypeFor } from "@/lib/media";
 import { parseCsv } from "@/lib/csv";
@@ -62,6 +66,8 @@ export interface PlannedNote {
   from: string;
   path: string;
   content: string;
+  /** The lines that will not come across as they were, and what they become. */
+  changes?: { before: string[]; after: string[] };
 }
 
 export interface PlannedAsset {
@@ -76,6 +82,84 @@ export interface ImportPlan {
   skipped: { path: string; reason: string }[];
   /** Links and embeds that were changed to point at where things landed. */
   linksRewritten: number;
+  /** Links that lead to nothing that is coming, or that is already here. */
+  broken: { path: string; target: string }[];
+  /** Where the vault's own settings keep its templates and daily notes. */
+  places: { templates?: string; journal?: string };
+}
+
+/** The lines two versions of a note do not share. */
+function changedLines(before: string, after: string): PlannedNote["changes"] {
+  if (before === after) return undefined;
+  const [old, now] = [before, after].map((text) => text.replace(/\r\n/g, "\n").split("\n"));
+  const [had, has] = [new Set(old), new Set(now)];
+  const changes = {
+    before: old!.filter((line) => line.trim() && !has.has(line)),
+    after: now!.filter((line) => line.trim() && !had.has(line)),
+  };
+  return changes.before.length + changes.after.length > 0 ? changes : undefined;
+}
+
+/** Every link in the planned notes that nothing answers to. */
+function brokenLinks(
+  notes: readonly PlannedNote[],
+  files: ReadonlySet<string>,
+): ImportPlan["broken"] {
+  const known = new Map<string, LinkCandidate>();
+  for (const path of files) {
+    if (MARKDOWN.test(path)) known.set(path, { path, title: basename(path).replace(MARKDOWN, "") });
+  }
+  const written = notes.filter((note) => !isCanvasPath(note.path));
+  const bodies = new Map<string, string>();
+  for (const note of written) {
+    const { content, frontmatter } = parseDocument(note.content);
+    bodies.set(note.path, maskCode(content));
+    const { aliases, title } = frontmatter;
+    known.set(note.path, {
+      path: note.path,
+      title:
+        (typeof title === "string" && title) ||
+        (/^#\s+(.+)$/m.exec(content)?.[1] ?? basename(note.path).replace(MARKDOWN, "")),
+      ...(Array.isArray(aliases) ? { aliases: aliases.map(String) } : {}),
+    });
+  }
+  const find = createLinkResolver([...known.values()]);
+  const names = new Set([...files].map((path) => basename(path).toLowerCase()));
+
+  return written.flatMap((note) => {
+    const body = bodies.get(note.path)!;
+    const missing = new Set<string>();
+    for (const target of wikilinkTargets(body)) {
+      if (!find(target) && !names.has(basename(target).toLowerCase())) missing.add(target);
+    }
+    for (const match of body.matchAll(/\]\(<?([^)\s>]+)/g)) {
+      const target = safeDecode(match[1]!.split(/[#?]/)[0]!);
+      if (!target || /^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(target)) continue;
+      const path = normalizePath(`${dirname(note.path)}/${target}`);
+      if (!files.has(path) && !files.has(`${path}.md`)) missing.add(target);
+    }
+    return [...missing].map((target) => ({ path: note.path, target }));
+  });
+}
+
+/** Where an Obsidian vault says its templates and daily notes are kept. */
+async function vaultPlaces(
+  inputs: readonly ImportInput[],
+  destination: string,
+): Promise<ImportPlan["places"]> {
+  const folder = async (name: string) => {
+    const settings = inputs.find((input) => input.path === `.obsidian/${name}.json`);
+    try {
+      const chosen = settings && (JSON.parse(await settings.file.text()) as { folder?: unknown });
+      if (!chosen || typeof chosen.folder !== "string" || !chosen.folder.trim()) return undefined;
+      const safe = normalizePath(chosen.folder).split("/").map(safeSegment).join("/");
+      return normalizePath(`${destination}/${safe}`);
+    } catch {
+      return undefined; // Settings that do not read are settings nobody made.
+    }
+  };
+  const [templates, journal] = await Promise.all([folder("templates"), folder("daily-notes")]);
+  return { ...(templates ? { templates } : {}), ...(journal ? { journal } : {}) };
 }
 
 export const MAX_IMPORTED_NOTES = 2000;
@@ -246,7 +330,8 @@ export async function planImport(
   const assetInputs: ImportInput[] = [];
   const tables: ImportInput[] = [];
 
-  for (const input of await readWordDocuments(withoutPickedFolder(rawInputs), skipped)) {
+  const inputs = withoutPickedFolder(rawInputs);
+  for (const input of await readWordDocuments(inputs, skipped)) {
     const segments = input.path.split("/");
     if (segments.some((segment) => SKIPPED_FOLDERS.has(segment) || segment.startsWith("."))) {
       continue; // Settings, trash and hidden files are not part of the notebook.
@@ -337,7 +422,8 @@ export async function planImport(
   const rowsWithPages = new Set<string>();
 
   for (const { input, path } of planned) {
-    let content = await input.file.text();
+    const original = await input.file.text();
+    let content = original;
 
     if (isCanvasPath(input.path)) {
       const { canvas, problem } = parseCanvas(content);
@@ -404,7 +490,8 @@ export async function planImport(
       content = serializeDocument(parsed.content, { ...parsed.frontmatter, ...found });
     }
 
-    notes.push({ from: input.path, path, content });
+    const changes = changedLines(original, content);
+    notes.push({ from: input.path, path, content, ...(changes ? { changes } : {}) });
   }
 
   // A row with nothing written on its page still holds what its columns say.
@@ -448,5 +535,13 @@ export async function planImport(
   inOrder(notes);
   inOrder(assets);
 
-  return { notes, assets, skipped, linksRewritten };
+  const files = new Set([...taken, ...notes.map((note) => note.path)]);
+  return {
+    notes,
+    assets,
+    skipped,
+    linksRewritten,
+    broken: brokenLinks(notes, files),
+    places: options.source === "obsidian" ? await vaultPlaces(inputs, destination) : {},
+  };
 }

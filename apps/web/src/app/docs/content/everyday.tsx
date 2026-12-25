@@ -506,8 +506,10 @@ export function Importing() {
         </LI>
         <LI>
           <strong>Choose files…</strong>, <strong>Choose a folder…</strong>, or drop them on the
-          dialog. Check where each note will land, then <strong>Import</strong>.
+          dialog. Check where each note will land and which lines will change, then{" "}
+          <strong>Import</strong>. A long import can be paused or stopped.
         </LI>
+        <LI>Links that lead to something that did not come along are listed, note by note.</LI>
       </OL>
       <H3>Markdown files</H3>
       <P>
@@ -515,17 +517,24 @@ export function Importing() {
         folder keeps its own sub-folders, and pictures beside the notes are copied too. A name that
         is already taken in that folder gets a number instead, and the dialog says which.
       </P>
+      <H3>Word documents</H3>
+      <P>
+        A <Code>.docx</Code> file becomes a note: headings, lists, tables, links and footnotes are
+        kept, and its pictures go into a folder beside it.
+      </P>
       <H3>Obsidian</H3>
       <P>
         Choose the vault folder. Folders and front matter come across as they are;{" "}
         <Code>![[picture.png]]</Code> becomes an ordinary image and <Code>![[Note]]</Code> a{" "}
         <Code>[[Note]]</Code> link. <Code>.obsidian</Code> and <Code>.trash</Code> are left behind.
+        If the vault has its own folders for templates and daily notes, ForkLeaf offers to keep
+        using them.
       </P>
       <H3>Notion</H3>
       <P>
         In Notion: <strong>Settings → Export all workspace content → Markdown &amp; CSV</strong>.
         Unzip it and choose the folder. The long ids Notion adds to names are removed and links are
-        rewritten to match. Database tables (CSV) are skipped, and the import says so.
+        rewritten to match. A database becomes a folder of notes, its columns their properties.
       </P>
       <P>
         Nothing already in the notebook is overwritten. Pictures, PDFs and recordings are copied;

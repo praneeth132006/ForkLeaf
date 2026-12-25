@@ -239,6 +239,7 @@ import { formatValue } from "@/lib/folder-views";
 import {
   dailyTemplate,
   journalFolder,
+  setNoteFolder,
   templateFolder,
   dailyNotePath,
   dateStamp,
@@ -7739,6 +7740,10 @@ export function EditorWorkspace() {
                 watch,
               )
             }
+            onUsePlaces={(places) => {
+              if (places.templates) setNoteFolder("templates", places.templates);
+              if (places.journal) setNoteFolder("journal", places.journal);
+            }}
             onOpenNote={(path) => {
               setDialog(null);
               notebook.openNote(path);

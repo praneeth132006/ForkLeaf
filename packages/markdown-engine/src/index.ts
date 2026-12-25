@@ -38,6 +38,7 @@ export {
 
 export {
   extractWikilinks,
+  maskCode,
   aliasesOf,
   wikilinkTargets,
   resolveWikilink,

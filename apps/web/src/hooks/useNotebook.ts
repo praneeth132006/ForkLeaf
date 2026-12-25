@@ -2621,7 +2621,12 @@ export function useNotebook(request: NotebookRequest = {}) {
     async (
       documents: readonly { path: string; raw: string }[],
       files: readonly { path: string; file: File }[],
-      watch: { onProgress?: (done: number) => void; signal?: AbortSignal } = {},
+      watch: {
+        onProgress?: (done: number) => void;
+        signal?: AbortSignal;
+        /** Waited for before each file, so that an import can be paused. */
+        ready?: () => Promise<void>;
+      } = {},
     ): Promise<{ notes: number; assets: number; failed: { path: string; reason: string }[] }> => {
       const notes = repoRef.current;
       const workspace = state.activeWorkspace;
@@ -2638,6 +2643,7 @@ export function useNotebook(request: NotebookRequest = {}) {
       let done = 0;
       const bring = async () => {
         for (const document of documents) {
+          await watch.ready?.();
           if (watch.signal?.aborted) return;
           try {
             const parsed = parseDocument(document.raw);
@@ -2662,6 +2668,7 @@ export function useNotebook(request: NotebookRequest = {}) {
         }
 
         for (const item of files) {
+          await watch.ready?.();
           if (watch.signal?.aborted) return;
           try {
             await putAsset(item.path, item.file, false);

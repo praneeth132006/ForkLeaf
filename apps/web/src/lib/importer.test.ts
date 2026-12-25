@@ -220,6 +220,28 @@ describe("planImport — Markdown files", () => {
   });
 });
 
+describe("planImport — what to look at before and after", () => {
+  it("shows changed lines, finds links that lead nowhere, and reads the vault's folders", async () => {
+    const plan = await planImport(
+      [
+        file("Vault/A.md", "# Alpha\n\n[[Beta]] [[Gone]] [[old]]\n![[pic.png]]\n`[[code]]`"),
+        file("Vault/Sub/B.md", "# Beta\n\n[a](../A.md) [no](nothing.md) [w](https://x.test/a.md)"),
+        file("Vault/pic.png", "x", "image/png"),
+        file("Vault/.obsidian/templates.json", '{"folder":"Meta/Templates"}'),
+        file("Vault/.obsidian/daily-notes.json", "not json"),
+      ],
+      { source: "obsidian", destination: "In", taken: ["old.md"] },
+    );
+    expect(plan.notes[0]!.changes).toEqual({ before: ["![[pic.png]]"], after: ["![](./pic.png)"] });
+    expect(plan.notes[1]!.changes).toBeUndefined();
+    expect(plan.broken).toEqual([
+      { path: "In/A.md", target: "Gone" },
+      { path: "In/Sub/B.md", target: "nothing.md" },
+    ]);
+    expect(plan.places).toEqual({ templates: "In/Meta/Templates" });
+  });
+});
+
 describe("planImport limits", () => {
   it("skips a note or attachment too large to commit", async () => {
     const big = new Uint8Array(3 * 1024 * 1024 + 1);

@@ -2,7 +2,7 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { ImportDialog } from "./ImportDialog";
+import { ImportDialog, type ImportWatch } from "./ImportDialog";
 
 afterEach(cleanup);
 
@@ -55,6 +55,28 @@ describe("ImportDialog", () => {
     expect(screen.getByText("1 of 2")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     expect(await screen.findByText(/Stopped\. Imported 1 note and 0 files of 2/)).toBeTruthy();
+  });
+
+  it("can be paused and goes on where it was", async () => {
+    let went = false;
+    let begin = () => {};
+    const begun = new Promise<void>((resolve) => (begin = resolve));
+    const onImport = vi.fn(async (_plan: unknown, watch: ImportWatch) => {
+      await begun;
+      await watch.ready();
+      went = true;
+      return { notes: 1, assets: 0, failed: [] };
+    });
+    open({ onImport });
+    choose([picked("n/a.md", "[[Gone]]")]);
+    fireEvent.click(await screen.findByRole("button", { name: "Import 1 note" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pause" }));
+    begin();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(went).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText(/Imported 1 note/)).toBeTruthy();
+    expect(screen.getByText(/1 link leads to something/)).toBeTruthy();
   });
 
   it("shows what an Obsidian vault will bring, then imports it", async () => {
