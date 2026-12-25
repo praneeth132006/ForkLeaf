@@ -2768,6 +2768,7 @@ export function EditorWorkspace() {
     void upsertUserProfile(user);
   }, [notebook.ready, user]);
 
+  const signedIn = Boolean(user);
   const signIn = useCallback(() => {
     track("github_sign_in_started");
     /**
@@ -2785,6 +2786,7 @@ export function EditorWorkspace() {
     target.searchParams.set("next", here);
     window.location.assign(target.toString());
   }, []);
+  const runBridge = useMemo(() => ({ signedIn, signIn }), [signedIn, signIn]);
 
   /**
    * Signing in again after a token expired, which is a different errand.
@@ -5411,6 +5413,15 @@ export function EditorWorkspace() {
     return mindItemsFromSaves((await response.json()) as SavesListing);
   }, []);
 
+  /** A diagram as a picture, for a slide deck or a message. */
+  const saveDiagram = useCallback(
+    async (code: string, format: "svg" | "png") => {
+      const { exportDiagram, downloadResult } = await import("@forkleaf/exporter");
+      downloadResult(await exportDiagram(code, format, { filename: `${title} diagram` }));
+    },
+    [title],
+  );
+
   /** The open note on paper, laid out as its PDF is. */
   const printNote = useCallback(async () => {
     if (!note) return;
@@ -6520,6 +6531,8 @@ export function EditorWorkspace() {
                     {...(spellingBridge ? { spelling: spellingBridge } : {})}
                     {...(glossaryBridge ? { glossary: glossaryBridge } : {})}
                     liveCode={liveCodeBridge}
+                    runner={runBridge}
+                    savePicture={saveDiagram}
                     {...(flashcardBridge ? { flashcards: flashcardBridge } : {})}
                     imageDestination={
                       workspace && !workspace.isLocal

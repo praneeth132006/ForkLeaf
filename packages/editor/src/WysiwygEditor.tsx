@@ -18,7 +18,7 @@ import { SourceKeeper, type BlockToken } from "./keep-source";
 import { HardBreak, MixedTaskList, Table, Text } from "./extensions/PlainMarkdown";
 import { MathsBlock, MathsInline } from "./extensions/Maths";
 
-import { CodeBlock } from "./extensions/CodeBlock";
+import { CodeBlock, type RunBridge } from "./extensions/CodeBlock";
 import { ResolvedImage } from "./extensions/ResolvedImage";
 import { YoutubeEmbed } from "./extensions/YoutubeEmbed";
 import {
@@ -29,7 +29,7 @@ import {
 import { Underline } from "./extensions/Underline";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { imagesFrom, type ImageBridge } from "./images";
-import { MermaidBlock } from "./extensions/MermaidBlock";
+import { MermaidBlock, type SavePicture } from "./extensions/MermaidBlock";
 import { FlashcardBlock, type FlashcardBridge } from "./extensions/FlashcardBlock";
 import { CanvasBlock, type CanvasBridge } from "./extensions/CanvasBlock";
 import { ReadingBlock, type ReadingBridge } from "./extensions/ReadingBlock";
@@ -152,6 +152,10 @@ export interface WysiwygEditorProps {
   glossary?: GlossaryBridge;
   /** Reads repositories for live code blocks. */
   liveCode?: LiveCodeBridge;
+  /** Whether code blocks can run here, and how to sign in when they cannot. */
+  runner?: RunBridge;
+  /** Saves a diagram as a picture. */
+  savePicture?: SavePicture;
   /** Today, as `YYYY-MM-DD`, for dating decisions. The device's own by default. */
   today?: () => string;
   /**
@@ -196,6 +200,8 @@ export function WysiwygEditor({
   spelling,
   glossary,
   liveCode,
+  runner,
+  savePicture,
   today,
 }: WysiwygEditorProps) {
   const onChangeRef = useRef(onChange);
@@ -232,6 +238,10 @@ export function WysiwygEditor({
   glossaryRef.current = glossary;
   const liveCodeRef = useRef<LiveCodeBridge | undefined>(liveCode);
   liveCodeRef.current = liveCode;
+  const runnerRef = useRef(runner);
+  runnerRef.current = runner;
+  const savePictureRef = useRef(savePicture);
+  savePictureRef.current = savePicture;
   const todayRef = useRef(today);
   todayRef.current = today;
 
@@ -348,8 +358,8 @@ export function WysiwygEditor({
       TableRow,
       TableHeader,
       TableCell,
-      CodeBlock,
-      MermaidBlock,
+      CodeBlock.configure({ runner: () => runnerRef.current }),
+      MermaidBlock.configure({ savePicture: () => savePictureRef.current }),
       YoutubeEmbed,
       // Cards and boards drawn where they were written, rather than left as the
       // text they are stored as or opened in a window of their own.

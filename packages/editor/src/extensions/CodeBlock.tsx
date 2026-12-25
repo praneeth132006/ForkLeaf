@@ -1,7 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
-import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
+import {
+  CodeBlockLowlight,
+  type CodeBlockLowlightOptions,
+} from "@tiptap/extension-code-block-lowlight";
 import {
   ReactNodeViewRenderer,
   NodeViewContent,
@@ -83,7 +86,9 @@ const highlighter = {
   highlightAuto: (code: string) => highlight(detectLanguage(code) || "plaintext", code),
 };
 
-function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps) {
+function CodeBlockView({ node, updateAttributes, editor, getPos, extension }: NodeViewProps) {
+  const access = (extension.options as { runner: () => RunBridge | undefined }).runner();
+  const signedOut = access?.signedIn === false;
   const language = (node.attrs.language as string) ?? "";
   const [copied, setCopied] = useState(false);
   const [running, setRunning] = useState(false);
@@ -274,16 +279,20 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps
           {runner && (
             <button
               type="button"
-              onClick={run}
+              onClick={signedOut ? access.signIn : run}
               disabled={running}
               className="fl-code-run"
-              title={`Run this ${runner.label} block in a throwaway virtual machine — not on your own computer. It has internet access, and is destroyed when the run finishes.`}
+              title={
+                signedOut
+                  ? "Code runs on a machine kept for signed-in people. Sign in with GitHub to use it."
+                  : `Run this ${runner.label} block in a throwaway virtual machine — not on your own computer. It has internet access, and is destroyed when the run finishes.`
+              }
             >
-              {running ? "Running…" : "Run"}
+              {signedOut ? "Sign in to run" : running ? "Running…" : "Run"}
             </button>
           )}
 
-          {runner && (
+          {runner && !signedOut && (
             <button
               type="button"
               onClick={() => setInputOpen((open) => !open)}
@@ -336,7 +345,18 @@ function CodeBlockView({ node, updateAttributes, editor, getPos }: NodeViewProps
   );
 }
 
-export const CodeBlock = CodeBlockLowlight.extend({
+/** Who may run a block: the sandbox needs an account, so signed out it offers that instead. */
+export interface RunBridge {
+  signedIn: boolean;
+  signIn: () => void;
+}
+
+export const CodeBlock = CodeBlockLowlight.extend<
+  CodeBlockLowlightOptions & { runner: () => RunBridge | undefined }
+>({
+  addOptions() {
+    return { ...this.parent!(), runner: () => undefined };
+  },
   addNodeView() {
     return ReactNodeViewRenderer(CodeBlockView);
   },

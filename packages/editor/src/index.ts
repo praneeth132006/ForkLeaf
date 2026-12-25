@@ -99,7 +99,11 @@ export { Cheatsheet, type CheatsheetProps } from "./mermaid/Cheatsheet";
 export { useDiagramSvg } from "./mermaid/useDiagramSvg";
 export { useDocumentTheme, type DocumentTheme } from "./useDocumentTheme";
 
-export { MermaidBlock, type MermaidBlockOptions } from "./extensions/MermaidBlock";
+export {
+  MermaidBlock,
+  type MermaidBlockOptions,
+  type SavePicture,
+} from "./extensions/MermaidBlock";
 export { markdownSlashCommands, markdownSlashSource } from "./codemirror/slash-markdown";
 export { readSlashState, type SlashState } from "./extensions/SlashCommands";
 export {
@@ -119,6 +123,7 @@ export {
   type GlossaryBridge,
   type GlossaryDefinition,
 } from "./extensions/Glossary";
+export type { RunBridge } from "./extensions/CodeBlock";
 export { LiveCodeBlock, type LiveCodeBridge } from "./extensions/LiveCodeBlock";
 export {
   parseLiveCode,

@@ -25,6 +25,9 @@ declare module "@tiptap/core" {
   }
 }
 
+/** Saves a diagram's drawing as a file. */
+export type SavePicture = (code: string, format: "svg" | "png") => Promise<void>;
+
 /** A short human label for the window list, so two open diagrams are tellable apart. */
 function labelFor(code: string): string {
   const first = code
@@ -52,6 +55,10 @@ function MermaidNodeView({
   const { svg, error } = useDiagramSvg(code);
   const told = useMemo(() => describeDiagram(code), [code]);
   const [asText, setAsText] = useState(false);
+  const savePicture = (
+    extension.options as { savePicture?: () => SavePicture | undefined }
+  ).savePicture?.();
+  const [saveProblem, setSaveProblem] = useState(false);
 
   const applyCode = useCallback(
     (next: string) => updateAttributes({ code: next }),
@@ -194,6 +201,24 @@ function MermaidNodeView({
                 {asText ? "Hide text" : "Show as text"}
               </button>
             )}
+            {svg &&
+              savePicture &&
+              (["png", "svg"] as const).map((format) => (
+                <button
+                  key={format}
+                  type="button"
+                  aria-label={`Save as ${format.toUpperCase()}`}
+                  title={`Save this diagram as ${format === "png" ? "a PNG picture" : "an SVG drawing"}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setSaveProblem(false);
+                    savePicture(code, format).catch(() => setSaveProblem(true));
+                  }}
+                  className="rounded px-1.5 py-0.5 transition-colors hover:bg-[var(--fl-elevated)]"
+                >
+                  {format.toUpperCase()} ↓
+                </button>
+              ))}
             {popout.supported && (
               <button
                 type="button"
@@ -212,6 +237,11 @@ function MermaidNodeView({
           </figcaption>
         )}
       </figure>
+      {saveProblem && (
+        <p role="alert" className="mt-1 text-[12.5px] text-[var(--fl-danger)]">
+          This diagram could not be saved as a picture.
+        </p>
+      )}
       {asText && (
         <ul
           aria-label="Diagram as text"
@@ -236,6 +266,7 @@ function MermaidNodeView({
           // edit one diagram loses the note you are writing it for — but wide,
           // because a canvas and a preview side by side need the room.
           widthClassName="max-w-[92rem]"
+          fillPhone
           actions={
             <>
               {popout.supported && (
@@ -295,6 +326,8 @@ export interface MermaidBlockOptions {
    * of how the app around it is mounted.
    */
   popoutPath: string;
+  /** Saves a drawing as a file; without it the buttons are not shown. */
+  savePicture: () => SavePicture | undefined;
 }
 
 export const MermaidBlock = Node.create<MermaidBlockOptions>({
@@ -305,7 +338,7 @@ export const MermaidBlock = Node.create<MermaidBlockOptions>({
   draggable: true,
 
   addOptions() {
-    return { popoutPath: DIAGRAM_POPOUT_PATH };
+    return { popoutPath: DIAGRAM_POPOUT_PATH, savePicture: () => undefined };
   },
 
   addAttributes() {

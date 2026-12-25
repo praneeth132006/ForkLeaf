@@ -311,3 +311,19 @@ describe("when the run is refused", () => {
     expect(runButton()).toHaveProperty("disabled", false);
   });
 });
+
+it("offers signing in instead of a run that would be refused", async () => {
+  const signIn = vi.fn();
+  let editor: Editor | null = null;
+  render(
+    <WysiwygEditor
+      value={"```python\nprint(1)\n```"}
+      onChange={vi.fn()}
+      onReady={(i) => (editor = i)}
+      runner={{ signedIn: false, signIn }}
+    />,
+  );
+  await waitFor(() => expect(editor).not.toBeNull(), { timeout: 4000 });
+  fireEvent.click(await screen.findByRole("button", { name: "Sign in to run" }));
+  expect(signIn).toHaveBeenCalled();
+});

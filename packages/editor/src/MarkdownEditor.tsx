@@ -28,6 +28,8 @@ import type { DeckBridge } from "./extensions/DeckBlock";
 import type { ClaimBridge } from "./extensions/ClaimChecker";
 import type { SpellBridge } from "./spelling";
 import type { GlossaryBridge } from "./extensions/Glossary";
+import type { RunBridge } from "./extensions/CodeBlock";
+import type { SavePicture } from "./extensions/MermaidBlock";
 import type { LiveCodeBridge } from "./extensions/LiveCodeBlock";
 
 export interface MarkdownEditorProps {
@@ -107,6 +109,10 @@ export interface MarkdownEditorProps {
   glossary?: GlossaryBridge;
   /** Reads repositories, for live code blocks. */
   liveCode?: LiveCodeBridge;
+  /** Whether code blocks can run here, and how to sign in when they cannot. */
+  runner?: RunBridge;
+  /** Saves a diagram as a picture. */
+  savePicture?: SavePicture;
   /**
    * Makes the note readable but not writable, in every mode at once.
    *
@@ -187,6 +193,8 @@ export function MarkdownEditor({
   spelling,
   glossary,
   liveCode,
+  runner,
+  savePicture,
   readOnly = false,
 }: MarkdownEditorProps) {
   // Split view: the divider position, as a percentage of the container width.
@@ -616,6 +624,8 @@ export function MarkdownEditor({
             {...(spelling ? { spelling } : {})}
             {...(glossary ? { glossary } : {})}
             {...(liveCode ? { liveCode } : {})}
+            {...(runner ? { runner } : {})}
+            {...(savePicture ? { savePicture } : {})}
             {...(placeholder ? { placeholder } : {})}
             // A wide bottom pad so the last paragraph can be scrolled to the
             // middle of the screen instead of being pinned to the bottom edge.
