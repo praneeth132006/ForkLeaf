@@ -43,6 +43,7 @@ import {
   type View,
 } from "@forkleaf/markdown-engine";
 import { ArgumentOutline } from "./ArgumentOutline";
+import { printHandout, saveBoard } from "./save-board";
 
 /**
  * A canvas board: cards, notes, links and groups placed freely, joined by arrows.
@@ -626,6 +627,27 @@ export function CanvasBoard({
     );
   };
 
+  const [problem, setProblem] = useState<string | null>(null);
+  const save = (choice: string) => {
+    if (choice !== "png" && choice !== "svg" && choice !== "handout") return;
+    setProblem(null);
+    const title = (path: string) =>
+      notes.find((note) => note.path === path)?.title ??
+      path.split("/").pop()!.replace(/\.md$/i, "");
+    const done =
+      choice === "handout" && argument
+        ? printHandout(argument)
+        : saveBoard(
+            canvas,
+            choice === "svg" ? "svg" : "png",
+            argument ? "Argument map" : "Canvas",
+            title,
+          );
+    done.catch((error: unknown) =>
+      setProblem(error instanceof Error ? error.message : "The board could not be saved"),
+    );
+  };
+
   const byId = new Map(canvas.nodes.map((node) => [node.id, node]));
   /** The one selected card or group that can be written in, for the Edit button. */
   const editable =
@@ -792,8 +814,26 @@ export function CanvasBoard({
               </button>
             </>
           )}
+          {canvas.nodes.length > 0 && (
+            <select
+              aria-label="Save the board"
+              value=""
+              onChange={(event) => save(event.target.value)}
+              className={`${button} bg-[var(--fl-surface)]`}
+            >
+              <option value="">Save…</option>
+              <option value="png">Picture (PNG)</option>
+              <option value="svg">Picture (SVG)</option>
+              {argument && <option value="handout">Handout to print</option>}
+            </select>
+          )}
           {status}
         </div>
+        {problem && (
+          <p role="alert" className="w-full text-[12px] text-[var(--fl-danger)]">
+            {problem}
+          </p>
+        )}
       </div>
 
       {argument && !listing && check && check.missing.length + check.unmapped.length > 0 && (

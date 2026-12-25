@@ -178,6 +178,7 @@ export {
 
 export * from "./canvas";
 export * from "./argument-board";
+export { canvasSvg, wrapText } from "./canvas-svg";
 export { checkArgument, type ArgumentCheck, type NoteLine } from "./argument-note";
 export { writeOutCanvases } from "./canvas-text";
 

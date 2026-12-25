@@ -173,6 +173,10 @@ export function ArgumentMap() {
           <strong>Rebuttal:</strong> line in the note is drawn the same way.
         </LI>
         <LI>
+          <strong>Save…</strong> keeps the map as a PNG or SVG picture, or prints the argument as a
+          one-page handout.
+        </LI>
+        <LI>
           <strong>Tidy up</strong> lays the cards out again after you have moved or added some. It
           also straightens maps made before this layout.
         </LI>
