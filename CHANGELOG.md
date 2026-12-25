@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Bold, highlights and the rest
+
+Typing `**bold**`, `*italic*`, `~~struck~~` or `==highlight==` works on every line and inside brackets, not only on the first line of a paragraph.
+
 ### The tour
 
 Somebody new gets an example note to look around in. On a phone the tour talks about tapping, and its card stays on screen when you turn it.

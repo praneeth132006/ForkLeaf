@@ -48,6 +48,7 @@ import type { SpellBridge } from "./spelling";
 import { Wikilink } from "./extensions/Wikilink";
 import { EnterIsALineBreak } from "./extensions/EnterIsALineBreak";
 import { ShortcutsAfterLineBreak } from "./extensions/ShortcutsAfterLineBreak";
+import { MarksAfterLineBreak } from "./extensions/MarksAfterLineBreak";
 import { SmartPaste } from "./extensions/SmartPaste";
 import { LeaveInlineMark } from "./extensions/LeaveInlineMark";
 import { RoomToWrite, roomBelow } from "./extensions/RoomToWrite";
@@ -395,6 +396,7 @@ export function WysiwygEditor({
       // After it, because it exists to repair what that one changes: a line
       // that begins after a hard break rather than at the start of a block.
       ShortcutsAfterLineBreak,
+      MarksAfterLineBreak,
       // Reshapes what the clipboard hands over — code into a code block, lines
       // into lines. Registered before the markdown extension because it
       // borrows that one's text parser and has to be able to stand aside for
@@ -1268,6 +1270,8 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
   // An empty result set gets a row saying so rather than the menu disappearing.
   // Vanishing is indistinguishable from the feature not existing, and it is the
   // state a mistyped query lands in most often.
+  // With a space in it, it is more likely a sentence than a name mistyped.
+  if (commands.length === 0 && state.query.includes(" ")) return null;
   if (commands.length === 0) {
     return (
       <div

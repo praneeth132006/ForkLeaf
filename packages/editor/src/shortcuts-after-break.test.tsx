@@ -195,3 +195,29 @@ describe("markdown shortcuts after a line break", () => {
     }
   });
 });
+
+describe("marks typed on any line", () => {
+  const HARD_BREAK = { type: "hardBreak" };
+
+  it.each([
+    ["**bold**", "**bold**"],
+    ["*slanted*", "*slanted*"],
+    ["~~gone~~", "~~gone~~"],
+    ["==bright==", "==bright=="],
+  ])("turns %s into a mark after a line break", async (typed, written) => {
+    const editor = await mount();
+    type(editor, "first");
+    editor.commands.insertContent(HARD_BREAK);
+    type(editor, `${typed} and more`);
+    const marks = JSON.stringify(editor.getJSON());
+    expect(marks).toContain('"marks"');
+    expect(marks).not.toContain(typed);
+    expect(markdownOf(editor)).toBe(`first\n${written} and more`);
+  });
+
+  it("works inside brackets, and leaves sums alone", async () => {
+    const editor = await mount();
+    type(editor, "see (==this==) and snake_case_name and a==b==c");
+    expect(editor.getText()).toBe("see (this) and snake_case_name and a==b==c");
+  });
+});
