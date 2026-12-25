@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ForkTree } from "./ForkTree";
 
 const POINTS = [
   {
@@ -28,15 +27,6 @@ const LINKS = [
 export function Ownership() {
   return (
     <section id="ownership" className="fl-anchor fl-plate relative overflow-hidden">
-      <ForkTree
-        name="team"
-        mirror
-        className="-bottom-40 right-[calc(50%+470px)] hidden h-[980px] w-[452px] opacity-80 xl:block"
-      />
-      <ForkTree
-        name="notes"
-        className="-top-10 left-[calc(50%+470px)] hidden h-[980px] w-[452px] opacity-80 xl:block"
-      />
       <div className="relative mx-auto w-full max-w-5xl px-6 py-24 lg:py-32">
         <h2 className="max-w-4xl text-balance font-serif text-[clamp(2.5rem,6vw,4.75rem)] font-normal leading-[0.98] tracking-[-0.025em] text-[var(--fl-plate-text)]">
           Most notes apps ask you to trust them. This one is arranged so you don&rsquo;t have to.

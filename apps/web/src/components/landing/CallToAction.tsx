@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { GITHUB_SIGN_IN_URL } from "@/lib/constants";
 import { GitHubGlyph } from "./Nav";
-import { ForkTree } from "./ForkTree";
+import { ForkLines } from "./ForkLines";
 
 /**
  * The closing ask.
  *
- * Ends the page where it started: the hero's trees, now on the full blue.
+ * Ends the page where it started: the hero's lines on the full
+ * colour, turned round so that the forks come back and join.
  * Every colour comes from the tokens, so it follows the theme and the accent
  * the reader has chosen.
  *
@@ -17,16 +18,7 @@ import { ForkTree } from "./ForkTree";
 export function CallToAction({ githubAvailable }: { githubAvailable: boolean }) {
   return (
     <section className="fl-plate relative overflow-hidden">
-      <ForkTree
-        name="notes"
-        className="right-[calc(50%+330px)] top-10 hidden h-[780px] w-[360px] md:block"
-      />
-      <ForkTree
-        name="study"
-        className="left-[calc(50%+330px)] top-10 hidden h-[780px] w-[360px] md:block"
-      />
-
-      <div className="relative mx-auto w-full max-w-4xl px-6 py-32 text-center lg:py-44">
+      <div className="relative mx-auto w-full max-w-4xl px-6 pt-32 text-center lg:pt-44">
         <h2 className="mx-auto max-w-3xl text-balance font-serif text-[clamp(2.6rem,6.4vw,5rem)] font-normal leading-[0.97] tracking-[-0.025em] text-[var(--fl-plate-text)]">
           Write the first note. It is a commit by the time you look up.
         </h2>
@@ -55,6 +47,10 @@ export function CallToAction({ githubAvailable }: { githubAvailable: boolean }) 
         <p className="mt-4 text-[13px] text-[var(--fl-plate-muted)]">
           No card. No trial. Your notes are never stored on our servers.
         </p>
+      </div>
+
+      <div className="relative mb-16 h-40 lg:mb-20 lg:h-36">
+        <ForkLines name="fork" mirror className="max-md:left-[calc(50%+150px)] max-md:scale-50" />
       </div>
     </section>
   );

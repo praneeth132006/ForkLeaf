@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { GITHUB_SIGN_IN_URL } from "@/lib/constants";
 import { AppPreview } from "./AppPreview";
-import { HeroTrees } from "./ForkTree";
+import { ForkLines } from "./ForkLines";
 import { GitHubGlyph } from "./Nav";
 import { DesktopDownload } from "./DesktopDownload";
 import { SectionLink } from "./SectionLink";
@@ -60,8 +60,6 @@ import { SectionLink } from "./SectionLink";
 export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
   return (
     <section className="fl-hero relative overflow-hidden">
-      <HeroTrees />
-
       <div className="relative mx-auto w-full max-w-6xl px-6 pb-20 pt-14 sm:pt-16">
         {/* ── Statement ─────────────────────────────────────────────────── */}
         <div className="fl-rise mx-auto max-w-[53rem] text-center">
@@ -112,8 +110,14 @@ export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
           </p>
         </div>
 
+        {/* The forks rise beside the buttons where there is room, and below them
+            where there is not. */}
+        <div className="relative h-36 md:h-24">
+          <ForkLines name="fork" className="max-md:left-[calc(50%-150px)] max-md:scale-50" />
+        </div>
+
         {/* ── Product ───────────────────────────────────────────────────── */}
-        <div className="fl-rise mt-10 min-w-0 [animation-delay:140ms]">
+        <div className="fl-rise mt-4 min-w-0 [animation-delay:140ms]">
           <AppPreview />
         </div>
 

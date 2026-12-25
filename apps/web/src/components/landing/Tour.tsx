@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { HeroVideo } from "./HeroVideo";
-import { ForkTree, type TreeName } from "./ForkTree";
+import { ForkLines, type ForkLinesName } from "./ForkLines";
 import { SectionLink } from "./SectionLink";
 import {
   ConflictArt,
@@ -26,7 +26,7 @@ import {
  * much was left to read. It is one system now. An index right under the hero
  * names the four jobs, and each job is a chapter made of the same parts: a
  * short title, one line, the pictures that prove it, and six capabilities with
- * a few words each. The pictures lie on a blue plate with a fork graph of the
+ * a few words each. The pictures lie on a deep plate under fork lines of the
  * chapter's own, and the parts are arranged two ways, turn about, so four
  * chapters read as a sequence rather than one block repeated.
  *
@@ -53,7 +53,7 @@ interface Chapter {
   id: string;
   title: string;
   line: string;
-  tree: TreeName;
+  lines: ForkLinesName;
   items: { name: string; detail: string }[];
   panels: Panel[];
   docs: { href: string; label: string };
@@ -64,7 +64,7 @@ const CHAPTERS: Chapter[] = [
     id: "own",
     title: "Your notes are files in your repo",
     line: "Saved on this device first, then committed to GitHub under your name.",
-    tree: "notes",
+    lines: "own",
     items: [
       { name: "Local-first", detail: "Writes land offline and sync when you reconnect" },
       { name: "Clean commits", detail: "A burst of edits becomes one commit" },
@@ -84,7 +84,7 @@ const CHAPTERS: Chapter[] = [
     id: "write",
     title: "Write once, link everything",
     line: "Three editors over one Markdown file, and links that turn a folder into a knowledge base.",
-    tree: "study",
+    lines: "merge",
     items: [
       { name: "Three editors", detail: "Rich text, split or raw source, same file" },
       { name: "Wikilinks and backlinks", detail: "Each backlink quotes the line it is on" },
@@ -104,7 +104,7 @@ const CHAPTERS: Chapter[] = [
     id: "learn",
     title: "A notebook that tests you back",
     line: "Turn notes into memory, and catch what your notes do not support.",
-    tree: "team",
+    lines: "repeat",
     items: [
       { name: "Flashcards in the note", detail: "Question :: Answer becomes a card" },
       { name: "Explain it back", detail: "Recall a hidden note, see what you missed" },
@@ -124,7 +124,7 @@ const CHAPTERS: Chapter[] = [
     id: "share",
     title: "Bring things in, send things out",
     line: "Clip the web, work with an AI assistant, and publish from your own repository.",
-    tree: "notes",
+    lines: "spread",
     items: [
       { name: "Web clipper", detail: "Pages, quotes and highlights to your inbox" },
       { name: "Voice and meetings", detail: "Decisions and to-dos pulled out" },
@@ -161,8 +161,8 @@ function TourIndex() {
         One notebook. Four jobs.
       </h2>
       <p className="mx-auto mt-6 max-w-xl text-balance text-center text-[17px] leading-relaxed text-[var(--fl-muted)]">
-        Fork, as on GitHub. Leaf, as in a repository. Every one you connect is another leaf on the
-        same tree.
+        Fork, as on GitHub. Leaf, as in a repository. Connect as many as you like, and each keeps
+        its own history.
       </p>
 
       <div className="mt-14 grid items-center gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16">
@@ -262,12 +262,7 @@ function Capabilities({ items, className }: { items: Chapter["items"]; className
   );
 }
 
-/**
- * The chapter's pictures, laid on blue with its fork graph.
- *
- * Wide, the tree stands clear of the pictures on the right. Split, there is
- * no room beside them, so it rises behind and shows above them.
- */
+/** The chapter's pictures on a deep plate, with its fork lines running above. */
 function Plate({ chapter, split = false }: { chapter: Chapter; split?: boolean }) {
   // A whole window is tall enough to stand beside the two small pictures; a
   // short panel would be mostly empty there, so it goes above them.
@@ -275,24 +270,13 @@ function Plate({ chapter, split = false }: { chapter: Chapter; split?: boolean }
 
   return (
     <div
-      className={`fl-plate relative overflow-hidden rounded-3xl p-4 sm:p-8 ${
-        split
-          ? "pt-36 sm:pt-52 xl:-mr-16"
-          : "mt-12 xl:-mx-16 pt-36 sm:pt-44 lg:p-12 lg:pr-[17.5rem]"
+      className={`fl-plate relative overflow-hidden rounded-3xl p-4 !pt-0 sm:p-8 ${
+        split ? "xl:-mr-16" : "mt-12 lg:p-12 xl:-mx-16"
       }`}
     >
-      <ForkTree
-        name="crown"
-        className={`-top-4 left-1/2 h-[500px] w-[231px] -translate-x-1/2 sm:h-[720px] sm:w-[332px] ${
-          split ? "" : "lg:hidden"
-        }`}
-      />
-      {!split && (
-        <ForkTree
-          name={chapter.tree}
-          className="right-0 top-6 hidden h-[max(640px,100%)] lg:block"
-        />
-      )}
+      <div className="relative -mx-4 mb-3 h-36 sm:-mx-8 sm:mb-6 sm:h-40 lg:-mx-12">
+        <ForkLines name={chapter.lines} className="max-sm:scale-[0.65]" />
+      </div>
 
       <div
         className={`relative grid min-w-0 gap-3 sm:grid-cols-2 ${
