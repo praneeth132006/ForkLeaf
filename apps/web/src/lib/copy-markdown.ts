@@ -7,6 +7,8 @@ import { serializeDocument } from "@forkleaf/markdown-engine";
  * something they chose to hand over.
  */
 export function markdownToCopy(note: Pick<Note, "content" | "frontmatter">): string {
-  const { created: _created, updated: _updated, ...chosen } = note.frontmatter;
+  const chosen = { ...note.frontmatter };
+  delete chosen.created;
+  delete chosen.updated;
   return serializeDocument(note.content, chosen);
 }

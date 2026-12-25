@@ -138,19 +138,22 @@ export function withReferences(
     .map((piece, index) =>
       index % 2 === 1
         ? piece
-        : piece.replace(/\\?\[(@[^\s\]\\;,]+(?:\s*[;,]\s*@[^\s\]\\;,]+)*)\\?\]/g, (whole, inside: string) => {
-            const keys = inside.split(/\s*[;,]\s*/).map((key) => key.slice(1));
-            const absent = keys.filter((key) => !known.has(key.toLowerCase()));
-            absent.forEach((key) => missing.add(key));
-            if (absent.length > 0) return whole;
-            return keys
-              .map((key) => {
-                const reference = known.get(key.toLowerCase())!;
-                cited.set(reference.key, reference);
-                return `[^${reference.key}]`;
-              })
-              .join("");
-          }),
+        : piece.replace(
+            /\\?\[(@[^\s\]\\;,]+(?:\s*[;,]\s*@[^\s\]\\;,]+)*)\\?\]/g,
+            (whole, inside: string) => {
+              const keys = inside.split(/\s*[;,]\s*/).map((key) => key.slice(1));
+              const absent = keys.filter((key) => !known.has(key.toLowerCase()));
+              absent.forEach((key) => missing.add(key));
+              if (absent.length > 0) return whole;
+              return keys
+                .map((key) => {
+                  const reference = known.get(key.toLowerCase())!;
+                  cited.set(reference.key, reference);
+                  return `[^${reference.key}]`;
+                })
+                .join("");
+            },
+          ),
     )
     .join("")
     .trimEnd();

@@ -2775,6 +2775,7 @@ export function useNotebook(request: NotebookRequest = {}) {
       tree: displayTree,
     }),
     [
+      retryUnsaved,
       state,
       activeNote,
       assetUrls,

@@ -311,7 +311,6 @@ describe("images and highlights", () => {
 
   it("still refuses a scheme that can run something", () => {
     const html = markdownToHtml("![](assets/chart.png)", {
-      // eslint-disable-next-line no-script-url
       resolveImageSrc: () => "javascript:alert(1)",
     });
 

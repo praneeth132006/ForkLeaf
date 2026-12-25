@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Publishing a book
+
+Changing notebook while the window is open no longer leaves the old notebook's pictures in the book.
+
 ### What left this device
 
 The list of what an AI has read now also says where notes are saved, which sites pictures may be asked for from, and whether visits are counted.

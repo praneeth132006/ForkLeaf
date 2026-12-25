@@ -5,6 +5,8 @@
  * read lately. What is on GitHub is not touched, and neither is the sign-in
  * cookie, which only the server can clear.
  */
+// A full load on purpose: what this page still holds in memory has to go too.
+// eslint-disable-next-line @next/next/no-location-assign-relative-destination
 export async function eraseLocalData(reload = () => location.assign("/editor")): Promise<void> {
   try {
     window.localStorage.clear();
