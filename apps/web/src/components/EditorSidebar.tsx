@@ -245,7 +245,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
   return (
     <nav className="flex w-full min-w-0 shrink-0 flex-col">
       {/* ── Workspace switcher ────────────────────────────────────────── */}
-      <div className="relative border-b border-[var(--fl-border)] p-2" ref={workspacesRef}>
+      <div className="relative p-2 pb-1" ref={workspacesRef}>
         <div className="flex items-center gap-1">
           {/* The leaf reads as a logo, so it behaves like one and goes home.
               It used to open the workspace menu, which left the editor with no
@@ -374,122 +374,6 @@ export function EditorSidebar(props: EditorSidebarProps) {
         )}
       </div>
 
-      {/* ── New note ──────────────────────────────────────────────────── */}
-      {/* Creating a note is the one thing someone opens this app to do, so it
-          has the row to itself. Every other way of adding something is under
-          its arrow, named in words: as three unlabelled squares on a line of
-          their own they had to be hovered over to be told apart. */}
-      <div className="relative px-2 pt-2" ref={foldersRef}>
-        <div data-tour="new-note" className="flex items-stretch">
-          <button
-            type="button"
-            onClick={() => props.onCreateNote(props.currentFolder)}
-            title={
-              props.currentFolder
-                ? `New note in ${props.currentFolder} (⌘⌥N)`
-                : props.activeWorkspace?.isLocal
-                  ? "New note at the top of this notebook (⌘⌥N)"
-                  : "New note at the top of the repository (⌘⌥N)"
-            }
-            className="flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-l-lg bg-[var(--fl-accent)] px-3 py-2 text-[13px] font-semibold text-[var(--fl-accent-contrast)] transition-colors hover:bg-[var(--fl-accent-hover)]"
-          >
-            <svg
-              viewBox="0 0 16 16"
-              aria-hidden="true"
-              className="h-3.5 w-3.5 shrink-0"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.9"
-              strokeLinecap="round"
-            >
-              <path d="M8 3.5v9M3.5 8h9" />
-            </svg>
-            New Note
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowFolders((value) => !value)}
-            aria-expanded={showFolders}
-            aria-haspopup="menu"
-            title="More ways to add"
-            aria-label="More ways to add"
-            className="flex w-8 shrink-0 items-center justify-center rounded-r-lg border-l border-[var(--fl-accent-contrast)]/25 bg-[var(--fl-accent)] text-[var(--fl-accent-contrast)] transition-colors hover:bg-[var(--fl-accent-hover)]"
-          >
-            <ChevronDown className="text-current" />
-          </button>
-        </div>
-
-        {showFolders && (
-          <div
-            role="menu"
-            className="absolute left-2 right-2 top-full z-30 mt-1 max-h-[60vh] overflow-y-auto rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-1 shadow-[var(--fl-shadow-lg)]"
-          >
-            {(
-              [
-                [
-                  props.currentFolder
-                    ? `New folder in ${nameOf(props.currentFolder)}`
-                    : "New folder",
-                  () => props.onCreateFolder(props.currentFolder),
-                ],
-                ["Import Markdown files…", props.onImportFiles],
-                ["Open a Markdown file…", props.onOpenMarkdownFile],
-                ["Open a PDF…", props.onOpenPdfFile],
-              ] as const
-            ).map(
-              ([label, run]) =>
-                run && (
-                  <button
-                    key={label}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      run();
-                      setShowFolders(false);
-                    }}
-                    className="block w-full truncate rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-[var(--fl-text)] transition-colors hover:bg-[var(--fl-elevated)]"
-                  >
-                    {label}
-                  </button>
-                ),
-            )}
-            <p className="mt-1 border-t border-[var(--fl-border)] px-2.5 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
-              New note in
-            </p>
-            {/* The root is a destination like any other, and now that the
-                button itself follows the open note it is the one place that
-                would otherwise have become unreachable from here. */}
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                props.onCreateNote("");
-                setShowFolders(false);
-              }}
-              className="block w-full truncate rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-[var(--fl-text)] transition-colors hover:bg-[var(--fl-elevated)]"
-            >
-              {props.activeWorkspace?.name ?? "Repository root"}
-            </button>
-            {folders.map((folder) => (
-              <button
-                key={folder}
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  props.onCreateNote(folder);
-                  setShowFolders(false);
-                }}
-                style={{ paddingLeft: `${0.625 + folder.split("/").length * 0.6}rem` }}
-                className="block w-full truncate rounded-lg py-1.5 pr-2.5 text-left text-[12.5px] text-[var(--fl-text)] transition-colors hover:bg-[var(--fl-elevated)]"
-              >
-                {folder.split("/").pop()}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
       {/* ── Filter ────────────────────────────────────────────────────── */}
       {/* One row, not two.
 
@@ -512,7 +396,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
           onChange={(event) => setFilter(event.target.value)}
           placeholder="Filter notes…"
           aria-label="Filter notes by filename"
-          className="fl-input w-full !pl-8 !pr-11"
+          className="fl-input w-full !border-transparent !bg-[var(--fl-elevated)] !pl-8 !pr-11 focus:!border-[var(--fl-accent)]"
         />
         <button
           type="button"
@@ -699,8 +583,124 @@ export function EditorSidebar(props: EditorSidebarProps) {
         )}
       </div>
 
+      {/* ── New note ──────────────────────────────────────────────────── */}
+      {/* Creating a note is the one thing someone opens this app to do, so it
+          has the row to itself. Every other way of adding something is under
+          its arrow, named in words: as three unlabelled squares on a line of
+          their own they had to be hovered over to be told apart. */}
+      <div className="relative px-2 pb-1 pt-1" ref={foldersRef}>
+        <div data-tour="new-note" className="flex items-stretch">
+          <button
+            type="button"
+            onClick={() => props.onCreateNote(props.currentFolder)}
+            title={
+              props.currentFolder
+                ? `New note in ${props.currentFolder} (⌘⌥N)`
+                : props.activeWorkspace?.isLocal
+                  ? "New note at the top of this notebook (⌘⌥N)"
+                  : "New note at the top of the repository (⌘⌥N)"
+            }
+            className="flex min-w-0 flex-1 items-center gap-2 whitespace-nowrap rounded-l-lg px-2 py-2 text-[13.5px] font-semibold text-[var(--fl-accent)] transition-colors hover:bg-[var(--fl-accent-soft)]"
+          >
+            <svg
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+              className="h-3.5 w-3.5 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+            >
+              <path d="M8 3.5v9M3.5 8h9" />
+            </svg>
+            New Note
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowFolders((value) => !value)}
+            aria-expanded={showFolders}
+            aria-haspopup="menu"
+            title="More ways to add"
+            aria-label="More ways to add"
+            className="flex w-8 shrink-0 items-center justify-center rounded-r-lg text-[var(--fl-accent)] transition-colors hover:bg-[var(--fl-accent-soft)]"
+          >
+            <ChevronDown className="text-current" />
+          </button>
+        </div>
+
+        {showFolders && (
+          <div
+            role="menu"
+            className="absolute left-2 right-2 bottom-full z-30 mb-1 max-h-[60vh] overflow-y-auto rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-1 shadow-[var(--fl-shadow-lg)]"
+          >
+            {(
+              [
+                [
+                  props.currentFolder
+                    ? `New folder in ${nameOf(props.currentFolder)}`
+                    : "New folder",
+                  () => props.onCreateFolder(props.currentFolder),
+                ],
+                ["Import Markdown files…", props.onImportFiles],
+                ["Open a Markdown file…", props.onOpenMarkdownFile],
+                ["Open a PDF…", props.onOpenPdfFile],
+              ] as const
+            ).map(
+              ([label, run]) =>
+                run && (
+                  <button
+                    key={label}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      run();
+                      setShowFolders(false);
+                    }}
+                    className="block w-full truncate rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-[var(--fl-text)] transition-colors hover:bg-[var(--fl-elevated)]"
+                  >
+                    {label}
+                  </button>
+                ),
+            )}
+            <p className="mt-1 border-t border-[var(--fl-border)] px-2.5 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+              New note in
+            </p>
+            {/* The root is a destination like any other, and now that the
+                button itself follows the open note it is the one place that
+                would otherwise have become unreachable from here. */}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                props.onCreateNote("");
+                setShowFolders(false);
+              }}
+              className="block w-full truncate rounded-lg px-2.5 py-1.5 text-left text-[12.5px] text-[var(--fl-text)] transition-colors hover:bg-[var(--fl-elevated)]"
+            >
+              {props.activeWorkspace?.name ?? "Repository root"}
+            </button>
+            {folders.map((folder) => (
+              <button
+                key={folder}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  props.onCreateNote(folder);
+                  setShowFolders(false);
+                }}
+                style={{ paddingLeft: `${0.625 + folder.split("/").length * 0.6}rem` }}
+                className="block w-full truncate rounded-lg py-1.5 pr-2.5 text-left text-[12.5px] text-[var(--fl-text)] transition-colors hover:bg-[var(--fl-elevated)]"
+              >
+                {folder.split("/").pop()}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* ── Footer: the ways out, help, account ───────────────────────── */}
-      <div className="border-t border-[var(--fl-border)] p-2">
+      <div className="p-2 pt-0">
         {/* Three rows became one.
 
             The editor used to be a room with no marked exits, so exits were

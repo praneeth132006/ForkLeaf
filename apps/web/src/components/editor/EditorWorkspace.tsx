@@ -637,7 +637,8 @@ export function EditorWorkspace() {
   }, [saveKey, router]);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [panelCollapsed, setPanelCollapsed] = useState(false);
+  // Closed to begin with: the page is the note, and its details are a click away.
+  const [panelCollapsed, setPanelCollapsed] = useState(true);
   /**
    * What the column beside the note shows: the note's details, the
    * conversation about it, or the assistant.
@@ -6068,6 +6069,39 @@ export function EditorWorkspace() {
   /** The document has half the window, with the note in the other half. */
   const readingBeside = reader.status !== "idle" && readerLayout === "beside";
 
+  /** At the end of the floating toolbar, so how a note is written and how it is
+   *  seen are in one place. A narrow window has a menu in the header instead. */
+  const modeSwitch = (
+    <div
+      data-tour="modes"
+      role="tablist"
+      onKeyDown={tabKeys}
+      aria-label="Editor mode"
+      className="hidden rounded-xl bg-[var(--fl-elevated)] p-[3px] @2xl:flex"
+    >
+      {/* Split is dropped where it cannot be honoured, rather than offered and
+          then silently turned into Source. */}
+      {MODES.filter((option) => option.value !== "split" || roomForSplit).map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          role="tab"
+          aria-selected={mode === option.value}
+          tabIndex={tabStop(mode === option.value)}
+          title={option.hint}
+          onClick={() => notebook.setViewMode(option.value)}
+          className={`rounded-[9px] px-3 py-1 text-[12.5px] font-medium transition-colors ${
+            mode === option.value
+              ? "bg-[var(--fl-surface)] text-[var(--fl-text)]"
+              : "text-[var(--fl-muted)] hover:text-[var(--fl-text)]"
+          }`}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <SealedNotesContext.Provider value={countSealed}>
       {/* `relative` is not decoration. Text for screen readers is positioned
@@ -6086,8 +6120,6 @@ export function EditorWorkspace() {
         >
           Skip to the note
         </button>
-        {/* The gap and the padding are what make the three panels read as
-          separate surfaces rather than as one slab divided by hairlines. */}
         {drawer && (
           <button
             type="button"
@@ -6105,7 +6137,7 @@ export function EditorWorkspace() {
             would be a second set of bugs. */}
           {!focusMode && (
             <div
-              className={`fl-panel ${
+              className={`fl-panel fl-rail-left ${
                 drawer === "files"
                   ? "fixed inset-y-2 left-2 z-40 flex w-[min(19rem,85vw)] shadow-[var(--fl-shadow-lg)] md:static md:z-auto md:shadow-none"
                   : "hidden md:flex"
@@ -6199,9 +6231,11 @@ export function EditorWorkspace() {
             browser tab, which is a strange thing for a notes app to do with a
             file that lives in the notebook you are already looking at. */}
           {readingHere ? (
-            <main className="fl-panel flex min-w-0 flex-1 flex-col">{readerPane("document")}</main>
+            <main className="fl-panel fl-page flex min-w-0 flex-1 flex-col">
+              {readerPane("document")}
+            </main>
           ) : (
-            <main className="fl-panel relative flex min-w-0 flex-1 flex-col">
+            <main className="fl-panel fl-page relative flex min-w-0 flex-1 flex-col">
               {focusMode && (
                 <button
                   type="button"
@@ -6229,7 +6263,7 @@ export function EditorWorkspace() {
               is left after the controls have what they need, and scroll when
               that is not enough — which is what makes this fit every width. */}
               <header
-                className={`${focusMode ? "hidden" : "flex"} @container h-[52px] shrink-0 items-center gap-2 border-b border-[var(--fl-border)] px-2`}
+                className={`${focusMode ? "hidden" : "flex"} @container h-14 shrink-0 items-center gap-2 px-3`}
               >
                 {/* The way into the file tree — and therefore into the
                 dashboard, the repository picker and everything else that
@@ -6269,7 +6303,7 @@ export function EditorWorkspace() {
                     aria-label="Editor mode"
                     value={mode}
                     onChange={(event) => notebook.setViewMode(event.target.value as typeof mode)}
-                    className="h-8 shrink-0 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] px-1.5 text-[12.5px] text-[var(--fl-text)] @lg:hidden pointer-coarse:h-10"
+                    className="h-8 shrink-0 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] px-1.5 text-[12.5px] text-[var(--fl-text)] @2xl:hidden pointer-coarse:h-10"
                   >
                     {MODES.filter((option) => option.value !== "split" || roomForSplit).map(
                       (option) => (
@@ -6280,41 +6314,6 @@ export function EditorWorkspace() {
                     )}
                   </select>
                 )}
-
-                {note ? (
-                  <div
-                    data-tour="modes"
-                    role="tablist"
-                    onKeyDown={tabKeys}
-                    aria-label="Editor mode"
-                    className="hidden shrink-0 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] p-0.5 @lg:flex"
-                  >
-                    {/* Split is dropped where it cannot be honoured, rather
-                    than offered and then silently turned into Source — a
-                    control that does not do what it says is worse than one
-                    that is not there. */}
-                    {MODES.filter((option) => option.value !== "split" || roomForSplit).map(
-                      (option) => (
-                        <button
-                          key={option.value}
-                          type="button"
-                          role="tab"
-                          aria-selected={mode === option.value}
-                          tabIndex={tabStop(mode === option.value)}
-                          title={option.hint}
-                          onClick={() => notebook.setViewMode(option.value)}
-                          className={`rounded-[6px] px-2 py-1 text-[12.5px] font-medium transition-colors sm:px-3 ${
-                            mode === option.value
-                              ? "bg-[var(--fl-elevated)] text-[var(--fl-text)]"
-                              : "text-[var(--fl-muted)] hover:text-[var(--fl-text)]"
-                          }`}
-                        >
-                          {option.label}
-                        </button>
-                      ),
-                    )}
-                  </div>
-                ) : null}
 
                 <div className="flex shrink-0 items-center justify-end gap-1">
                   {/* Icons only, and few of them: the row belongs to the open notes.
@@ -6909,8 +6908,9 @@ export function EditorWorkspace() {
                           : "Saved to assets/ on this device"
                       }
                       hideModeSwitcher
+                      toolbarEnd={modeSwitch}
                       placeholder="Type / for headings, lists, tables and diagrams…"
-                      className="min-h-0 flex-1"
+                      className="@container min-h-0 flex-1"
                     />
                   </div>
                 ) : notebookLoading ? (
@@ -7010,7 +7010,7 @@ export function EditorWorkspace() {
 
           {sideShown && (
             <div
-              className={`fl-panel flex-col min-[1200px]:w-[var(--fl-col)] ${
+              className={`fl-panel fl-rail-right flex-col min-[1200px]:w-[var(--fl-col)] ${
                 drawer === "side"
                   ? "fixed inset-y-2 right-2 z-40 flex w-[min(23rem,92vw)] shadow-[var(--fl-shadow-lg)] min-[1200px]:static min-[1200px]:z-auto min-[1200px]:shadow-none"
                   : "hidden min-[1200px]:flex"

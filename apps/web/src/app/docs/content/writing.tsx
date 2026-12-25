@@ -11,7 +11,8 @@ export function Editor() {
       <H2 id="views">The three views</H2>
       <P>
         The view is stored per note, so a README can stay in Source while your meeting notes stay in
-        Rich. Switch with the <strong>Rich / Split / Source</strong> control in the header.
+        Rich. Switch with the <strong>Rich / Split / Source</strong> control at the end of the
+        formatting bar.
       </P>
       <Def term="Rich">
         A block editor. Headings, lists, tables, checkboxes and diagrams render as you type.
@@ -38,7 +39,7 @@ export function Editor() {
         Above every view is a bar carrying everything Markdown can express: undo and redo, a
         paragraph-style dropdown for headings, quotes and code blocks, the five inline marks, the
         three kinds of list with indent and outdent, links, images, tables, dividers and diagrams.
-        Anything that does not fit has a <strong>More</strong> menu.
+        The everyday ones have a button, and the rest are under <strong>+</strong>.
       </P>
       <P>
         The bar drives whichever view is open. In Rich it runs an editor command; in Split and
@@ -222,8 +223,8 @@ export function Diagrams() {
       <H2 id="insert">Inserting a diagram</H2>
       <OL>
         <li>
-          Press <Code>/</Code> and choose <strong>Diagram</strong>, or click{" "}
-          <strong>Diagram</strong> on the toolbar.
+          Press <Code>/</Code> and choose <strong>Diagram</strong>, or click <strong>+</strong> on
+          the toolbar and pick it there.
         </li>
         <li>
           The studio asks what you are drawing. Choosing a type opens a blank canvas carrying that

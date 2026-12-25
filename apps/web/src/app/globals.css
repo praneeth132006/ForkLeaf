@@ -328,6 +328,30 @@ svg {
   min-height: 0;
 }
 
+/* The editor is one page on one background. The note is the only raised
+   surface; the notes list and the side panel lie on the background beside it.
+   Each is a card again when it is a drawer over the note, and needs an edge. */
+.fl-page {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+@media (min-width: 768px) {
+  .fl-rail-left {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+}
+
+@media (min-width: 1200px) {
+  .fl-rail-right {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+}
+
 /* ── Reusable surfaces ─────────────────────────────────────────────────────
    A small set of classes so the same card/button/input treatment is not
    re-derived from utilities in a dozen components and then drifting apart. */

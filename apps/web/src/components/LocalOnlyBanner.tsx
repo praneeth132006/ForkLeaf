@@ -49,7 +49,7 @@ export function LocalOnlyBanner({ githubAvailable, onSignIn, onLearnMore }: Loca
   };
 
   return (
-    <div className="flex items-center gap-x-2 border-b border-[var(--fl-border)] bg-[var(--fl-elevated)] px-3 py-1 text-[12.5px]">
+    <div className="flex items-center gap-x-2 mx-3 mb-1 rounded-xl bg-[var(--fl-elevated)] px-3 py-1 text-[12.5px]">
       <span className="hidden h-5 w-5 shrink-0 items-center justify-center rounded-full sm:flex bg-[var(--fl-warn)]/20 text-[var(--fl-warn)]">
         <svg
           viewBox="0 0 16 16"
