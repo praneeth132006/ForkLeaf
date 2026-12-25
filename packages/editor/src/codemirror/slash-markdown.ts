@@ -1,5 +1,6 @@
 import type { CompletionContext, CompletionResult, Completion } from "@codemirror/autocomplete";
 import type { EditorView } from "@codemirror/view";
+import { rememberBlock } from "../block-recents";
 import type { ActionContext, InsertDefinition } from "../insert-actions";
 import { filterSlashItems, insertTextOf, type SlashItem } from "../slash-items";
 
@@ -27,6 +28,7 @@ import { filterSlashItems, insertTextOf, type SlashItem } from "../slash-items";
 function applyItem(item: SlashItem, context: ActionContext) {
   return (view: EditorView, _completion: Completion, from: number, to: number) => {
     const { target } = item;
+    rememberBlock(item.id);
 
     if (target.kind === "app") {
       const text = insertTextOf(target.action);
@@ -100,9 +102,9 @@ export function markdownSlashCommands(
 
   return {
     from: match.from,
-    // Keeps the menu open while more of the query is typed instead of
-    // re-querying the source on every keystroke.
-    validFor: /^\/[a-zA-Z0-9]*$/,
+    // No `validFor`: the ranking is done here, so the list has to be asked for
+    // again on every letter. With it the first list stayed up, and Enter put in
+    // a heading whatever had been typed.
     filter: false,
     options: matches.map((item, index) => ({
       label: `/${item.label}`,

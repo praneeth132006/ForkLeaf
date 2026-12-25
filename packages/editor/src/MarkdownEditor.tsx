@@ -385,6 +385,9 @@ export function MarkdownEditor({
 
   // ── Running an action ───────────────────────────────────────────────────
 
+  const onExtraRef = useRef(onExtraAction);
+  onExtraRef.current = onExtraAction;
+
   const actionContext = useMemo(
     () => ({
       requestImage: () => setImageOpen(true),
@@ -400,9 +403,13 @@ export function MarkdownEditor({
         }
       },
       extras: [...(extraActions ?? []), ...(slashTools ?? [])],
-      runExtra: (id: string) => onExtraAction?.(id),
+      // A moment later, once the app has the note without the typed "/pull": a
+      // tool that rewrites the note would otherwise put it back.
+      runExtra: (id: string) => {
+        setTimeout(() => onExtraRef.current?.(id), 0);
+      },
     }),
-    [isRich, tiptap, extraActions, slashTools, onExtraAction],
+    [isRich, tiptap, extraActions, slashTools],
   );
 
   const runAction = useCallback(

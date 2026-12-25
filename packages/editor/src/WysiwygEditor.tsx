@@ -55,6 +55,8 @@ import { readSlashState } from "./extensions/SlashCommands";
 import { isolateCurrentLine } from "./isolate-line";
 import { caretBelow, CARET_ROOM, keepCaretInView } from "./caret";
 import { type ActionContext } from "./insert-actions";
+import { rememberBlock } from "./block-recents";
+import { useMenuAria } from "./menu-aria";
 import { filterSlashItems, groupSlashItems, insertTextOf, type SlashItem } from "./slash-items";
 
 /**
@@ -1115,8 +1117,16 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
       ?.scrollIntoView?.({ block: "nearest" });
   }, [selectedIndex]);
 
+  const highlighted = commands[selectedIndex];
+  useMenuAria(
+    editor,
+    "fl-slash-menu",
+    state.active && highlighted ? `fl-slash-${highlighted.id}` : null,
+  );
+
   const run = useCallback(
     (item: SlashItem) => {
+      rememberBlock(item.id);
       // Remove the "/query" text before running, so the command applies to a
       // clean block.
       editor
@@ -1227,6 +1237,14 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
     </div>
   );
 
+  const announcement = (
+    <span role="status" className="sr-only">
+      {highlighted
+        ? `${highlighted.label}, ${selectedIndex + 1} of ${commands.length}`
+        : `Nothing matches ${state.query}`}
+    </span>
+  );
+
   // An empty result set gets a row saying so rather than the menu disappearing.
   // Vanishing is indistinguishable from the feature not existing, and it is the
   // state a mistyped query lands in most often.
@@ -1237,6 +1255,7 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
         style={style}
       >
         {typing}
+        {announcement}
         <div className="px-3 py-2.5">
           <p className="text-[13px] text-[var(--fl-text)]">
             Nothing matches &ldquo;{state.query}&rdquo;
@@ -1257,7 +1276,14 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
       style={style}
     >
       {typing}
-      <div ref={listRef} role="listbox" aria-label="Insert block" className="overflow-y-auto p-1">
+      {announcement}
+      <div
+        ref={listRef}
+        id="fl-slash-menu"
+        role="listbox"
+        aria-label="Insert block"
+        className="overflow-y-auto p-1"
+      >
         {sections.map((section) => (
           <div
             key={section.group || "results"}
@@ -1274,6 +1300,7 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
               return (
                 <button
                   key={command.id}
+                  id={`fl-slash-${command.id}`}
                   type="button"
                   role="option"
                   aria-selected={index === selectedIndex}
@@ -1305,6 +1332,11 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
           </div>
         ))}
       </div>
+      {!state.query && (extras?.length ?? 0) > 0 && (
+        <p className="border-t border-[var(--fl-border)] px-3 py-1.5 text-[11.5px] text-[var(--fl-muted)]">
+          Keep typing to find every tool, such as flashcards or voice.
+        </p>
+      )}
     </div>
   );
 }

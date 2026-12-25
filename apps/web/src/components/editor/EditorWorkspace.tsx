@@ -4573,7 +4573,14 @@ export function EditorWorkspace() {
           hint: "Underline sentences that nothing in your notes or saved sources backs",
           keywords:
             "claim check fact source cite citation evidence support verify unsupported proof",
-          run: () => toggleClaims(note.path),
+          run: () => {
+            setNotice(
+              claimsOn.has(note.path)
+                ? "Claims are no longer checked in this note."
+                : "Checking claims: sentences that no other note or saved source backs get a dotted underline in Rich view.",
+            );
+            toggleClaims(note.path);
+          },
         });
         list.push({
           id: "explain-back",

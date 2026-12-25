@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
+import { useMenuAria } from "./menu-aria";
 import type { LinkBridge } from "./links";
 import { readLinkQuery, suggestLinks, type LinkQuery, type LinkSuggestion } from "./link-suggest";
 
@@ -111,11 +112,14 @@ export function LinkMenu({
     return () => document.removeEventListener("keydown", handler, true);
   }, [open, editor]);
 
+  useMenuAria(editor, "fl-link-menu", open && query ? `fl-link-${selected}` : null);
+
   if (!open || !query) return null;
   const title = { note: "Link to a note", heading: "Link to a heading", tag: "Tags" }[query.kind];
 
   return (
     <div
+      id="fl-link-menu"
       role="listbox"
       aria-label={title}
       className="fixed z-50 max-h-[320px] w-80 overflow-y-auto rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-1 shadow-[var(--fl-shadow-lg)]"
@@ -124,6 +128,7 @@ export function LinkMenu({
       {items.map((item, index) => (
         <button
           key={`${item.label}:${item.detail}:${index}`}
+          id={`fl-link-${index}`}
           type="button"
           role="option"
           aria-selected={index === selected}

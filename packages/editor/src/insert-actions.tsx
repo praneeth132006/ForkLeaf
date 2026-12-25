@@ -348,7 +348,7 @@ export const INSERT_DEFINITIONS: InsertDefinition[] = [
   },
   {
     id: "task",
-    keywords: ["todo", "checkbox", "checklist"],
+    keywords: ["todo", "to-do", "checkbox", "checklist", "tick"],
     label: "To-do list",
     hint: "Track tasks with checkboxes",
     icon: <Glyph d="M2.5 4.5h4v4h-4zM3.5 6.5l1 1 2-2.5M9 6.5h5M2.5 11.5h4M9 11.5h5" />,

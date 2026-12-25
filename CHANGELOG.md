@@ -9,6 +9,14 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### A shorter / menu and a toolbar that fits
+
+A bare `/` now shows what you used last and the blocks for writing, and typing
+finds every other tool. In Source view the list follows what you type, `/check`
+makes a checklist, and a chosen command no longer leaves its name in the note.
+Toolbar buttons that do not fit move into More instead of sliding out of sight,
+and screen readers hear which menu row is chosen.
+
 ### Opens without a connection
 
 After one visit, the editor and the dashboard open with no internet at all. The
