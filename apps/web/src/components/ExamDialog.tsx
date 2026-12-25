@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Preview } from "@forkleaf/editor";
 import { Dialog } from "@/components/Dialog";
 import {
   buildExam,
@@ -306,6 +307,21 @@ export function ExamDialog({ onClose, loadNotes, onSave, onOpen, now, seed }: Ex
           minutes={Math.max(1, Math.round((phase.endedAt - phase.startedAt) / 60_000))}
           saved={saved}
           onSave={() => void save()}
+          onMark={(at, verdict) => {
+            setSaved(null);
+            setPhase({
+              ...phase,
+              grades: phase.grades.map((grade, index) =>
+                index === at
+                  ? {
+                      ...grade,
+                      verdict,
+                      score: verdict === "right" ? 1 : verdict === "partly" ? 0.5 : 0,
+                    }
+                  : grade,
+              ),
+            });
+          }}
           onOpen={onOpen}
           onRetake={() => start(paperSeed)}
           onNew={() => {
@@ -429,6 +445,7 @@ function Results({
   minutes,
   saved,
   onSave,
+  onMark,
   onOpen,
   onRetake,
   onNew,
@@ -439,6 +456,8 @@ function Results({
   minutes: number;
   saved: { path: string } | { error: string } | null;
   onSave: () => void;
+  /** Changes one mark: matching words is not the same as knowing the answer. */
+  onMark: (index: number, verdict: "right" | "partly" | "wrong") => void;
   onOpen: (path: string, line: number) => void;
   onRetake: () => void;
   onNew: () => void;
@@ -487,12 +506,39 @@ function Results({
                   {answers[index]?.trim() && (
                     <p className="text-[var(--fl-muted)]">You wrote: {answers[index]}</p>
                   )}
-                  <p className="line-clamp-3 text-[var(--fl-text)]">
-                    The notes say: {question.expected.replace(/\s+/g, " ")}
-                  </p>
+                  <div className="text-[var(--fl-text)]">
+                    <p className="text-[var(--fl-muted)]">The notes say:</p>
+                    <div className="fl-exam-answer max-h-60 overflow-y-auto">
+                      <Preview markdown={question.expected} />
+                    </div>
+                  </div>
                   {grade.missing.length > 0 && (
                     <p className="text-[var(--fl-muted)]">Missed: {grade.missing.join(", ")}</p>
                   )}
+                </div>
+              )}
+              {grade.verdict !== "skipped" && (
+                <div
+                  role="group"
+                  aria-label={`Mark question ${index + 1} yourself`}
+                  className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--fl-muted)]"
+                >
+                  <span>Mark it yourself:</span>
+                  {(["right", "partly", "wrong"] as const).map((verdict) => (
+                    <button
+                      key={verdict}
+                      type="button"
+                      aria-pressed={grade.verdict === verdict}
+                      onClick={() => onMark(index, verdict)}
+                      className={`rounded-md border px-2 py-0.5 ${
+                        grade.verdict === verdict
+                          ? "border-[var(--fl-accent)] text-[var(--fl-text)]"
+                          : "border-[var(--fl-border)] hover:text-[var(--fl-text)]"
+                      }`}
+                    >
+                      {VERDICT[verdict].label}
+                    </button>
+                  ))}
                 </div>
               )}
             </li>

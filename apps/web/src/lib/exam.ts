@@ -162,11 +162,15 @@ export function questionBank(notes: readonly ExamNote[], folder: string | null):
   for (const note of notes) {
     if (SKIPPED.test(note.path) || !inFolder(note.path, folder)) continue;
 
+    const asked = new Set<string>();
     for (const card of findCards(note.path, note.title, note.content)) {
+      const question = readable(card.question);
+      asked.add(question.toLowerCase());
       bank.push({
         id: `card:${card.id}`,
         kind: "card",
-        prompt: readable(card.question),
+        // A lone word is a term; put it as the question it stands for.
+        prompt: /^[\p{L}\p{N}-]+$/u.test(question) ? `What is “${question}”?` : question,
         expected: readable(card.answer),
         path: note.path,
         title: note.title,
@@ -176,6 +180,7 @@ export function questionBank(notes: readonly ExamNote[], folder: string | null):
     }
 
     for (const entry of definitionsIn(note)) {
+      if (asked.has(entry.term.toLowerCase())) continue;
       const meaning = entry.definition
         .replace(
           new RegExp(

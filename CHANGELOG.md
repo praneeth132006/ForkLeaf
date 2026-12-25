@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Exams
+
+Answers from your notes are shown formatted, you can change any mark yourself, and a term is asked once, as a question.
+
 ### Explain it back
 
 A wrong figure is caught and set beside the one in your note. To-dos and formulas are no longer asked for.

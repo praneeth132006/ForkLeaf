@@ -190,3 +190,18 @@ describe("examFolders", () => {
     ).toEqual(["biology", "biology/plants"]);
   });
 });
+
+it("asks a lone word as a question, and only once", () => {
+  const bank = questionBank(
+    [
+      {
+        path: "bio.md",
+        title: "Bio",
+        content:
+          "Osmosis :: water crossing a membrane\n\n**Osmosis** is water crossing a membrane.",
+      },
+    ],
+    null,
+  );
+  expect(bank.map((question) => question.prompt)).toEqual(["What is “Osmosis”?"]);
+});
