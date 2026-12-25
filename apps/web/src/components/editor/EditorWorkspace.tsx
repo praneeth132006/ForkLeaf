@@ -1731,9 +1731,13 @@ export function EditorWorkspace() {
   const [highlightFile, setHighlightFile] = useState<{ path: string; content: string } | null>(
     null,
   );
+  const localPdf = reader.source?.kind === "local" ? reader.source.name : null;
   const highlightPath = useMemo(
-    () => (readerPath ? highlightsPathFor(readerPath) : null),
-    [readerPath],
+    // A document from this machine has no place in the notebook, so its
+    // highlights go by its name, at the top.
+    () =>
+      readerPath ? highlightsPathFor(readerPath) : localPdf ? highlightsPathFor(localPdf) : null,
+    [readerPath, localPdf],
   );
 
   const readNote = notebook.readNote;
@@ -1764,7 +1768,8 @@ export function EditorWorkspace() {
 
   const toggleHighlight = useCallback(
     async (citation: PdfCitation, marked: boolean) => {
-      if (!highlightPath || !readerPath) return;
+      const pdfPath = readerPath ?? localPdf;
+      if (!highlightPath || !pdfPath) return;
 
       const title = reader.info
         ? displayTitle(reader.info.metadata, reader.source?.name ?? "")
@@ -1772,13 +1777,18 @@ export function EditorWorkspace() {
 
       const next = await notebook.upsertNote(highlightPath, (content) =>
         marked
-          ? withHighlight(content, { pdfPath: readerPath, title, citation })
-          : withoutHighlight(content, { pdfPath: readerPath, title, quote: citation.quote }),
+          ? withHighlight(content, { pdfPath, title, citation })
+          : withoutHighlight(content, { pdfPath, title, quote: citation.quote }),
       );
 
-      if (next !== null) setHighlightFile({ path: highlightPath, content: next });
+      if (next === null) {
+        setNotice("That highlight could not be kept: there is no notebook open.");
+        return;
+      }
+      setHighlightFile({ path: highlightPath, content: next });
+      if (marked) setNotice(`Highlight kept in ${highlightPath}`);
     },
-    [highlightPath, readerPath, reader, notebook],
+    [highlightPath, readerPath, localPdf, reader, notebook],
   );
 
   // ── A document's text, kept beside it ───────────────────────────────────
@@ -1903,6 +1913,9 @@ export function EditorWorkspace() {
       // ago. The end of the note is where a passage being read into it goes.
       const { text } = insertionFor(note.content, note.content.length, markdown);
       notebook.saveNote(text);
+      setNotice(
+        `Added to the end of “${deriveTitle(note.content, note.frontmatter.title, note.path)}”.`,
+      );
     },
     [note, readerPath, reader.info, reader.source, notebook],
   );
@@ -2633,14 +2646,26 @@ export function EditorWorkspace() {
       // proxy to display what it is already displaying would be a round trip
       // for nothing. What changes is that the document now has an address, so
       // citing it can write a link.
+      const kept = localPdf ? await notebook.readNote(highlightsPathFor(localPdf)) : null;
       setReaderPath(path);
       await notebook.refreshTree();
+      // Its highlights follow it to its new address.
+      const held = parseHighlights(kept ?? "");
+      if (held.length > 0) {
+        const title = reader.info ? displayTitle(reader.info.metadata, open.name) : open.name;
+        await notebook.upsertNote(highlightsPathFor(path), (content) =>
+          held.reduce(
+            (text, { citation }) => withHighlight(text, { pdfPath: path, title, citation }),
+            content,
+          ),
+        );
+      }
     } catch (problem) {
       setReaderError(problem instanceof Error ? problem.message : "That PDF could not be saved.");
     } finally {
       setSavingPdf(false);
     }
-  }, [reader.source, workspace, takenPaths, note, notebook]);
+  }, [reader.source, reader.info, localPdf, workspace, takenPaths, note, notebook]);
 
   /**
    * Takes a file from this machine into the notebook.
@@ -5648,7 +5673,9 @@ export function EditorWorkspace() {
       saving={savingPdf}
       path={readerPath}
       highlights={highlights}
-      onHighlight={readerPath ? (citation, marked) => void toggleHighlight(citation, marked) : null}
+      onHighlight={
+        highlightPath ? (citation, marked) => void toggleHighlight(citation, marked) : null
+      }
       showPage={followPage}
       jumpTo={pageRequest}
       onPageChange={setReaderPage}

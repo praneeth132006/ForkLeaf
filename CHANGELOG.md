@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### PDFs
+
+Highlights work in a PDF opened from your computer without signing in, and follow it if you save it to the notebook. Quoting says which note the passage went to.
+
 ### Slides
 
 Each slide is sized to the screen it is shown on, and footnotes appear on the slide that refers to them.
