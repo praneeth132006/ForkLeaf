@@ -5,21 +5,16 @@
 @source "../../../../packages/editor/src/**/*.{ts,tsx}";
 
 /* ── Type scale ────────────────────────────────────────────────────────────
-   Four faces, each with one job. Instrument Sans carries the interface;
-   Instrument Serif the display headings, deliberately only used large because
-   it has a single weight and reads as a voice rather than a system; JetBrains
-   Mono the code; and Newsreader the documents themselves — see `--font-reading`
-   below. */
+   Two faces. Hanken Grotesk carries everything that is read, and JetBrains
+   Mono the code. Display headings and documents have names of their own so
+   either can change without hunting for it. */
 @theme {
-  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --font-sans: var(--font-hanken-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sans);
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 
-  /* The face notes are written and read in, distinct from the chrome around
-     them. A text serif with real optical sizing, so a paragraph and a heading
-     are drawn with different contrast rather than one being a scaled copy of
-     the other. */
-  --font-reading: var(--font-newsreader), ui-serif, Georgia, "Times New Roman", serif;
+  /* The face notes are written and read in. */
+  --font-reading: var(--font-sans);
 
   /* ── Corner radius ──────────────────────────────────────────────────────
      Tailwind's own scale, softened by roughly half a step throughout.
@@ -181,12 +176,15 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Instrument Sans reads loose at display sizes; a touch of negative tracking
-   keeps large headings tight next to the serif. */
-h1,
-h2,
-h3 {
-  letter-spacing: -0.018em;
+/* Hanken Grotesk reads loose at display sizes; a touch of negative tracking
+   keeps large headings tight. In the base layer, so a heading that sets its own
+   tracking gets it. */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.022em;
+  }
 }
 
 /* Visible focus for keyboard users, suppressed for mouse clicks.
@@ -464,21 +462,19 @@ select:focus-visible {
    Shared by the preview pane, the WYSIWYG surface and the HTML export, so a
    note looks the same however it is being viewed. */
 .fl-prose {
-  /* The one place the reading face is used. `.fl-prose` is shared by the
+  /* The reading face. `.fl-prose` is shared by the
      rich-text surface, the preview pane and the HTML export, so a note is set
      in the same type however it is being looked at — including after it leaves
      the app. */
   font-family: var(--font-reading);
-  font-optical-sizing: auto;
   color: var(--fl-text);
   line-height: 1.7;
-  /* Slightly larger than the sans it replaced: a serif at the same nominal
-     size reads smaller, because its lowercase is shorter relative to the em. */
-  font-size: calc(1.125rem * var(--fl-reading-scale, 1));
+  /* A step up from the interface: this is the text somebody sits with. */
+  font-size: calc(1.0625rem * var(--fl-reading-scale, 1));
 }
 
 /* Interface type inside a document stays interface type. Code is code, and a
-   task-list checkbox is a control — neither belongs in a reading serif. */
+   task-list checkbox is a control — neither is set as prose. */
 .fl-prose code,
 .fl-prose pre,
 .fl-prose kbd,

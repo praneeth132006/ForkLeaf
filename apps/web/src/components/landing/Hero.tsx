@@ -12,7 +12,7 @@ import { SectionLink } from "./SectionLink";
  * It has to answer three questions before the visitor scrolls, in this order:
  * what is this, why is it different, and what happens if I press the button.
  *
- * 1. The display line makes the claim. It is set in Instrument Serif at a size
+ * 1. The display line makes the claim. It is set in Hanken Grotesk at a size
  *    that only works because it is short — resist lengthening it.
  * 2. One sentence says what the thing actually is, because "notes you own" is
  *    a promise and not a product.
@@ -63,7 +63,7 @@ export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
       <div className="relative mx-auto w-full max-w-6xl px-6 pb-20 pt-14 sm:pt-16">
         {/* ── Statement ─────────────────────────────────────────────────── */}
         <div className="fl-rise mx-auto max-w-[53rem] text-center">
-          <h1 className="text-balance font-serif text-[clamp(2.9rem,8.2vw,6rem)] font-normal leading-[0.94] tracking-[-0.025em] text-[var(--fl-text)]">
+          <h1 className="text-balance font-display text-[clamp(2.5rem,6.7vw,4.9rem)] font-medium leading-[1.02] tracking-[-0.045em] text-[var(--fl-text)]">
             Notes that outlive <br className="hidden sm:inline" />
             the app that made them
           </h1>

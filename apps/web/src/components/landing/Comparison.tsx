@@ -139,7 +139,7 @@ function OneAtATime() {
 export function ComparisonSummary() {
   return (
     <div id="compare" className="mt-20 scroll-mt-6">
-      <h3 className="font-serif text-[2.1rem] leading-[1.05] tracking-[-0.02em] text-[var(--fl-text)]">
+      <h3 className="font-display font-medium text-[1.75rem] leading-[1.11] tracking-[-0.03em] text-[var(--fl-text)]">
         And by name
       </h3>
       <ComparisonTable rows={ROWS.filter((row) => DECIDING.includes(row.criterion))} />

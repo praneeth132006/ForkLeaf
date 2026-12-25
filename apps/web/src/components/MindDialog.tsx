@@ -192,7 +192,7 @@ export function MindDialog({
                     )}
                     <span className="block p-3">
                       {item.kind === "quote" && item.excerpt ? (
-                        <span className="block border-l-2 border-[var(--fl-accent)] pl-2.5 font-serif text-[14px] italic leading-snug text-[var(--fl-text)]">
+                        <span className="block border-l-2 border-[var(--fl-accent)] pl-2.5 text-[14px] italic leading-snug text-[var(--fl-text)]">
                           {item.excerpt}
                         </span>
                       ) : (

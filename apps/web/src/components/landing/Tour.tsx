@@ -157,7 +157,7 @@ export function Tour() {
 function TourIndex() {
   return (
     <section id="tour" className="fl-anchor mx-auto w-full max-w-6xl px-6 py-24">
-      <h2 className="text-balance text-center font-serif text-[clamp(2.75rem,6.5vw,5rem)] font-normal leading-[0.96] tracking-[-0.025em] text-[var(--fl-text)]">
+      <h2 className="text-balance text-center font-display text-[clamp(2.35rem,5.3vw,4.1rem)] font-medium leading-[1.02] tracking-[-0.045em] text-[var(--fl-text)]">
         One notebook. Four jobs.
       </h2>
       <p className="mx-auto mt-6 max-w-xl text-balance text-center text-[17px] leading-relaxed text-[var(--fl-muted)]">
@@ -173,7 +173,7 @@ function TourIndex() {
             <li key={chapter.id} className="border-b border-[var(--fl-border)]">
               <SectionLink
                 hash={`#${chapter.id}`}
-                className="group flex items-center justify-between gap-4 py-5 font-serif text-[1.6rem] leading-[1.1] tracking-[-0.015em] text-[var(--fl-text)] transition-colors hover:text-[var(--fl-accent)] sm:text-[1.8rem]"
+                className="group flex items-center justify-between gap-4 py-5 font-display font-medium text-[1.35rem] leading-[1.16] tracking-[-0.03em] text-[var(--fl-text)] transition-colors hover:text-[var(--fl-accent)] sm:text-[1.5rem]"
               >
                 {chapter.title}
                 <span
@@ -195,7 +195,7 @@ function ChapterSection({ chapter, split }: { chapter: Chapter; split: boolean }
   const title = (
     <h2
       id={`${chapter.id}-title`}
-      className="text-balance font-serif text-[clamp(2.4rem,5vw,3.75rem)] font-normal leading-[1] tracking-[-0.022em] text-[var(--fl-text)]"
+      className="text-balance font-display text-[clamp(2.05rem,4.1vw,3.1rem)] font-medium leading-[1.06] tracking-[-0.045em] text-[var(--fl-text)]"
     >
       {chapter.title}
     </h2>

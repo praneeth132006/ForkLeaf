@@ -71,7 +71,7 @@ export function PositioningBlock() {
           className="grid gap-x-12 gap-y-5 border-b border-[var(--fl-border)] py-9 lg:grid-cols-[minmax(0,4fr)_minmax(0,4fr)_minmax(0,5fr)]"
         >
           <div>
-            <h3 className="font-serif text-[1.75rem] leading-[1.08] tracking-[-0.015em] text-[var(--fl-text)]">
+            <h3 className="font-display font-medium text-[1.45rem] leading-[1.14] tracking-[-0.03em] text-[var(--fl-text)]">
               {row.them}
             </h3>
             <p className="mt-2 text-[15px] leading-relaxed text-[var(--fl-muted)]">

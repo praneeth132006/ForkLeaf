@@ -219,7 +219,7 @@ export function BookQuoteDialog({
                     type="button"
                     aria-pressed={chosen.has(index)}
                     onClick={(event) => toggle(index, event.shiftKey)}
-                    className={`block w-full rounded-md px-2 py-1.5 text-left font-serif text-[14.5px] leading-snug ${
+                    className={`block w-full rounded-md px-2 py-1.5 text-left text-[14.5px] leading-snug ${
                       chosen.has(index)
                         ? "bg-[var(--fl-accent-soft)] text-[var(--fl-text)]"
                         : "text-[var(--fl-muted)] hover:bg-[var(--fl-elevated)]"
@@ -243,7 +243,7 @@ export function BookQuoteDialog({
                   setEdited(true);
                 }}
                 rows={3}
-                className="fl-input w-full resize-y font-serif text-[14px] leading-relaxed"
+                className="fl-input w-full resize-y text-[14px] leading-relaxed"
               />
             </label>
 

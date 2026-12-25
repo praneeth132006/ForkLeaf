@@ -38,7 +38,7 @@ export function Toolkit() {
               href={job.href}
               className="group grid items-baseline gap-x-6 gap-y-1 py-5 sm:grid-cols-[10rem_minmax(0,1fr)_auto]"
             >
-              <span className="font-serif text-[1.9rem] leading-none tracking-[-0.015em] text-[var(--fl-text)] transition-colors group-hover:text-[var(--fl-accent)]">
+              <span className="font-display font-medium text-[1.6rem] leading-none tracking-[-0.03em] text-[var(--fl-text)] transition-colors group-hover:text-[var(--fl-accent)]">
                 {job.name}
               </span>
               <span className="text-[16px] text-[var(--fl-muted)]">{job.title}</span>

@@ -1,6 +1,6 @@
 import { ComposingGuard } from "@/components/ComposingGuard";
 import type { Metadata } from "next";
-import { Instrument_Sans, Instrument_Serif, JetBrains_Mono, Newsreader } from "next/font/google";
+import { Hanken_Grotesk, JetBrains_Mono } from "next/font/google";
 import { THEME_INIT_SCRIPT } from "@/hooks/useTheme";
 import { Analytics } from "@/components/Analytics";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
@@ -9,46 +9,15 @@ import "katex/dist/katex.min.css";
 import "./globals.css";
 
 /**
- * Instrument Sans is the interface face: a grotesque with slightly narrow
- * proportions, so dense editor chrome stays readable at 12–14px.
- */
-const instrumentSans = Instrument_Sans({
-  variable: "--font-instrument-sans",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-/**
- * Instrument Serif ships a single weight, which is exactly why it works as a
- * display face — there is no temptation to use it for body copy.
- */
-const instrumentSerif = Instrument_Serif({
-  variable: "--font-instrument-serif",
-  subsets: ["latin"],
-  weight: "400",
-  style: ["normal", "italic"],
-  display: "swap",
-});
-
-/**
- * The face you actually write in.
+ * One face for everything but code: headings, interface and notes.
  *
- * The editor used to set documents in Instrument Sans — the same font as the
- * toolbar, the sidebar and the status bar. That is a defensible default and a
- * missed opportunity: a writing surface that looks like the chrome around it
- * never stops feeling like a form field, and every editor people write in for
- * hours (Bear, Ulysses, iA Writer) separates the two.
- *
- * Newsreader is a text face rather than a display one: it carries real optical
- * sizing, so a 17px paragraph and a 40px heading are drawn with different
- * contrast instead of one being a scaled copy of the other. It also ships a
- * true italic, which matters in a Markdown editor where `_emphasis_` is a
- * keystroke away.
- *
- * Chrome stays on Instrument Sans. The contrast is the point.
+ * Hanken Grotesk is open and even at 13px and has enough character to carry a
+ * headline at 80, so the site, the editor and a finished note read as one
+ * thing. It is variable, and its italic is a drawn one, which matters where
+ * `_emphasis_` is a keystroke away.
  */
-const newsreader = Newsreader({
-  variable: "--font-newsreader",
+const hankenGrotesk = Hanken_Grotesk({
+  variable: "--font-hanken-grotesk",
   subsets: ["latin"],
   style: ["normal", "italic"],
   display: "swap",
@@ -120,7 +89,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       // the server-rendered markup legitimately differs from the first client
       // paint. Without this, React logs a hydration mismatch every load.
       suppressHydrationWarning
-      className={`${instrumentSans.variable} ${instrumentSerif.variable} ${newsreader.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${hankenGrotesk.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <head>
         {/* Applies the saved theme before first paint. Inline and blocking on

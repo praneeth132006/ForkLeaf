@@ -19,10 +19,10 @@ export function Pricing() {
     <section id="pricing" className="fl-anchor mx-auto w-full max-w-6xl px-6 py-24">
       <div className="grid items-center gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
         <div>
-          <h2 className="font-serif text-[clamp(8rem,24vw,19rem)] font-normal leading-[0.78] tracking-[-0.05em] text-[var(--fl-accent)]">
+          <h2 className="font-display text-[clamp(6.9rem,19.7vw,15.6rem)] font-medium leading-[0.84] tracking-[-0.045em] text-[var(--fl-accent)]">
             Free.
           </h2>
-          <p className="mt-10 max-w-lg font-serif text-[1.9rem] leading-[1.1] tracking-[-0.015em] text-[var(--fl-text)]">
+          <p className="mt-10 max-w-lg font-display font-medium text-[1.6rem] leading-[1.16] tracking-[-0.03em] text-[var(--fl-text)]">
             All of it, for everyone, forever. There are no tiers.
           </p>
         </div>

@@ -17,7 +17,7 @@ export function SectionHeading({
 }) {
   return (
     <div className={className}>
-      <h2 className="text-balance font-serif text-[clamp(2.4rem,5vw,3.75rem)] font-normal leading-[1] tracking-[-0.022em] text-[var(--fl-text)]">
+      <h2 className="text-balance font-display text-[clamp(2.05rem,4.1vw,3.1rem)] font-medium leading-[1.06] tracking-[-0.045em] text-[var(--fl-text)]">
         {title}
       </h2>
       {body && (

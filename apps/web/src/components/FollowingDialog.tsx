@@ -370,7 +370,7 @@ export function FollowingDialog(props: FollowingDialogProps) {
                   data-testid="following-reader"
                 >
                   <header className="mb-2 flex flex-wrap items-baseline gap-2">
-                    <h3 className="font-serif text-[1.25rem] text-[var(--fl-text)]">
+                    <h3 className="font-display font-medium text-[1.05rem] text-[var(--fl-text)] tracking-[-0.03em]">
                       {reading.title}
                     </h3>
                     <span className="text-[12px] text-[var(--fl-muted)]">
@@ -405,7 +405,7 @@ export function FollowingDialog(props: FollowingDialogProps) {
                               : "border-transparent"
                           }`}
                         >
-                          <p className="whitespace-pre-wrap font-serif text-[14.5px] leading-relaxed text-[var(--fl-text)]">
+                          <p className="whitespace-pre-wrap text-[14.5px] leading-relaxed text-[var(--fl-text)]">
                             {paragraph.markdown}
                           </p>
                           <div className="mt-1 flex items-center gap-2 text-[12px]">

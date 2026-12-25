@@ -136,7 +136,7 @@ export function Faq() {
       <div className="border-t border-[var(--fl-border)]">
         {QUESTIONS.map((item) => (
           <details key={item.q} className="group border-b border-[var(--fl-border)] py-6">
-            <summary className="flex cursor-pointer list-none items-start justify-between gap-4 font-serif text-[1.6rem] leading-[1.15] tracking-[-0.015em] text-[var(--fl-text)] transition-colors hover:text-[var(--fl-accent)] [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-start justify-between gap-4 font-display font-medium text-[1.35rem] leading-[1.21] tracking-[-0.03em] text-[var(--fl-text)] transition-colors hover:text-[var(--fl-accent)] [&::-webkit-details-marker]:hidden">
               {item.q}
               <span
                 aria-hidden="true"

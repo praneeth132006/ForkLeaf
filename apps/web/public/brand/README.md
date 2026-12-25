@@ -38,8 +38,8 @@ corners itself and fills any gaps.
 
 ## Type
 
-Instrument Sans for interface and body, Instrument Serif for display headings,
-JetBrains Mono for code. All three are on Google Fonts.
+Hanken Grotesk for interface, body and display headings,
+JetBrains Mono for code. Both are on Google Fonts.
 
 ## Clear space and minimum size
 
@@ -50,5 +50,5 @@ the solid icon tile instead at small sizes.
 ## Do not
 
 Recolour the mark outside the palette above, add a gradient or a drop shadow to
-it, rotate it, stretch it, or set the wordmark in a face other than Instrument
-Sans.
+it, rotate it, stretch it, or set the wordmark in a face other than Hanken
+Grotesk.

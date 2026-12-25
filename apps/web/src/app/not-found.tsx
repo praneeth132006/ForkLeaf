@@ -9,7 +9,7 @@ export default function NotFound() {
     <SiteShell>
       <div className="mx-auto w-full max-w-lg px-6 py-24 text-center sm:py-32">
         <ForkLeafMark className="mx-auto h-10 w-10 text-[var(--fl-accent)]" />
-        <h1 className="mt-6 font-serif text-[2.5rem] leading-tight tracking-[-0.02em]">
+        <h1 className="mt-6 font-display font-medium text-[2.1rem] leading-tight tracking-[-0.03em]">
           There is no page here
         </h1>
         <p className="mt-3 text-[16px] leading-relaxed text-[var(--fl-muted)]">

@@ -19,7 +19,7 @@ export function CallToAction({ githubAvailable }: { githubAvailable: boolean }) 
   return (
     <section className="fl-plate relative overflow-hidden">
       <div className="relative mx-auto w-full max-w-4xl px-6 pt-32 text-center lg:pt-44">
-        <h2 className="mx-auto max-w-3xl text-balance font-serif text-[clamp(2.6rem,6.4vw,5rem)] font-normal leading-[0.97] tracking-[-0.025em] text-[var(--fl-plate-text)]">
+        <h2 className="mx-auto max-w-3xl text-balance font-display text-[clamp(2.25rem,5.2vw,4.1rem)] font-medium leading-[1.03] tracking-[-0.045em] text-[var(--fl-plate-text)]">
           Write the first note. It is a commit by the time you look up.
         </h2>
 
