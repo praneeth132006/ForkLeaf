@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Node, mergeAttributes } from "@tiptap/core";
 import { ReactNodeViewRenderer, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import {
+  checkArgument,
   emptyCanvas,
   parseCanvas,
   readArgumentBoard,
@@ -13,6 +14,7 @@ import {
 } from "@forkleaf/markdown-engine";
 import { CanvasBoard, type CanvasNoteChoice } from "../canvas/CanvasBoard";
 import { Modal } from "../ui/Modal";
+import { noteLines } from "../note-lines";
 
 /**
  * A canvas drawn in the note, where it was inserted.
@@ -151,7 +153,43 @@ function CanvasNodeView({ node, updateAttributes, editor, extension, selected }:
   }, [host]);
 
   const count = parsed.canvas.nodes.length;
-  const isArgument = useMemo(() => readArgumentBoard(parsed.canvas) !== null, [parsed]);
+  const argument = useMemo(() => readArgumentBoard(parsed.canvas), [parsed]);
+  const isArgument = argument !== null;
+
+  // The note's own words, to hold the map against. Read again a moment after
+  // typing stops, and only where there is an argument to compare.
+  const [lines, setLines] = useState(() => (isArgument ? noteLines(editor.state.doc) : []));
+  useEffect(() => {
+    if (!isArgument) return;
+    let timer = setTimeout(() => setLines(noteLines(editor.state.doc)), 0);
+    const later = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setLines(noteLines(editor.state.doc)), 700);
+    };
+    editor.on("update", later);
+    return () => {
+      clearTimeout(timer);
+      editor.off("update", later);
+    };
+  }, [editor, isArgument]);
+  const check = useMemo(
+    () => (argument && lines.length > 0 ? checkArgument(argument, lines) : undefined),
+    [argument, lines],
+  );
+  const showInNote = (id: string) => {
+    // Read afresh: a line may have moved since the last pause in typing.
+    const now = noteLines(editor.state.doc);
+    const line = argument && now[checkArgument(argument, now).found.get(id) ?? -1];
+    if (!line) return;
+    setMaximised(false);
+    // After the full window has closed and given the focus back.
+    setTimeout(() => {
+      if (editor.isDestroyed) return;
+      editor.chain().focus().setTextSelection({ from: line.from, to: line.to }).run();
+      const { node: at } = editor.view.domAtPos(line.from);
+      (at instanceof Element ? at : at.parentElement)?.scrollIntoView?.({ block: "center" });
+    }, 60);
+  };
   const name = isArgument ? "Argument map" : "Canvas";
 
   return (
@@ -219,6 +257,7 @@ function CanvasNodeView({ node, updateAttributes, editor, extension, selected }:
                   : {})}
                 wheel={maximised ? "pan" : "page"}
                 readOnly={!editor.isEditable}
+                {...(check ? { check, onFind: showInNote } : {})}
                 viewportClassName={
                   maximised
                     ? "min-h-0 flex-1"

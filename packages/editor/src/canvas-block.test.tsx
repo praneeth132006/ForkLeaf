@@ -218,4 +218,35 @@ describe("a canvas in the note", () => {
     expect(before).not.toContain("Kept");
     expect(markdownOf(editor)).toContain("Kept");
   });
+
+  it("shows where a card is in the note, and what the map leaves out", async () => {
+    const node = (id: string, text: string, y: number) => ({
+      ...{ id, type: "text", text, x: 0, y },
+      ...{ width: 300, height: 90 },
+    });
+    const board = JSON.stringify({
+      nodes: [
+        node("c", "Claim\n\nTests save time", 0),
+        node("r", "Reason\n\nBugs surface early.", 200),
+        node("s", "Reason\n\nWords long since rewritten.", 400),
+      ],
+      edges: [
+        { id: "x", fromNode: "r", toNode: "c" },
+        { id: "y", fromNode: "s", toNode: "c" },
+      ],
+    });
+    const editor = await mount(
+      `# Tests save time\n\nBugs surface early. Reviews get shorter as well.\n\n\`\`\`canvas\n${board}\n\`\`\``,
+    );
+    expect(await screen.findByText(/1 card is not in the note.s words/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "See which" }));
+    expect(screen.getAllByText(/Not in the note.s words/)).toHaveLength(1);
+    expect(screen.getByText("Reviews get shorter as well.")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show in the note: Bugs surface early." }));
+    await waitFor(() => {
+      const { from, to } = editor.state.selection;
+      expect(editor.state.doc.textBetween(from, to)).toContain("Bugs surface early.");
+    });
+  });
 });

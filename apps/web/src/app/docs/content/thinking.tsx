@@ -164,6 +164,11 @@ export function ArgumentMap() {
           <strong>Objection</strong> to give it a part in the argument, or a different one.
         </LI>
         <LI>
+          <strong>Show</strong>, in the list, or <strong>Show in the note</strong>, on a selected
+          card, jumps to the sentence it came from. The map also says which cards the note no longer
+          contains, and lists the sentences it left out.
+        </LI>
+        <LI>
           <strong>Answer it</strong>, in the list, replies to an objection. A{" "}
           <strong>Rebuttal:</strong> line in the note is drawn the same way.
         </LI>

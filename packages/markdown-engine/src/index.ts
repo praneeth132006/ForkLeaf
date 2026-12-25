@@ -178,6 +178,7 @@ export {
 
 export * from "./canvas";
 export * from "./argument-board";
+export { checkArgument, type ArgumentCheck, type NoteLine } from "./argument-note";
 export { writeOutCanvases } from "./canvas-text";
 
 export { cardSeparator, parseCardLine, type CardLine } from "./flashcard-line";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { ArgumentBoard, ArgumentCard } from "@forkleaf/markdown-engine";
+import type { ArgumentBoard, ArgumentCard, ArgumentCheck } from "@forkleaf/markdown-engine";
 
 /**
  * An argument read down the page: the claim, each reason with its evidence
@@ -22,6 +22,9 @@ export interface ArgumentOutlineProps {
   onDelete?: (id: string) => void;
   onAdd?: (role: AddedRole, owner: string, text: string) => void;
   onRole?: (id: string, role: AddedRole) => void;
+  /** How the argument and the note compare, when it is in a note. */
+  check?: ArgumentCheck;
+  onFind?: (id: string) => void;
 }
 
 const quiet =
@@ -36,10 +39,13 @@ export function ArgumentOutline({
   onDelete,
   onAdd,
   onRole,
+  check,
+  onFind,
 }: ArgumentOutlineProps) {
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState<{ role: AddedRole; owner: string } | null>(null);
 
+  const missing = new Set(check?.missing);
   const { claim, reasons, objections, loose, others } = argument;
   const weak = reasons.filter((card) => card.evidence.length === 0).length;
   const answers = objections.flatMap((card) => card.answers ?? []);
@@ -75,7 +81,22 @@ export function ArgumentOutline({
             card.text
           )}
           {!card.text && <span className="text-[var(--fl-muted)]">No words on this card</span>}
+          {missing.has(card.id) && (
+            <span className="block text-[12px] font-normal text-[var(--fl-muted)]">
+              Not in the note’s words. The note may have changed since.
+            </span>
+          )}
         </p>
+        {onFind && check?.found.has(card.id) && (
+          <button
+            type="button"
+            className={quiet}
+            aria-label={`Show in the note: ${card.text.slice(0, 60)}`}
+            onClick={() => onFind(card.id)}
+          >
+            Show
+          </button>
+        )}
         {onEdit && (
           <button
             type="button"
@@ -133,6 +154,17 @@ export function ArgumentOutline({
       )}
       {adder("evidence", card.id, "Add evidence")}
     </div>
+  );
+
+  const roleButtons = (choose: (role: AddedRole) => void) => (
+    <p className="flex flex-wrap items-center gap-1 text-[12px] text-[var(--fl-muted)]">
+      Make it
+      {(["reason", "evidence", "objection"] as const).map((role) => (
+        <button key={role} type="button" className={quiet} onClick={() => choose(role)}>
+          {role === "reason" ? "a reason" : role === "objection" ? "an objection" : role}
+        </button>
+      ))}
+    </p>
   );
 
   const heading =
@@ -213,6 +245,23 @@ export function ArgumentOutline({
           </section>
         )}
 
+        {check && check.unmapped.length > 0 && (
+          <details>
+            <summary className="w-fit cursor-pointer text-[12.5px] text-[var(--fl-muted)]">
+              {count(check.unmapped.length, "sentence")} in the note{" "}
+              {check.unmapped.length === 1 ? "is" : "are"} not on the map
+            </summary>
+            <ul className="mt-2 space-y-2">
+              {check.unmapped.slice(0, 100).map((sentence, index) => (
+                <li key={`${index}:${sentence}`}>
+                  <p>{sentence}</p>
+                  {onAdd && roleButtons((role) => onAdd(role, claim.id, sentence))}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+
         {others.length > 0 && (
           <section aria-label="Other cards">
             <h3 className={heading}>Other cards</h3>
@@ -220,25 +269,7 @@ export function ArgumentOutline({
               {others.map((card) => (
                 <li key={card.id}>
                   {point(card)}
-                  {onRole && (
-                    <p className="flex flex-wrap items-center gap-1 text-[12px] text-[var(--fl-muted)]">
-                      Make it
-                      {(["reason", "evidence", "objection"] as const).map((role) => (
-                        <button
-                          key={role}
-                          type="button"
-                          className={quiet}
-                          onClick={() => onRole(card.id, role)}
-                        >
-                          {role === "reason"
-                            ? "a reason"
-                            : role === "objection"
-                              ? "an objection"
-                              : role}
-                        </button>
-                      ))}
-                    </p>
-                  )}
+                  {onRole && roleButtons((role) => onRole(card.id, role))}
                 </li>
               ))}
             </ul>

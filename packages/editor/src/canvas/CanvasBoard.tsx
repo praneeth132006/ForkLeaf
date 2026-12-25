@@ -36,6 +36,7 @@ import {
   toWorld,
   updateNode,
   zoomAt,
+  type ArgumentCheck,
   type Canvas,
   type CanvasNode,
   type NewNode,
@@ -80,6 +81,10 @@ export interface CanvasBoardProps {
   /** Shown at the right of the tool row: a save state, a size toggle. */
   status?: ReactNode;
   readOnly?: boolean;
+  /** For an argument in a note: how the map and the note compare. */
+  check?: ArgumentCheck;
+  /** Shows where a card's words are in the note. */
+  onFind?: (id: string) => void;
 }
 
 type Gesture =
@@ -145,6 +150,8 @@ export function CanvasBoard({
   wheel = "pan",
   status,
   readOnly = false,
+  check,
+  onFind,
 }: CanvasBoardProps) {
   const [canvas, setCanvas] = useState<Canvas>(initial);
   const [view, setView] = useState<View>(() => openBoard(initial, DEFAULT_VIEWPORT));
@@ -789,9 +796,30 @@ export function CanvasBoard({
         </div>
       </div>
 
+      {argument && !listing && check && check.missing.length + check.unmapped.length > 0 && (
+        <p className="text-[12px] text-[var(--fl-muted)]">
+          {[
+            check.missing.length > 0 &&
+              `${check.missing.length} ${check.missing.length === 1 ? "card is" : "cards are"} not in the note’s words`,
+            check.unmapped.length > 0 &&
+              `${check.unmapped.length} ${check.unmapped.length === 1 ? "sentence is" : "sentences are"} not on the map`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}{" "}
+          <button
+            type="button"
+            onClick={() => setMode("list")}
+            className="text-[var(--fl-accent)] underline underline-offset-2"
+          >
+            See which
+          </button>
+        </p>
+      )}
       {listing && (
         <ArgumentOutline
           argument={argument}
+          {...(check ? { check } : {})}
+          {...(onFind ? { onFind } : {})}
           className={viewportClassName}
           {...(readOnly
             ? {}
@@ -1196,6 +1224,11 @@ export function CanvasBoard({
                       </option>
                     ))}
                 </select>
+              )}
+              {only && onFind && check?.found.has(only.id) && (
+                <button type="button" onClick={() => onFind(only.id)} className={button}>
+                  Show in the note
+                </button>
               )}
               {editable && (
                 <button type="button" onClick={() => setEditing(editable.id)} className={button}>
