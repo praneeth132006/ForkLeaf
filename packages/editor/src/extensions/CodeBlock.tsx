@@ -1,5 +1,6 @@
 "use client";
 
+import { QueryResult, type QueryBridge } from "./QueryResult";
 import React, { useState } from "react";
 import {
   CodeBlockLowlight,
@@ -87,7 +88,12 @@ const highlighter = {
 };
 
 function CodeBlockView({ node, updateAttributes, editor, getPos, extension }: NodeViewProps) {
-  const access = (extension.options as { runner: () => RunBridge | undefined }).runner();
+  const options = extension.options as {
+    runner: () => RunBridge | undefined;
+    query: () => QueryBridge | undefined;
+  };
+  const access = options.runner();
+  const query = options.query();
   const signedOut = access?.signedIn === false;
   const language = (node.attrs.language as string) ?? "";
   const [copied, setCopied] = useState(false);
@@ -341,6 +347,10 @@ function CodeBlockView({ node, updateAttributes, editor, getPos, extension }: No
           className={language ? `language-${language}` : undefined}
         />
       </pre>
+
+      {query && language.toLowerCase() === "dataview" && (
+        <QueryResult query={node.textContent} bridge={query} />
+      )}
     </NodeViewWrapper>
   );
 }
@@ -352,10 +362,13 @@ export interface RunBridge {
 }
 
 export const CodeBlock = CodeBlockLowlight.extend<
-  CodeBlockLowlightOptions & { runner: () => RunBridge | undefined }
+  CodeBlockLowlightOptions & {
+    runner: () => RunBridge | undefined;
+    query: () => QueryBridge | undefined;
+  }
 >({
   addOptions() {
-    return { ...this.parent!(), runner: () => undefined };
+    return { ...this.parent!(), runner: () => undefined, query: () => undefined };
   },
   addNodeView() {
     return ReactNodeViewRenderer(CodeBlockView);

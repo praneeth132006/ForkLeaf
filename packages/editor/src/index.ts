@@ -124,6 +124,7 @@ export {
   type GlossaryDefinition,
 } from "./extensions/Glossary";
 export type { RunBridge } from "./extensions/CodeBlock";
+export type { QueryBridge } from "./extensions/QueryResult";
 export { LiveCodeBlock, type LiveCodeBridge } from "./extensions/LiveCodeBlock";
 export {
   parseLiveCode,

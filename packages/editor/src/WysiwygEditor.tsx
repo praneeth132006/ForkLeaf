@@ -1,5 +1,6 @@
 "use client";
 
+import type { QueryBridge } from "./extensions/QueryResult";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useEditor, useEditorState, EditorContent } from "@tiptap/react";
 import type { EditorView } from "@tiptap/pm/view";
@@ -155,6 +156,7 @@ export interface WysiwygEditorProps {
   liveCode?: LiveCodeBridge;
   /** Whether code blocks can run here, and how to sign in when they cannot. */
   runner?: RunBridge;
+  query?: QueryBridge;
   /** Saves a diagram as a picture. */
   savePicture?: SavePicture;
   /** Today, as `YYYY-MM-DD`, for dating decisions. The device's own by default. */
@@ -202,6 +204,7 @@ export function WysiwygEditor({
   glossary,
   liveCode,
   runner,
+  query,
   savePicture,
   today,
 }: WysiwygEditorProps) {
@@ -241,6 +244,8 @@ export function WysiwygEditor({
   liveCodeRef.current = liveCode;
   const runnerRef = useRef(runner);
   runnerRef.current = runner;
+  const queryRef = useRef(query);
+  queryRef.current = query;
   const savePictureRef = useRef(savePicture);
   savePictureRef.current = savePicture;
   const todayRef = useRef(today);
@@ -359,7 +364,7 @@ export function WysiwygEditor({
       TableRow,
       TableHeader,
       TableCell,
-      CodeBlock.configure({ runner: () => runnerRef.current }),
+      CodeBlock.configure({ runner: () => runnerRef.current, query: () => queryRef.current }),
       MermaidBlock.configure({ savePicture: () => savePictureRef.current }),
       YoutubeEmbed,
       // Cards and boards drawn where they were written, rather than left as the

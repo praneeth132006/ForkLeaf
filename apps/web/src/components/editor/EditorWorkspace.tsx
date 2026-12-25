@@ -316,6 +316,8 @@ import {
   privateMode,
   setPrivateMode,
 } from "@/lib/private-mode";
+import type { QueryBridge } from "@forkleaf/editor";
+import { runQuery } from "@/lib/note-query";
 import { finishCommands } from "@/lib/command-list";
 import { StorageBlocked } from "@/components/StorageBlocked";
 import { BootScreen } from "@/components/BootScreen";
@@ -2500,6 +2502,30 @@ export function EditorWorkspace() {
     }
     return known;
   }, []);
+  const { allNotes: notesForQueries, openNote: openFromQuery } = notebook;
+  const queryBridge = useMemo<QueryBridge>(
+    () => ({
+      run: async (query) =>
+        runQuery(
+          query,
+          (await notesForQueries())
+            .filter(
+              (entry) =>
+                isMarkdown(entry.path) &&
+                !isTemplatePath(entry.path) &&
+                !isEncrypted(entry.content),
+            )
+            .map((entry) => ({
+              path: entry.path,
+              title: deriveTitle(entry.content, entry.frontmatter.title, entry.path),
+              content: entry.content,
+              frontmatter: entry.frontmatter,
+            })),
+        ),
+      open: (path) => void openFromQuery(path),
+    }),
+    [notesForQueries, openFromQuery],
+  );
   const liveCodeBridge = useMemo<LiveCodeBridge>(() => {
     const own =
       workspace && !workspace.isLocal ? `${workspace.repo.owner}/${workspace.repo.repo}` : null;
@@ -6804,6 +6830,7 @@ export function EditorWorkspace() {
                       {...(glossaryBridge ? { glossary: glossaryBridge } : {})}
                       liveCode={liveCodeBridge}
                       runner={runBridge}
+                      query={queryBridge}
                       savePicture={saveDiagram}
                       {...(flashcardBridge ? { flashcards: flashcardBridge } : {})}
                       imageDestination={

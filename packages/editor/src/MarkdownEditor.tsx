@@ -1,5 +1,6 @@
 "use client";
 
+import type { QueryBridge } from "./extensions/QueryResult";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import type { EditorViewMode, NoteFrontmatter } from "@forkleaf/types";
@@ -111,6 +112,8 @@ export interface MarkdownEditorProps {
   liveCode?: LiveCodeBridge;
   /** Whether code blocks can run here, and how to sign in when they cannot. */
   runner?: RunBridge;
+  /** Answers ```dataview blocks from the notes. */
+  query?: QueryBridge;
   /** Saves a diagram as a picture. */
   savePicture?: SavePicture;
   /**
@@ -194,6 +197,7 @@ export function MarkdownEditor({
   glossary,
   liveCode,
   runner,
+  query,
   savePicture,
   readOnly = false,
 }: MarkdownEditorProps) {
@@ -625,6 +629,7 @@ export function MarkdownEditor({
             {...(glossary ? { glossary } : {})}
             {...(liveCode ? { liveCode } : {})}
             {...(runner ? { runner } : {})}
+            {...(query ? { query } : {})}
             {...(savePicture ? { savePicture } : {})}
             {...(placeholder ? { placeholder } : {})}
             // A wide bottom pad so the last paragraph can be scrolled to the

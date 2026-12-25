@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Live tables
+
+A `dataview` block with TABLE, LIST or TASK shows matching notes under it, with FROM, WHERE, SORT and LIMIT.
+
 ### Boards
 
 Any canvas can be read as a list: each card, its group and where its lines lead.
