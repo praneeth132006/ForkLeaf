@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Changes from other devices
+
+A note you had edited stopped receiving changes from GitHub until the page was reloaded, and its tab kept the unsaved dot.
+
 ### Settling a conflict
 
 After Keep both, the original note shows GitHub's version instead of yours, and a second copy never replaces the first. Use GitHub's puts your version in Earlier versions.

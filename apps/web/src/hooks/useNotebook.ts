@@ -2083,6 +2083,37 @@ export function useNotebook(request: NotebookRequest = {}) {
     }
   }, [state.activeWorkspace, state.openNotes, patch]);
 
+  /**
+   * Takes the "unsaved" mark off open notes once their edits reach GitHub.
+   *
+   * The stored copy was marked, and the one on screen never was. Its tab kept
+   * the dot, and `pullRemote` above leaves unsaved notes alone, so after one
+   * edit a note stopped receiving changes made anywhere else.
+   */
+  const lastSyncedAt = state.sync.lastSyncedAt;
+  useEffect(() => {
+    if (!lastSyncedAt) return;
+    void (async () => {
+      const notes = repoRef.current;
+      if (!notes) return;
+      for (const shown of stateRef.current.openNotes.filter((note) => note.dirty)) {
+        const stored = await notes.cachedNote(shown.workspaceId, shown.path);
+        if (!stored || stored.dirty || notes.isSaving(shown.id)) continue;
+        setState((previous) => ({
+          ...previous,
+          openNotes: previous.openNotes.map((note) =>
+            // Typed in since: that edit is still on its way.
+            note.id === shown.id && note.content === stored.content
+              ? { ...note, dirty: false, baseSha: stored.baseSha }
+              : note,
+          ),
+        }));
+      }
+    })().catch(() => {
+      // Storage did not answer. The next save asks again.
+    });
+  }, [lastSyncedAt]);
+
   // Written in an effect rather than during render: a ref is an external
   // system as far as React is concerned, and touching one mid-render is how
   // you get two different answers out of the same pass.

@@ -15,7 +15,7 @@ vi.mock("@/lib/gateway", async (original) => {
     unregister() {}
     listTree = async () => [];
     listAllPaths = async () => [];
-    commit = async () => ({ sha: "c", blobShas: {}, squashed: false });
+    commit = async () => ({ sha: "c", blobShas: { "a.md": "sent" }, squashed: false });
     readFile = (_id: string, path: string) =>
       new Promise((done) => {
         files.set(path, { resolve: (content) => done({ content, sha: `new-${path}` }) });
@@ -125,6 +125,23 @@ describe("opening a note", () => {
     await act(() => notebook.current.openNote("a.md"));
 
     expect(notebook.current.showRequests).toBe(before + 1);
+  });
+});
+
+describe("a save that reached GitHub", () => {
+  it("is no longer marked unsaved, so later changes from elsewhere come in", async () => {
+    await db.putNote(saved("a.md"));
+    const notebook = await start();
+    await act(() => notebook.current.openNote("a.md"));
+    await answer("a.md", "saved a.md");
+    await act(() => notebook.current.saveNote("typed"));
+    expect(notebook.current.note?.dirty).toBe(true);
+
+    files.clear();
+    act(() => void notebook.current.syncNow());
+    await answer("a.md", "saved a.md");
+    await waitFor(() => expect(notebook.current.note?.dirty).toBe(false));
+    expect(notebook.current.note).toMatchObject({ content: "typed", baseSha: "sent" });
   });
 });
 
