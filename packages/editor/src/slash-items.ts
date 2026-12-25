@@ -21,6 +21,9 @@ const BLOCK_GROUP: Record<string, string> = {
   h1: "Text",
   h2: "Text",
   h3: "Text",
+  h4: "Text",
+  h5: "Text",
+  h6: "Text",
   paragraph: "Text",
   quote: "Text",
   bullet: "Lists",
@@ -35,12 +38,10 @@ const BLOCK_GROUP: Record<string, string> = {
   diagram: "Insert",
   bold: "Formatting",
   italic: "Formatting",
+  underline: "Formatting",
   strike: "Formatting",
   "inline-code": "Formatting",
   break: "Formatting",
-  h4: "Formatting",
-  h5: "Formatting",
-  h6: "Formatting",
   footnote: "Advanced",
   frontmatter: "Advanced",
 };
@@ -48,6 +49,8 @@ const BLOCK_GROUP: Record<string, string> = {
 /** The editor's everyday groups come first, the app's tools next, fine print last. */
 const LEADING = ["Text", "Lists", "Insert"];
 const TRAILING = ["Formatting", "Advanced"];
+/** Text reads down the sizes; the definitions keep the everyday three together. */
+const TEXT_ORDER = ["h1", "h2", "h3", "h4", "h5", "h6"];
 
 /** Where an app tool that names no group is listed. */
 export const APP_GROUP = "ForkLeaf";
@@ -90,9 +93,12 @@ export function slashItems(
     (group) => !LEADING.includes(group) && !TRAILING.includes(group),
   );
   const all = [...blocks, ...tools];
-  return [...LEADING, ...toolGroups, ...TRAILING].flatMap((group) =>
-    all.filter((item) => item.group === group),
-  );
+  return [...LEADING, ...toolGroups, ...TRAILING].flatMap((group) => {
+    const items = all.filter((item) => item.group === group);
+    if (group !== "Text") return items;
+    const sized = TEXT_ORDER.flatMap((id) => items.filter((item) => item.id === id));
+    return [...sized, ...items.filter((item) => !TEXT_ORDER.includes(item.id))];
+  });
 }
 
 /**
@@ -132,11 +138,12 @@ function scoreSlashItem(item: SlashItem, needle: string): number | null {
 export const RECENT_GROUP = "Recent";
 
 /**
- * What a bare `/` shows: what you chose last, then the blocks.
+ * What a bare `/` shows: what you chose last, then everything there is.
  *
- * It used to list all sixty-odd things, so a table sat between starting a voice
- * note and installing the browser extension. The rest is one letter away, and
- * the menu says so.
+ * Everything that goes into the note comes first, down to the last heading
+ * size, and the app's tools after it. It once stopped at the everyday blocks
+ * and said the rest was a letter away, and people took what they could not see
+ * for something it could not do.
  */
 export function browseSlashItems(
   surface: InsertSurface,
@@ -149,13 +156,14 @@ export function browseSlashItems(
     return item ? [{ ...item, group: RECENT_GROUP }] : [];
   });
   const chosen = new Set(recent.map((item) => item.id));
-  const blocks = all.filter(
-    (item) => item.target.kind === "block" && LEADING.includes(item.group) && !chosen.has(item.id),
-  );
-  return [...recent, ...blocks];
+  const rest = all.filter((item) => !chosen.has(item.id));
+  // A tool may share a block's group; it still comes after every block.
+  const blocks = rest.filter((item) => item.target.kind === "block");
+  const tools = rest.filter((item) => item.target.kind === "app");
+  return [...recent, ...blocks, ...tools];
 }
 
-/** The items matching a query, best first; the short list for no query. */
+/** The items matching a query, best first; everything for no query. */
 export function filterSlashItems(
   query: string,
   surface: InsertSurface,

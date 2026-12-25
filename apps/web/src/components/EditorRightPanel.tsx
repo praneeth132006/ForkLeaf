@@ -15,6 +15,8 @@ import type { Resurfaced } from "@/lib/resurface";
 export interface EditorRightPanelProps {
   collapsed: boolean;
   onToggle: () => void;
+  /** Out over the note for as long as the mouse is on it; the button pins it. */
+  atEdge?: boolean;
   note: Note | null;
   workspace: Workspace | null;
   onFrontmatterChange: (frontmatter: NoteFrontmatter) => void;
@@ -132,6 +134,7 @@ const RESERVED = new Set([
 export function EditorRightPanel({
   collapsed,
   onToggle,
+  atEdge = false,
   note,
   workspace,
   onFrontmatterChange,
@@ -271,8 +274,8 @@ export function EditorRightPanel({
         <button
           type="button"
           onClick={onToggle}
-          title="Hide panel"
-          aria-label="Hide panel"
+          title={atEdge ? "Keep the panel open" : "Hide panel"}
+          aria-label={atEdge ? "Keep the panel open" : "Hide panel"}
           className="shrink-0 rounded-lg p-1.5 text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
         >
           ›

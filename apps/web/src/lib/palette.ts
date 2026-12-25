@@ -17,7 +17,7 @@
  * the user has not chosen yet. One code path serves both.
  */
 
-export type PaletteId = "slate" | "lavender" | "sage" | "fog" | "taupe" | "custom";
+export type PaletteId = "ocean" | "lavender" | "sage" | "taupe" | "custom";
 export type ThemeMode = "light" | "dark";
 
 /** The four variables a palette owns. */
@@ -37,22 +37,29 @@ export interface Palette {
   dark: AccentVars;
 }
 
+/** Ocean on dark: what a colour that cannot be read falls back to. */
+const OCEAN = "#6fb7ee";
+
+/**
+ * Slate and Fog Blue used to be here. Ocean took their place, and a browser
+ * that still remembers either is given the default, which is Ocean.
+ */
 export const PALETTES: Palette[] = [
   {
-    id: "slate",
-    name: "Slate",
-    note: "Cool blue-grey. The default.",
+    id: "ocean",
+    name: "Ocean",
+    note: "Clear, fresh blue. The default.",
     light: {
-      accent: "#2c4470",
-      hover: "#21355a",
+      accent: "#0a66a8",
+      hover: "#085289",
       contrast: "#ffffff",
-      soft: "rgba(44, 68, 112, 0.1)",
+      soft: "rgba(10, 102, 168, 0.1)",
     },
     dark: {
-      accent: "#8a9bb8",
-      hover: "#9db0cc",
-      contrast: "#0c1018",
-      soft: "rgba(138, 155, 184, 0.14)",
+      accent: "#6fb7ee",
+      hover: "#8dc7f3",
+      contrast: "#06121c",
+      soft: "rgba(111, 183, 238, 0.14)",
     },
   },
   {
@@ -90,23 +97,6 @@ export const PALETTES: Palette[] = [
     },
   },
   {
-    id: "fog",
-    name: "Fog Blue",
-    note: "Cooler and more restrained than Slate.",
-    light: {
-      accent: "#35577a",
-      hover: "#2a4763",
-      contrast: "#ffffff",
-      soft: "rgba(53, 87, 122, 0.1)",
-    },
-    dark: {
-      accent: "#7d93ad",
-      hover: "#90a6c0",
-      contrast: "#0a0f16",
-      soft: "rgba(125, 147, 173, 0.13)",
-    },
-  },
-  {
     id: "taupe",
     name: "Warm Taupe",
     note: "Pulled slightly warm. The softest of the set.",
@@ -125,7 +115,7 @@ export const PALETTES: Palette[] = [
   },
 ];
 
-export const DEFAULT_PALETTE: PaletteId = "slate";
+export const DEFAULT_PALETTE: PaletteId = "ocean";
 
 /** A palette by id, falling back to the default rather than to nothing. */
 export function paletteById(id: string | null | undefined): Palette {
@@ -212,7 +202,7 @@ function luminance(hex: string): number {
  * and a deep one gets light text, instead of white-on-yellow.
  */
 export function accentVarsFrom(hex: string, mode: ThemeMode): AccentVars {
-  const accent = normalizeHex(hex) ?? "#8a9bb8";
+  const accent = normalizeHex(hex) ?? OCEAN;
   const [r, g, b] = toRgb(accent);
 
   return {

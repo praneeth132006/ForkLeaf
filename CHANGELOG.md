@@ -13,6 +13,22 @@ description, and the heading becomes the day's date when they ship.
 
 The note is one page, with the notes list resting on the background beside it and drawn as branches. The formatting bar floats at the top with Rich, Split and Source in it, and what is used less often is under its **+**. The document panel starts closed.
 
+### Ocean
+
+One clear blue across the site, the editor, the logo and the app icons. It takes the place of Slate and Fog Blue, and a browser set to either now shows Ocean.
+
+### The note as a branch
+
+Down the right side of a note is a branch with a commit for each heading, filled as far as you have read. Point at it for the names, click one to go there. A note without headings shows the notes in its folder. It steps aside when the side panel is open.
+
+### Side columns that wait at the edge
+
+Settings → Appearance can hide the notes list, the side panel or both until the mouse reaches that edge of the window.
+
+### Everything in the / menu
+
+Typing / lists every block and tool, all six headings included. Earlier versions, export and publishing a page have buttons at the top of the note, and All tools is under ⋯.
+
 ### A link anyone can read
 
 Send a note to somebody with no account: the note travels inside the link and nothing is uploaded.

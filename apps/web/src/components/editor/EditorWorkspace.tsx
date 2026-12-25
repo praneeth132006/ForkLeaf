@@ -304,6 +304,10 @@ import { Dialog } from "@/components/Dialog";
 import { PromptDialog, type PromptRequest } from "@/components/PromptDialog";
 import { CommandPalette, type Command } from "@/components/CommandPalette";
 import { SettingsDialog } from "@/components/SettingsDialog";
+import { HeaderIcon } from "@/components/editor/HeaderIcons";
+import { NoteBranch } from "@/components/editor/NoteBranch";
+import { useEdgePeek } from "@/hooks/useEdgePeek";
+import { onEdgeColumns, readEdgeColumns } from "@/lib/edge-columns";
 import { BibliographyDialog } from "@/components/BibliographyDialog";
 import { HidePartsDialog } from "@/components/HidePartsDialog";
 import { ReadLinkDialog } from "@/components/ReadLinkDialog";
@@ -636,7 +640,17 @@ export function EditorWorkspace() {
     router.replace(query ? `/editor?${query}` : "/editor");
   }, [saveKey, router]);
 
+  /** Which columns wait at the edge of the window for the mouse. */
+  const edges = useSyncExternalStore(onEdgeColumns, readEdgeColumns, () => "off" as const);
+  const leftAtEdge = edges === "left" || edges === "both";
+  const rightAtEdge = edges === "right" || edges === "both";
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // Choosing the setting puts the column away; unchoosing it brings it back.
+  const [wasLeftAtEdge, setWasLeftAtEdge] = useState(false);
+  if (wasLeftAtEdge !== leftAtEdge) {
+    setWasLeftAtEdge(leftAtEdge);
+    setSidebarCollapsed(leftAtEdge);
+  }
   // Closed to begin with: the page is the note, and its details are a click away.
   const [panelCollapsed, setPanelCollapsed] = useState(true);
   /**
@@ -1177,11 +1191,19 @@ export function EditorWorkspace() {
    * The PDF reader takes the same space, so while one is open only the
    * assistant — which is often what the reader is being asked about — stays.
    */
-  const sideShown =
-    (!panelCollapsed || drawer === "side") &&
-    !focusMode &&
-    (sideView === "assistant" || reader.status === "idle");
   const wide = useSyncExternalStore(subscribeToWidth, readWide, () => true);
+  const sideFits = !focusMode && (sideView === "assistant" || reader.status === "idle");
+  /** Put away, but a mouse at the edge of the window brings either one back. */
+  const leftAway = leftAtEdge && sidebarCollapsed && !focusMode;
+  const leftColumnRef = useRef<HTMLDivElement | null>(null);
+  const rightColumnRef = useRef<HTMLDivElement | null>(null);
+  const leftOut = useEdgePeek("left", leftAway && drawer !== "files", leftColumnRef);
+  const rightOut = useEdgePeek(
+    "right",
+    rightAtEdge && wide && panelCollapsed && drawer !== "side" && sideFits,
+    rightColumnRef,
+  );
+  const sideShown = (!panelCollapsed || drawer === "side" || rightOut) && sideFits;
 
   /**
    * Whether the column beside the note is on screen as a column.
@@ -4064,7 +4086,7 @@ export function EditorWorkspace() {
     const timer = window.setTimeout(() => {
       revealedRef.current = reveal;
       const blocks = document.querySelectorAll<HTMLElement>(
-        ".ProseMirror p, .ProseMirror li, .ProseMirror blockquote, .ProseMirror h1, .ProseMirror h2, .ProseMirror h3",
+        ".ProseMirror :is(p, li, blockquote, h1, h2, h3, h4, h5, h6)",
       );
       [...blocks]
         .find((block) => block.textContent?.includes(wanted))
@@ -5989,10 +6011,40 @@ export function EditorWorkspace() {
   if (!notebook.ready) return <BootScreen message={notebook.busy ?? undefined} />;
 
   /** The header's ⋯ menu: what is used seldom, and all a phone has no room for. */
+  /** The notes beside this one in its folder, for the branch down its right side. */
+  const folder = note ? note.path.slice(0, note.path.lastIndexOf("/") + 1) : "";
+  const folderNotes = note
+    ? collectFilePaths(notebook.tree)
+        .filter(
+          (path) =>
+            path.endsWith(".md") &&
+            path.startsWith(folder) &&
+            !path.slice(folder.length).includes("/"),
+        )
+        .map((path) => ({ path, title: links.titleFor(path), current: path === note.path }))
+    : [];
+
+  /** The things done with a note most, at the top of it and in its ⋯ menu. */
+  const noteActions = note
+    ? (
+        [
+          ["history", ["history", "versions"], "Earlier versions"],
+          ["export", ["export"], "Export (⌘⇧E)"],
+          ["share", ["publish"], "Publish as a page"],
+        ] as const
+      ).flatMap(([icon, ids, label]) => {
+        const command = ids
+          .map((id) => commands.find((each) => each.id === id))
+          .find((each) => each && !each.needs);
+        return command ? [{ icon, label, run: () => void command.run() }] : [];
+      })
+    : [];
+
   const headerItems: MenuItem[] = [
     { label: "All tools", onSelect: () => setDialog("tools") },
     ...(note
       ? [
+          ...noteActions.map(({ label, run }) => ({ label, onSelect: run })),
           { label: "Focus mode", onSelect: () => setFocusMode(true) },
           {
             label: noteLocked ? "Allow editing again" : "Make this note read-only",
@@ -6137,15 +6189,25 @@ export function EditorWorkspace() {
             would be a second set of bugs. */}
           {!focusMode && (
             <div
+              ref={leftColumnRef}
+              // Out of sight is out of the tab order too.
+              inert={leftAway && !leftOut && drawer !== "files"}
               className={`fl-panel fl-rail-left ${
                 drawer === "files"
                   ? "fixed inset-y-2 left-2 z-40 flex w-[min(19rem,85vw)] shadow-[var(--fl-shadow-lg)] md:static md:z-auto md:shadow-none"
                   : "hidden md:flex"
-              } ${sidebarCollapsed ? "md:w-auto" : "md:w-[var(--fl-col)]"}`}
+              } ${
+                leftAway && drawer !== "files"
+                  ? `fl-peek fl-peek-left md:w-[var(--fl-col)] ${leftOut ? "fl-peek-out" : ""}`
+                  : sidebarCollapsed
+                    ? "md:w-auto"
+                    : "md:w-[var(--fl-col)]"
+              }`}
               style={{ "--fl-col": `${sidebarWidth}px` } as React.CSSProperties}
             >
               <EditorSidebar
-                collapsed={sidebarCollapsed}
+                collapsed={sidebarCollapsed && !leftAway}
+                atEdge={leftAway}
                 onToggle={() => setSidebarCollapsed((value) => !value)}
                 workspaces={notebook.workspaces}
                 activeWorkspace={workspace}
@@ -6271,23 +6333,17 @@ export function EditorWorkspace() {
                 document. */}
                 <button
                   type="button"
-                  onClick={() => setDrawer((open) => (open === "files" ? null : "files"))}
+                  onClick={() => {
+                    if (leftAway && window.matchMedia("(min-width: 768px)").matches) {
+                      setSidebarCollapsed(false);
+                    } else setDrawer((open) => (open === "files" ? null : "files"));
+                  }}
                   aria-expanded={drawer === "files"}
                   data-tour="files"
                   aria-label="Notes and folders"
-                  className="shrink-0 rounded-lg p-1.5 text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)] md:hidden"
+                  className={`shrink-0 rounded-lg p-1.5 text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)] ${leftAway ? "" : "md:hidden"}`}
                 >
-                  <svg
-                    viewBox="0 0 16 16"
-                    className="h-5 w-5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M1.75 4.25c0-.83.67-1.5 1.5-1.5h2.4c.5 0 .96.24 1.25.65l.6.85h5.25c.83 0 1.5.67 1.5 1.5v6.5c0 .83-.67 1.5-1.5 1.5H3.25c-.83 0-1.5-.67-1.5-1.5z" />
-                  </svg>
+                  <HeaderIcon name="folder" />
                 </button>
 
                 <EditorTabs
@@ -6324,7 +6380,7 @@ export function EditorWorkspace() {
                     onClick={() => setPaletteOpen(true)}
                     label="Search notes and commands (⌘K)"
                   >
-                    <SearchGlyph />
+                    <HeaderIcon name="search" />
                   </IconButton>
 
                   {/* Beside the note it applies to, not in a menu: the whole
@@ -6353,16 +6409,7 @@ export function EditorWorkspace() {
                       title={`Study the ${noteCardCount === 1 ? "card" : `${noteCardCount} cards`} in this note`}
                       className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12.5px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
                     >
-                      <svg
-                        viewBox="0 0 16 16"
-                        className="h-4 w-4"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        aria-hidden="true"
-                      >
-                        <path d={TOOL_ICONS.cards} />
-                      </svg>
+                      <HeaderIcon name="study" />
                       <span className="hidden @3xl:inline">Study {noteCardCount}</span>
                       <span className="sr-only @3xl:hidden">Study this note&apos;s cards</span>
                     </button>
@@ -6387,110 +6434,66 @@ export function EditorWorkspace() {
                       label="Allow editing again (⌘⇧L)"
                       className="inline-flex bg-[var(--fl-accent-soft)] text-[var(--fl-accent)]"
                     >
-                      <LockedGlyph />
+                      <HeaderIcon name="locked" />
                     </IconButton>
                   )}
 
-                  <IconButton
-                    tour="tools"
-                    onClick={() => setDialog("tools")}
-                    label="All tools"
-                    className="@max-2xl:hidden"
-                  >
-                    <svg
-                      viewBox="0 0 16 16"
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      aria-hidden="true"
+                  {/* What is done with a finished note, then how it is written. A tool
+                  that is not there for this note (a page needs a repository to
+                  be published from) has no button. */}
+                  {noteActions.map((action) => (
+                    <IconButton
+                      key={action.icon}
+                      onClick={action.run}
+                      label={action.label}
+                      className="@max-2xl:hidden"
                     >
-                      <rect x="2" y="2" width="5" height="5" rx="1.2" />
-                      <rect x="9" y="2" width="5" height="5" rx="1.2" />
-                      <rect x="2" y="9" width="5" height="5" rx="1.2" />
-                      <rect x="9" y="9" width="5" height="5" rx="1.2" />
-                    </svg>
-                  </IconButton>
+                      <HeaderIcon name={action.icon} />
+                    </IconButton>
+                  ))}
 
-                  {/* Focus mode had no button — only a command-palette entry,
-                  which means only the people who already knew it existed ever
-                  used it. It is the one control that answers "the chrome is
-                  taking most of my screen", so it belongs where the chrome
-                  is, next to the panel toggles. */}
+                  {noteActions.length > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="mx-1 h-4 w-px bg-[var(--fl-border)] @max-2xl:hidden"
+                    />
+                  )}
+
                   {note && (
                     <IconButton
                       onClick={() => setFocusMode((value) => !value)}
                       label={focusMode ? "Leave focus mode (⌘⇧F)" : "Focus mode (⌘⇧F)"}
                       className="@max-2xl:hidden"
                     >
-                      <svg
-                        viewBox="0 0 16 16"
-                        className="h-4 w-4"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.6"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M2 5.5v-2a1.5 1.5 0 0 1 1.5-1.5h2M14 5.5v-2A1.5 1.5 0 0 0 12.5 2h-2M2 10.5v2A1.5 1.5 0 0 0 3.5 14h2M14 10.5v2a1.5 1.5 0 0 1-1.5 1.5h-2" />
-                      </svg>
+                      <HeaderIcon name="focus" />
                     </IconButton>
                   )}
 
-                  {/* The assistant. One button, in the header where the other
-                  panels are toggled, because a feature reachable only from the
-                  command palette is one only the people who already know about
-                  it ever use. It opens the column on a wide screen and the
-                  drawer on a narrow one — the same panel, put where there is
-                  room for it. */}
-                  {/* The conversation, beside the assistant: both are a place
-                  to ask about the note, one of people and one of a model. The
-                  dot is the unread count's shorthand, for when the column with
-                  the full count is put away. */}
-                  <IconButton
-                    onClick={() => toggleSide("chat")}
-                    label={
-                      conversation.unread > 0
-                        ? `Conversation — ${conversation.unread} unread`
-                        : "Conversation about this note"
-                    }
-                    className={`relative @max-2xl:hidden ${sidePanelShowing ? "min-[1200px]:hidden" : ""}`}
-                  >
-                    <svg
-                      viewBox="0 0 16 16"
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinejoin="round"
+                  {/* Only while somebody is waiting to be read. Otherwise it is in
+                  the ⋯ menu and in the tabs of the side panel. */}
+                  {conversation.unread > 0 && (
+                    <IconButton
+                      onClick={() => toggleSide("chat")}
+                      label={`Conversation — ${conversation.unread} unread`}
+                      className={`relative @max-2xl:hidden ${sidePanelShowing ? "min-[1200px]:hidden" : ""}`}
                     >
-                      <path d="M2.5 4.25A1.75 1.75 0 0 1 4.25 2.5h7.5a1.75 1.75 0 0 1 1.75 1.75v5a1.75 1.75 0 0 1-1.75 1.75H7l-3 2.5V11h.25a1.75 1.75 0 0 1-1.75-1.75z" />
-                    </svg>
-                    {conversation.unread > 0 && (
+                      <HeaderIcon name="chat" />
                       <span
                         aria-hidden="true"
                         className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--fl-accent)]"
                       />
-                    )}
-                  </IconButton>
+                    </IconButton>
+                  )}
 
+                  {/* It opens the column on a wide screen and the drawer on a
+                  narrow one. */}
                   <IconButton
                     onClick={() => toggleSide("assistant")}
                     tour="assistant"
                     label="Assistant (⌥⌘A)"
                     className={`@max-2xl:hidden ${sidePanelShowing ? "min-[1200px]:hidden" : ""}`}
                   >
-                    <svg
-                      viewBox="0 0 16 16"
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M6.4 2.2 7.5 5l2.8 1.1L7.5 7.2 6.4 10 5.3 7.2 2.5 6.1 5.3 5z" />
-                      <path d="M11.6 8.6l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z" />
-                    </svg>
+                    <HeaderIcon name="assistant" />
                   </IconButton>
 
                   {/* The rest: always theme, help and read-only, and on a phone
@@ -6541,16 +6544,7 @@ export function EditorWorkspace() {
                     label="Document, export and history"
                     className="inline-flex min-[1200px]:hidden"
                   >
-                    <svg
-                      viewBox="0 0 16 16"
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                    >
-                      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" />
-                      <path d="M10 2.75v10.5" />
-                    </svg>
+                    <HeaderIcon name="panel" />
                   </IconButton>
 
                   <IconButton
@@ -6558,16 +6552,7 @@ export function EditorWorkspace() {
                     label="Toggle document panel"
                     className="hidden min-[1200px]:inline-flex"
                   >
-                    <svg
-                      viewBox="0 0 16 16"
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                    >
-                      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" />
-                      <path d="M10 2.75v10.5" />
-                    </svg>
+                    <HeaderIcon name="panel" />
                   </IconButton>
                 </div>
               </header>
@@ -6824,8 +6809,28 @@ export function EditorWorkspace() {
                   canvasRef.current = element;
                   setCanvasElement(element);
                 }}
-                className="flex min-h-0 flex-1 flex-col"
+                className="relative flex min-h-0 flex-1 flex-col"
               >
+                {/* Gone while a column is on that side: the panel has the outline. */}
+                {note &&
+                  !notebook.opening &&
+                  (!sealed || opened) &&
+                  !explaining &&
+                  mode !== "split" &&
+                  !lecture &&
+                  !readingBeside &&
+                  !sideShown && (
+                    <NoteBranch
+                      key={note.id}
+                      content={opened ? opened.body : (settledNote?.content ?? note.content)}
+                      root={canvasElement}
+                      rich={mode === "wysiwyg"}
+                      line={cursor?.line ?? null}
+                      neighbours={folderNotes}
+                      onGo={(line) => setReveal({ path: note.path, line })}
+                      onOpen={(path) => notebook.openNote(path)}
+                    />
+                  )}
                 {notebook.opening ? (
                   // Rather than leaving the last note up, which reads as a click
                   // that did nothing.
@@ -6995,7 +7000,7 @@ export function EditorWorkspace() {
           its top. Below 1200px it slides over the document like the file tree:
           a chat column and a note side by side on a phone is two columns of
           neither. */}
-          {sideShown && (
+          {sideShown && !rightOut && (
             <ColumnResizer
               label="Side panel"
               width={panelWidth}
@@ -7010,7 +7015,10 @@ export function EditorWorkspace() {
 
           {sideShown && (
             <div
+              ref={rightColumnRef}
               className={`fl-panel fl-rail-right flex-col min-[1200px]:w-[var(--fl-col)] ${
+                rightOut ? "fl-peek fl-peek-right fl-peek-out flex" : ""
+              } ${
                 drawer === "side"
                   ? "fixed inset-y-2 right-2 z-40 flex w-[min(23rem,92vw)] shadow-[var(--fl-shadow-lg)] min-[1200px]:static min-[1200px]:z-auto min-[1200px]:shadow-none"
                   : "hidden min-[1200px]:flex"
@@ -7035,7 +7043,8 @@ export function EditorWorkspace() {
                 >
                   <EditorRightPanel
                     collapsed={false}
-                    onToggle={hideSide}
+                    onToggle={rightOut ? () => setPanelCollapsed(false) : hideSide}
+                    atEdge={rightOut}
                     note={note}
                     workspace={workspace}
                     locked={noteLocked || sealed}
@@ -8697,48 +8706,6 @@ function ExtraGlyph({ d }: { d: string }) {
       strokeLinejoin="round"
     >
       <path d={d} />
-    </svg>
-  );
-}
-
-/**
- * A closed padlock — this note will not take a keystroke.
- *
- * Two glyphs rather than one drawn in two colours: colour alone is not a
- * state, and the shackle sitting up off the body is the part that reads as
- * "open" at a glance and at any contrast.
- */
-function LockedGlyph() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      className="h-4 w-4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="3.25" y="7" width="9.5" height="7" rx="1.5" />
-      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
-      <path d="M8 9.75v1.5" />
-    </svg>
-  );
-}
-
-function SearchGlyph() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      className="h-3.5 w-3.5"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-    >
-      <circle cx="7" cy="7" r="4.25" />
-      <path d="m10.2 10.2 3.05 3.05" />
     </svg>
   );
 }

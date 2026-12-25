@@ -490,7 +490,7 @@ function AccentPicker({ mode, accents }: { mode: Theme; accents: ReturnType<type
 
   // What the custom swatch shows: whatever is being typed if it is already a
   // colour, else the saved one, else something to aim at.
-  const customPreview = normalizeHex(draft) ?? accents.customHex ?? "#8a9bb8";
+  const customPreview = normalizeHex(draft) ?? accents.customHex ?? "#6fb7ee";
 
   return (
     <div className="p-5">
@@ -570,7 +570,7 @@ function AccentPicker({ mode, accents }: { mode: Theme; accents: ReturnType<type
                 // you type rather than after a Save nobody would find.
                 accents.setCustom(event.target.value);
               }}
-              placeholder="#8a9bb8"
+              placeholder="#6fb7ee"
               spellCheck={false}
               aria-label="Custom accent colour, as hex"
               className="mt-0.5 w-full bg-transparent font-mono text-[12px] text-[var(--fl-muted)] outline-none placeholder:text-[var(--fl-muted)]"

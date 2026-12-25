@@ -2,6 +2,13 @@
 
 import React, { useState, useSyncExternalStore } from "react";
 import { readListMarker, writeListMarker } from "@/lib/list-marker";
+import {
+  EDGE_COLUMNS,
+  onEdgeColumns,
+  readEdgeColumns,
+  writeEdgeColumns,
+  type EdgeColumns,
+} from "@/lib/edge-columns";
 import { AnalyticsSetting } from "@/components/AnalyticsConsent";
 import { Dialog } from "@/components/Dialog";
 import { usePalette, useTheme } from "@/hooks/useTheme";
@@ -72,6 +79,7 @@ export function SettingsDialog({
     () => readDisplaySize("uiSize"),
     () => "normal" as const,
   );
+  const edges = useSyncExternalStore(onEdgeColumns, readEdgeColumns, () => "off" as const);
   const contrast = useSyncExternalStore(onDisplaySize, readContrast, () => "auto" as const);
   const remote = parseRemoteChoice(
     useSyncExternalStore(onRemoteChoice, readRemoteChoice, () => ""),
@@ -135,6 +143,12 @@ export function SettingsDialog({
             value={uiSize}
             options={DISPLAY_SIZES}
             onChange={(value) => writeDisplaySize("uiSize", value as DisplaySize)}
+          />
+          <Choice
+            label="Hide side columns until the mouse reaches the edge"
+            value={edges}
+            options={EDGE_COLUMNS}
+            onChange={(value) => writeEdgeColumns(value as EdgeColumns)}
           />
           <Toggle
             label="Simple mode: keep GitHub, code and study tools out of the menus. Searching still finds them"
@@ -296,12 +310,12 @@ function Choice({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+    <label className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-x-4">
       <span>{label}</span>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-9 min-w-44 rounded-lg border border-[var(--fl-border-strong)] bg-[var(--fl-surface)] px-2.5 text-[14px]"
+        className="h-9 w-full shrink-0 cursor-pointer rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] pl-3 text-[14px] transition-colors hover:border-[var(--fl-border-strong)] hover:bg-[var(--fl-elevated)] sm:w-56"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>

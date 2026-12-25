@@ -36,10 +36,9 @@
    Every component references these semantic tokens rather than raw hex, so
    the two blocks below re-theme the entire app.
 
-   The dark theme is the reference design: true black, with a muted slate-blue
-   accent that carries emphasis without shouting — a notes app is somewhere
-   people sit for an hour, and a saturated accent is exhausting at that length.
-   Light is fitted to it, never the other way round: the same slate at its deep
+   The dark theme is the reference design: true black, with one clear
+   ocean blue for emphasis and nothing else competing with it. Light is fitted
+   to it, never the other way round: the same blue at its deep
    end for the accent and the text, on paper with a breath of sea glass in it. */
 :root {
   /* The surface ramp.
@@ -69,16 +68,16 @@
   --fl-muted: #546070;
 
   /* The accent carries one job: marking the single thing on a screen worth
-     pressing. 9:1 on the page, and more under its own label. */
-  --fl-accent: #2c4470;
-  --fl-accent-hover: #21355a;
+     pressing. 5.6:1 on the page, 6:1 under its own label. */
+  --fl-accent: #0a66a8;
+  --fl-accent-hover: #085289;
   --fl-accent-contrast: #ffffff;
-  --fl-accent-soft: rgba(44, 68, 112, 0.1);
+  --fl-accent-soft: rgba(10, 102, 168, 0.1);
   /* Selected text, which has to be *seen* — `--fl-accent-soft` is a tint for
      hover states, and at a tenth of an opacity it left a selection you had to
      hunt for. Strong enough to read at a glance, light enough to keep the text
      on top of it legible. */
-  --fl-selection: rgba(92, 132, 190, 0.32);
+  --fl-selection: rgba(64, 150, 214, 0.3);
 
   --fl-warn: #98600a;
   --fl-danger: #c2372d;
@@ -97,7 +96,7 @@
      line is the accent, so it follows the colour a reader picks; the branches
      only have to be told apart. */
   --fl-line-a: var(--fl-accent);
-  --fl-line-b: #3fa3a6;
+  --fl-line-b: #2f9e8a;
   --fl-line-c: #e58a66;
   --fl-line-d: #8f80d8;
   --fl-line-e: #d8a53a;
@@ -123,12 +122,12 @@
   --fl-muted: #949494;
 
   /* Same reasoning as the light pair: enough blue left in it to be a colour
-     rather than another grey. 7.66:1 on the panel surface. */
-  --fl-accent: #7fa8d4;
-  --fl-accent-hover: #9bbde2;
-  --fl-accent-contrast: #08111c;
-  --fl-accent-soft: rgba(127, 168, 212, 0.15);
-  --fl-selection: rgba(127, 168, 212, 0.4);
+     rather than another grey. 8.7:1 on the panel surface. */
+  --fl-accent: #6fb7ee;
+  --fl-accent-hover: #8dc7f3;
+  --fl-accent-contrast: #06121c;
+  --fl-accent-soft: rgba(111, 183, 238, 0.14);
+  --fl-selection: rgba(111, 183, 238, 0.36);
 
   --fl-warn: #d4b94f;
   --fl-danger: #d4544f;
@@ -142,7 +141,7 @@
 
   /* See the light theme's note. Copper is the one warm line. */
   --fl-line-a: var(--fl-accent);
-  --fl-line-b: #6fb9c4;
+  --fl-line-b: #62c4a6;
   --fl-line-c: #e08f63;
   --fl-line-d: #a994e6;
   --fl-line-e: #d9b45c;
@@ -352,6 +351,84 @@ svg {
   }
 }
 
+/* A column that waits outside the window until the mouse reaches its edge, then
+   slides over the note as a card. Declared after the rails, which it undoes. */
+@media (min-width: 768px) {
+  .fl-peek {
+    position: fixed;
+    inset-block: 0.5rem;
+    z-index: 40;
+    background: var(--fl-surface);
+    border-color: var(--fl-border);
+    box-shadow: var(--fl-shadow-lg);
+  }
+
+  .fl-peek-left {
+    left: 0.5rem;
+    visibility: hidden;
+    transform: translateX(calc(-100% - 1.5rem));
+    transition:
+      transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0s 200ms;
+  }
+
+  .fl-peek-left.fl-peek-out {
+    visibility: visible;
+    transform: none;
+    transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .fl-peek-right {
+    right: 0.5rem;
+    animation: fl-peek-right 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes fl-peek-right {
+  from {
+    transform: translateX(calc(100% + 1.5rem));
+  }
+}
+
+/* The branch beside a note names a commit when it is pointed at, and all of
+   them at once where there is room between them. */
+.fl-note-branch {
+  animation: fl-fade-in 200ms ease;
+}
+
+.fl-commit-name {
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.fl-note-branch[data-roomy]:hover .fl-commit-name,
+.fl-note-branch button:hover .fl-commit-name,
+.fl-note-branch button:focus-visible .fl-commit-name {
+  opacity: 1;
+}
+
+.fl-note-branch button:hover .fl-commit-name {
+  color: var(--fl-text);
+}
+
+@keyframes fl-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fl-peek-left,
+  .fl-peek-left.fl-peek-out {
+    transition: none;
+  }
+
+  .fl-peek-right,
+  .fl-note-branch {
+    animation: none;
+  }
+}
+
 /* ── Reusable surfaces ─────────────────────────────────────────────────────
    A small set of classes so the same card/button/input treatment is not
    re-derived from utilities in a dozen components and then drifting apart. */
@@ -471,6 +548,17 @@ select:focus-visible {
 /* Fields drawn by hand with the panel hairline get the field's edge too. */
 :is(input, textarea, select)[class~="border-[var(--fl-border)]"] {
   border-color: var(--fl-field);
+}
+
+/* Browsers draw their own arrow hard against a dropdown's right edge, and take
+   no notice of its padding. One arrow, drawn here, with room on both sides. */
+select:not([multiple]):not([size]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23808a96' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.625rem center !important;
+  background-size: 0.75rem !important;
+  padding-inline-end: 1.875rem !important;
 }
 
 /* Nothing to press is smaller than a fingertip on a touch screen. */
@@ -1560,7 +1648,7 @@ summary.fl-callout-title {
    The page's own background washed with sea glass, deepest behind the product
    and gone again before the next section starts. */
 .fl-hero {
-  --fl-hero-wash: color-mix(in oklab, var(--fl-line-b) 20%, var(--fl-bg));
+  --fl-hero-wash: color-mix(in oklab, var(--fl-accent) 14%, var(--fl-bg));
   background: linear-gradient(
     to bottom,
     var(--fl-bg),

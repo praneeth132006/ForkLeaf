@@ -1,6 +1,7 @@
 "use client";
 
 import { tabKeys, tabStop } from "@/lib/tab-keys";
+import { HeaderIcon } from "@/components/editor/HeaderIcons";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
 /**
@@ -234,16 +235,17 @@ function Frame({
     <div
       role="img"
       aria-label={`The ForkLeaf editor: ${scene}`}
-      className="@container overflow-hidden rounded-2xl border border-[var(--fl-border-strong)] bg-[var(--fl-surface)] text-[var(--fl-text)] shadow-[var(--fl-shadow-lg)] ring-1 ring-[var(--fl-border)]"
+      className="@container overflow-hidden rounded-2xl border border-[var(--fl-border-strong)] bg-[var(--fl-bg)] text-[var(--fl-text)] shadow-[var(--fl-shadow-lg)]"
     >
       {/* Height is fixed so the page cannot jump on a timer, and the panes clip
           rather than paint over the status bar when they wrap on a narrow
           screen. */}
-      <div className="flex h-[430px] sm:h-[480px]">
+      <div className="flex h-[430px] gap-1.5 p-1.5 pb-0 sm:h-[480px]">
         <Sidebar scene={scene} />
 
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-[var(--fl-surface)]">
           <TabStrip scene={scene} />
+          <Toolbar scene={scene} />
 
           <div
             key={turn}
@@ -273,10 +275,7 @@ function Frame({
 /** The sidebar, in the order the real one puts things. */
 function Sidebar({ scene }: { scene: SceneId }) {
   return (
-    <aside
-      aria-hidden="true"
-      className="hidden w-56 shrink-0 flex-col border-r border-[var(--fl-border)] @xl:flex"
-    >
+    <aside aria-hidden="true" className="hidden w-52 shrink-0 flex-col @xl:flex">
       <div className="flex items-center gap-2 px-3 py-2.5">
         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--fl-accent-soft)] text-[11px] font-semibold text-[var(--fl-accent)]">
           ⑂
@@ -293,10 +292,7 @@ function Sidebar({ scene }: { scene: SceneId }) {
       </div>
 
       <div className="px-3">
-        <div className="flex items-center justify-center gap-1.5 rounded-lg bg-[var(--fl-accent)] px-3 py-1.5 text-[12px] font-semibold text-[var(--fl-accent-contrast)]">
-          + New Note
-        </div>
-        <div className="mt-2 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-2.5 py-1.5 text-[11px] text-[var(--fl-muted)]">
+        <div className="rounded-lg bg-[var(--fl-elevated)] px-2.5 py-1.5 text-[11px] text-[var(--fl-muted)]">
           Filter notes…
         </div>
       </div>
@@ -316,51 +312,68 @@ function Sidebar({ scene }: { scene: SceneId }) {
         <TreeRow depth={0} label="README.md" />
       </div>
 
-      <div className="space-y-1 border-t border-[var(--fl-border)] px-3 py-2 text-[11.5px] text-[var(--fl-muted)]">
-        <p>Dashboard</p>
-        <p>Help &amp; shortcuts</p>
-      </div>
+      <p className="px-3 py-2.5 text-[12px] font-semibold text-[var(--fl-accent)]">+ New Note</p>
     </aside>
   );
 }
 
-/** The tab strip: open notes, the view control, search, and the panel toggles. */
+const noteOf = (scene: SceneId) => (scene === "links" ? "2026-08-14" : "Sync engine");
+
+/** The top of the page: the open notes, and what can be done with this one. */
 function TabStrip({ scene }: { scene: SceneId }) {
-  const modes = ["Rich", "Split", "Source"] as const;
+  return (
+    <div className="flex shrink-0 items-center gap-1 px-3 pt-2.5 pb-1 text-[11.5px]">
+      <span className="truncate rounded-lg bg-[var(--fl-elevated)] px-2.5 py-1 font-medium text-[var(--fl-text)]">
+        {noteOf(scene)}
+      </span>
+      <span className="hidden truncate px-2.5 py-1 text-[var(--fl-muted)] @2xl:inline">
+        reading-list
+      </span>
+
+      <span
+        aria-hidden="true"
+        className="ml-auto flex shrink-0 items-center gap-2.5 text-[var(--fl-muted)] [&_svg]:h-4 [&_svg]:w-4"
+      >
+        <HeaderIcon name="search" />
+        <span className="hidden items-center gap-2.5 @2xl:flex">
+          <HeaderIcon name="history" />
+          <HeaderIcon name="export" />
+          <HeaderIcon name="share" />
+          <HeaderIcon name="focus" />
+          <HeaderIcon name="assistant" />
+        </span>
+        <HeaderIcon name="panel" />
+      </span>
+    </div>
+  );
+}
+
+/** The bar that floats at the top of the note, with the three views at its end. */
+function Toolbar({ scene }: { scene: SceneId }) {
   const active =
     scene === "write" || scene === "diagram" ? "Split" : scene === "run" ? "Source" : "Rich";
 
   return (
-    <div className="flex shrink-0 items-center gap-2 border-b border-[var(--fl-border)] px-3 py-2">
-      <div className="flex min-w-0 items-center gap-1.5 rounded-md border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-2 py-1 text-[11.5px]">
-        <span className="max-w-[7rem] truncate text-[var(--fl-text)]">
-          {scene === "links" ? "2026-08-14" : "Sync engine"}
-        </span>
-        <span aria-hidden="true" className="text-[var(--fl-muted)]">
-          ×
-        </span>
-      </div>
-
-      <div className="ml-auto hidden rounded-md border border-[var(--fl-border)] p-0.5 @2xl:flex">
-        {modes.map((mode) => (
+    <div
+      aria-hidden="true"
+      className="mx-auto mt-1 hidden shrink-0 items-center gap-3 rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] py-1 pr-1 pl-3 text-[11.5px] text-[var(--fl-muted)] shadow-[var(--fl-shadow)] @2xl:flex"
+    >
+      <span className="text-[var(--fl-text)]">Normal text</span>
+      <span className="font-bold text-[var(--fl-text)]">B</span>
+      <span className="font-serif text-[var(--fl-text)] italic">I</span>
+      <span className="text-[var(--fl-text)] underline">U</span>
+      <span className="text-[14px] leading-none text-[var(--fl-text)]">+</span>
+      <span className="flex rounded-lg bg-[var(--fl-elevated)] p-0.5">
+        {["Rich", "Split", "Source"].map((mode) => (
           <span
             key={mode}
-            className={`rounded px-2 py-0.5 text-[11.5px] font-medium ${
-              mode === active
-                ? "bg-[var(--fl-elevated)] text-[var(--fl-text)]"
-                : "text-[var(--fl-muted)]"
+            className={`rounded-md px-2 py-0.5 font-medium ${
+              mode === active ? "bg-[var(--fl-surface)] text-[var(--fl-text)]" : ""
             }`}
           >
             {mode}
           </span>
         ))}
-      </div>
-
-      <span className="hidden items-center gap-2 pl-1 text-[12px] text-[var(--fl-muted)] @4xl:flex">
-        <span>⌕</span>
-        <span>▦</span>
-        <span>⋯</span>
-        <span>▥</span>
       </span>
     </div>
   );
@@ -369,7 +382,7 @@ function TabStrip({ scene }: { scene: SceneId }) {
 /** The status bar, in the real order: state, repo, branch, sync mode, file. */
 function StatusBar({ status, turn, motion }: { status: string; turn: number; motion: boolean }) {
   return (
-    <div className="flex items-center gap-3 border-t border-[var(--fl-border)] bg-[var(--fl-elevated)] px-4 py-2 text-[11px] text-[var(--fl-muted)]">
+    <div className="flex items-center gap-3 px-4 py-2 text-[11px] text-[var(--fl-muted)]">
       <span className="flex min-w-0 items-center gap-1.5">
         <span
           aria-hidden="true"
@@ -398,13 +411,16 @@ function RightPanel({ scene, turn, motion }: { scene: SceneId; turn: number; mot
     <aside
       aria-hidden="true"
       key={turn}
-      className={`hidden w-60 shrink-0 flex-col overflow-hidden border-l border-[var(--fl-border)] @4xl:flex ${
+      className={`hidden w-56 shrink-0 flex-col overflow-hidden @4xl:flex ${
         motion ? "fl-scene-in" : ""
       }`}
     >
-      <div className="flex items-center gap-2 border-b border-[var(--fl-border)] px-3 py-2 text-[11.5px] text-[var(--fl-muted)]">
-        <span className="text-[var(--fl-accent)]">✓</span> Auto-save ON
-        <span className="ml-auto">›</span>
+      <div className="flex items-center gap-1 px-2 pt-2 text-[11.5px] text-[var(--fl-muted)]">
+        <span className="rounded-lg bg-[var(--fl-elevated)] px-2.5 py-1 font-medium text-[var(--fl-text)]">
+          Note
+        </span>
+        <span className="px-2 py-1">Chat</span>
+        <span className="px-2 py-1">Assistant</span>
       </div>
 
       <div className="min-h-0 flex-1 overflow-hidden px-3 py-3">

@@ -1335,7 +1335,7 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
       >
         {sections.map((section) => (
           <div
-            key={section.group || "results"}
+            key={`${section.group || "results"}-${section.items[0]?.id}`}
             role="group"
             aria-label={section.group || "Results"}
           >
@@ -1381,9 +1381,9 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
           </div>
         ))}
       </div>
-      {!state.query && (extras?.length ?? 0) > 0 && (
+      {!state.query && (
         <p className="border-t border-[var(--fl-border)] px-3 py-1.5 text-[11.5px] text-[var(--fl-muted)]">
-          Keep typing to find every tool, such as flashcards or voice.
+          {commands.length} options. Scroll, or keep typing to narrow them.
         </p>
       )}
     </div>

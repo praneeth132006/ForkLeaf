@@ -45,7 +45,7 @@ function storageEvent(key: string): void {
 beforeEach(() => {
   installStorage();
   document.documentElement.dataset.theme = "light";
-  document.documentElement.dataset.palette = "slate";
+  document.documentElement.dataset.palette = "ocean";
 });
 
 afterEach(() => {
@@ -112,7 +112,7 @@ describe("useTheme", () => {
 
     // A newer build's palette, or a hand-edited value: keep the one that works
     // rather than setting an id nothing has colours for.
-    expect(document.documentElement.dataset.palette).toBe("slate");
+    expect(document.documentElement.dataset.palette).toBe("ocean");
   });
 
   it("leaves the theme alone for another product's storage key", () => {

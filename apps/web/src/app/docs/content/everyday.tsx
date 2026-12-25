@@ -13,7 +13,7 @@ export function SlashMenu() {
     <>
       <Lead>
         Two ways to find everything ForkLeaf can do: type <Code>/</Code> where you are writing, or
-        press <strong>All tools</strong> at the top of the editor.
+        choose <strong>All tools</strong> under <strong>⋯</strong> at the top of the editor.
       </Lead>
 
       <H2 id="slash">The / menu</H2>
@@ -25,7 +25,7 @@ export function SlashMenu() {
       <Table
         head={["Group", "What is in it"]}
         rows={[
-          ["Text", "Headings 1–3, plain text, quote"],
+          ["Text", "Headings 1–6, plain text, quote"],
           ["Lists", "Bulleted, numbered, to-do"],
           ["Insert", "Table, divider, image, YouTube video, link, code block, diagram"],
           ["Study", "A flashcard, and reviewing the cards due today"],
@@ -39,16 +39,14 @@ export function SlashMenu() {
             "Version history, replay, who wrote what, deleted notes, the notebook on a date",
           ],
           ["Help", "All tools, connecting an AI assistant, the extension, help"],
-          [
-            "Formatting",
-            "Bold, italic, underline, strikethrough, inline code, line break, headings 4–6",
-          ],
+          ["Formatting", "Bold, italic, underline, strikethrough, inline code, line break"],
         ]}
       />
       <UL>
         <LI>
           Keep typing to search every group at once: <Code>/flash</Code>, <Code>/voice</Code>,{" "}
-          <Code>/graph</Code>, <Code>/h2</Code>. A group name works too — <Code>/study</Code>.
+          <Code>/graph</Code>, <Code>/h2</Code>. A bare <Code>/</Code> lists everything, and a group
+          name works too — <Code>/study</Code>.
         </LI>
         <LI>
           <strong>↑ ↓</strong> to choose, <strong>Enter</strong> or <strong>Tab</strong> to use it,{" "}
@@ -59,10 +57,10 @@ export function SlashMenu() {
 
       <H2 id="all-tools">All tools</H2>
       <P>
-        The <strong>All tools</strong> button (four squares, top right of the editor) opens every
-        command as a button, grouped, with a filter box. Each shortcut is shown beside its command,
-        so you learn the keyboard route by using the mouse one. <strong>⌘K</strong> is the same list
-        again, together with your notes, for when you know what to type.
+        <strong>All tools</strong>, under <strong>⋯</strong> at the top right, opens every command
+        as a button, grouped, with a filter box. Each shortcut is shown beside its command, so you
+        learn the keyboard route by using the mouse one. <strong>⌘K</strong> is the same list again,
+        together with your notes, for when you know what to type.
       </P>
     </>
   );

@@ -238,6 +238,7 @@ export function SourceEditor({
         autocompletion({
           activateOnTyping: true,
           icons: false,
+          maxRenderedOptions: 250,
           // Markdown gets the same `/` block menu as the rich-text editor, so
           // the keystroke means the same thing in every view. The diagram
           // studio passes `language="plain"` and supplies its own source.

@@ -14,6 +14,8 @@ import { SORT_MODE_LABELS, type TreeSortMode } from "@/lib/tree-order";
 export interface EditorSidebarProps {
   collapsed: boolean;
   onToggle: () => void;
+  /** Out over the note for as long as the mouse is on it; the button pins it. */
+  atEdge?: boolean;
   workspaces: Workspace[];
   activeWorkspace: Workspace | null;
   onSwitchWorkspace: (workspace: Workspace) => void;
@@ -279,7 +281,10 @@ export function EditorSidebar(props: EditorSidebarProps) {
             <ChevronDown />
           </button>
 
-          <RailButton label="Collapse sidebar" onClick={props.onToggle}>
+          <RailButton
+            label={props.atEdge ? "Keep the sidebar open" : "Collapse sidebar"}
+            onClick={props.onToggle}
+          >
             <svg
               viewBox="0 0 16 16"
               className="h-4 w-4"
