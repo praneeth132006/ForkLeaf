@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Move, rename and delete notes from the keyboard or by touch
+
+Every row in the notes list has a “…” button with the same menu as a right click, and that menu works with the arrow keys. “Move to folder…” is in the menu and in ⌘K, so moving a note no longer needs dragging. The list itself is one Tab stop: arrows move in it, F2 renames, Delete deletes. When a dialog closes, the keyboard goes back to where it was, and a card moved on a board keeps the focus and is announced.
+
 ### Large notebooks: table, board, to-dos and graph
 
 Table, Board, To-dos and Flashcards draw a screenful and add more as you

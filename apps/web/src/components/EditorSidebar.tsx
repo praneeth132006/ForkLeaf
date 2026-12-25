@@ -65,6 +65,7 @@ export interface EditorSidebarProps {
   onMoveNote: (path: string, toFolder: string) => void;
   /** Moves a folder, and everything under it, from a drag within the tree. */
   onMoveFolder: (path: string, toFolder: string) => void;
+  onMoveTo?: (path: string, kind: "file" | "folder") => void;
   /** How the tree is sorted when nobody has arranged a folder by hand. */
   sortMode: TreeSortMode;
   onSortModeChange: (mode: TreeSortMode) => void;
@@ -778,6 +779,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
             onCreateFolder={props.onCreateFolder}
             onMoveNote={props.onMoveNote}
             onMoveFolder={props.onMoveFolder}
+            {...(props.onMoveTo ? { onMoveTo: props.onMoveTo } : {})}
             onReorder={props.onReorder}
             onReorderTo={props.onReorderTo}
             onResetOrder={props.onResetOrder}

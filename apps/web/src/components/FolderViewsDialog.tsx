@@ -243,13 +243,29 @@ function Board({
   const byPath = useMemo(() => new Map(notes.map((note) => [note.path, note])), [notes]);
 
   const [count, more] = useShown(`${notes.length}\n${property}`, 50);
+  const [said, setSaid] = useState("");
+  // A moved card is drawn anew in its other column, and the keyboard with it.
+  const boardRef = useRef<HTMLDivElement>(null);
+  const follow = useRef<string | null>(null);
+  useEffect(() => {
+    if (!follow.current) return;
+    const select = [
+      ...(boardRef.current?.querySelectorAll<HTMLSelectElement>("select[data-card]") ?? []),
+    ].find((element) => element.dataset.card === follow.current);
+    if (!select || document.activeElement === select) return;
+    follow.current = null;
+    select.focus();
+  }, [columns]);
 
   const move = (path: string, value: string) => {
     const note = byPath.get(path);
     if (!note) return;
     if (formatValue(note.frontmatter[property]).trim().toLowerCase() === value.toLowerCase())
       return;
-    void onChange(path, { [property]: value === NO_VALUE ? undefined : value });
+    follow.current = path;
+    void onChange(path, { [property]: value === NO_VALUE ? undefined : value }).then(() =>
+      setSaid(`${note.title} moved to ${value === NO_VALUE ? `no ${property}` : value}`),
+    );
   };
 
   const addColumn = () => {
@@ -300,7 +316,10 @@ function Board({
         </form>
       </div>
 
-      <div className="flex min-h-0 flex-1 gap-2 overflow-x-auto pb-1">
+      <p role="status" className="sr-only">
+        {said}
+      </p>
+      <div ref={boardRef} className="flex min-h-0 flex-1 gap-2 overflow-x-auto pb-1">
         {columns.map((column) => {
           const label = column.value === NO_VALUE ? `No ${property}` : column.value;
           return (
@@ -351,6 +370,7 @@ function Board({
                     <select
                       value={column.value}
                       aria-label={`Move ${card.title}`}
+                      data-card={card.path}
                       onChange={(event) => move(card.path, event.target.value)}
                       className="mt-1 w-full rounded border border-transparent bg-transparent text-[11px] text-[var(--fl-muted)] hover:border-[var(--fl-border)]"
                     >

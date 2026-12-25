@@ -30,6 +30,8 @@ export interface PromptRequest {
   destructive?: boolean;
   body?: string;
   parent?: PromptParentChoice;
+  /** Asks only for the folder: there is nothing to name. */
+  parentOnly?: boolean;
   onConfirm: (value: string, parent: string) => void | Promise<void>;
   /** Called when the dialog is closed without confirming. */
   onCancel?: () => void;
@@ -58,6 +60,7 @@ export function PromptDialog({ request, onClose }: PromptDialogProps) {
   // `busy === false` and both run, which on a connected repository is two
   // commits for one folder.
   const running = useRef(false);
+  const asksName = !request.destructive && !request.parentOnly;
 
   const cancel = () => {
     request.onCancel?.();
@@ -85,7 +88,7 @@ export function PromptDialog({ request, onClose }: PromptDialogProps) {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (running.current) return;
-    if (!request.destructive && !value.trim()) return;
+    if (asksName && !value.trim()) return;
 
     running.current = true;
     setBusy(true);
@@ -134,7 +137,7 @@ export function PromptDialog({ request, onClose }: PromptDialogProps) {
           </label>
         )}
 
-        {!request.destructive && (
+        {asksName && (
           <label className="mb-4 block">
             <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
               {request.label}
@@ -179,7 +182,7 @@ export function PromptDialog({ request, onClose }: PromptDialogProps) {
           <button
             type="submit"
             data-autofocus={request.destructive ? "" : undefined}
-            disabled={busy || (!request.destructive && !value.trim())}
+            disabled={busy || (asksName && !value.trim())}
             className={`rounded-md px-4 py-2 text-sm font-semibold disabled:opacity-40 ${
               request.destructive
                 ? "bg-[var(--fl-danger)] text-white hover:opacity-90"

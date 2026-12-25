@@ -3136,6 +3136,38 @@ export function EditorWorkspace() {
     [notebook, sayRelinked],
   );
 
+  /** The same move, for a keyboard or a finger: pick the folder from a list. */
+  const handleMoveTo = useCallback(
+    (path: string, kind: "file" | "folder") => {
+      const from = dirname(path);
+      const options = ["", ...collectFolders(notebook.tree)].filter(
+        (folder) =>
+          folder !== from &&
+          (kind === "file" || (folder !== path && !folder.startsWith(`${path}/`))),
+      );
+      if (options.length === 0) {
+        setNotice("There is no other folder to move it to yet. Make one first.");
+        return;
+      }
+      setPrompt({
+        title: `Move “${(path.split("/").pop() ?? path).replace(/\.mdx?$/i, "")}”`,
+        label: "Folder",
+        confirmLabel: "Move",
+        parentOnly: true,
+        parent: {
+          label: "Move to",
+          options,
+          initial: options[0]!,
+          rootLabel: notebook.activeWorkspace?.name ?? "Top of the notebook",
+        },
+        onConfirm: async (_value, folder) => {
+          await (kind === "file" ? handleMoveNote : handleMoveFolder)(path, folder);
+        },
+      });
+    },
+    [notebook, handleMoveNote, handleMoveFolder],
+  );
+
   const handleRenameFolder = useCallback(
     (path: string) => {
       const currentName = path.split("/").pop() ?? path;
@@ -4159,6 +4191,13 @@ export function EditorWorkspace() {
           label: "Rename this note",
           group: "Notes",
           run: () => handleRename(note.path),
+        },
+        {
+          id: "move",
+          label: "Move this note to a folder…",
+          group: "Notes",
+          keywords: "folder organise organize relocate",
+          run: () => handleMoveTo(note.path, "file"),
         },
         {
           id: "delete",
@@ -5545,6 +5584,7 @@ export function EditorWorkspace() {
                   : {})}
                 onMoveNote={handleMoveNote}
                 onMoveFolder={handleMoveFolder}
+                onMoveTo={handleMoveTo}
                 pinnedPaths={notebook.pinnedPaths}
                 {...(notebook.expandedFolders ? { openFolders: notebook.expandedFolders } : {})}
                 onOpenFoldersChange={notebook.setExpandedFolders}

@@ -1,5 +1,6 @@
 "use client";
 
+import { returnFocus } from "@/lib/focus-return";
 import React, { useEffect, useRef, useState } from "react";
 
 export interface DialogProps {
@@ -118,7 +119,7 @@ export function Dialog({
     document.addEventListener("keydown", handleKey);
     return () => {
       document.removeEventListener("keydown", handleKey);
-      previouslyFocused.current?.focus();
+      returnFocus(previouslyFocused.current, panel);
     };
   }, []);
 
