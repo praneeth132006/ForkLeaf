@@ -407,3 +407,10 @@ describe("toHtml — inviting a correction", () => {
     expect(html).not.toContain("<script>alert(1)</script>");
   });
 });
+
+it("starts sections on their own page only when asked", async () => {
+  const page = (sectionPages: boolean) =>
+    toHtml("1. Q\n\n## Answers\n\n1. A", {}, { ...options(), sectionPages });
+  expect(await page(true)).toContain("h2 { break-before: page; }");
+  expect(await page(false)).not.toContain("break-before: page");
+});

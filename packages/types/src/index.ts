@@ -439,6 +439,8 @@ export interface ExportOptions {
    * link to a page the reader has no business seeing.
    */
   suggestUrl?: string | null;
+  /** On paper, start each `##` section on a page of its own. */
+  sectionPages?: boolean;
 }
 
 // ─── Errors ─────────────────────────────────────────────────────────────────

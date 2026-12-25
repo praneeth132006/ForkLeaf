@@ -7877,6 +7877,20 @@ export function EditorWorkspace() {
                   content: entry.content,
                 }))
             }
+            onPrint={(sheetTitle, content) => {
+              void import("@forkleaf/exporter")
+                .then(({ printToPdf }) =>
+                  printToPdf({ path: "revision.md", content, frontmatter: {} } as Note, {
+                    format: "pdf",
+                    title: sheetTitle,
+                    includeFrontmatter: false,
+                    renderDiagrams: false,
+                    theme: "light",
+                    sectionPages: true,
+                  }),
+                )
+                .catch(() => setNotice("The sheet could not be sent to the printer."));
+            }}
             onSave={async (examName, content) => {
               const parsed = parseDocument(content);
               const created = await notebook.createNote(

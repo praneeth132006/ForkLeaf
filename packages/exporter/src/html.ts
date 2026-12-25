@@ -129,12 +129,15 @@ export async function toHtml(
     true,
   );
 
-  return document(
+  const page = document(
     options.title,
     forPrinting(withoutRepeatedTitle(body, options.title)),
     options.theme,
     options.suggestUrl ?? null,
   );
+  return options.sectionPages
+    ? page.replace("</head>", "<style>@media print { h2 { break-before: page; } }</style></head>")
+    : page;
 }
 
 /**

@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Exam planning
+
+Give the date of the real exam to see how many questions a day cover everything, and print them all with the answers on their own pages.
+
 ### Next meeting
 
 In a meeting note, ⌘K → “Start the next meeting” makes one with the same name and moves over the to-dos still open.

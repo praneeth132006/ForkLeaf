@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Preview } from "@forkleaf/editor";
 import { Dialog } from "@/components/Dialog";
+import { dailyPlan, examDay, revisionSheet, setExamDay } from "@/lib/exam-day";
 import {
   buildExam,
   examFolders,
@@ -32,6 +33,8 @@ export interface ExamDialogProps {
   loadNotes: () => Promise<ExamNote[]>;
   /** Writes the results note; resolves to where it went, or null if it could not. */
   onSave: (title: string, content: string) => Promise<string | null>;
+  /** Sends a sheet of questions, with their answers after them, to the printer. */
+  onPrint?: (title: string, content: string) => void;
   onOpen: (path: string, line: number) => void;
   /** For tests; the clock otherwise. */
   now?: () => number;
@@ -79,11 +82,21 @@ function clock(ms: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
-export function ExamDialog({ onClose, loadNotes, onSave, onOpen, now, seed }: ExamDialogProps) {
+export function ExamDialog({
+  onClose,
+  loadNotes,
+  onSave,
+  onPrint,
+  onOpen,
+  now,
+  seed,
+}: ExamDialogProps) {
   const time = useCallback(() => (now ? now() : Date.now()), [now]);
   const [notes, setNotes] = useState<ExamNote[]>([]);
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [folder, setFolder] = useState<string>("");
+  // Read once for each folder shown; kept beside what is typed here.
+  const [days, setDays] = useState<Record<string, string>>({});
   const [count, setCount] = useState(10);
   const [minutes, setMinutes] = useState<number | null>(10);
   const [answers, setAnswers] = useState<string[]>([]);
@@ -270,7 +283,28 @@ export function ExamDialog({ onClose, loadNotes, onSave, onOpen, now, seed }: Ex
             </p>
           )}
 
-          <div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <label className="flex items-center gap-2">
+              <span className="shrink-0 text-[12px] font-medium text-[var(--fl-muted)]">
+                The real one is on
+              </span>
+              <input
+                type="date"
+                value={days[folder] ?? examDay(folder)}
+                onChange={(event) => {
+                  const day = event.target.value;
+                  setExamDay(folder, day);
+                  setDays((known) => ({ ...known, [folder]: day }));
+                }}
+                className="fl-input w-auto"
+              />
+            </label>
+            <span role="status" className="text-[var(--fl-text)]">
+              {dailyPlan(days[folder] ?? examDay(folder), available, new Date(time()))}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled={available === 0}
@@ -279,6 +313,25 @@ export function ExamDialog({ onClose, loadNotes, onSave, onOpen, now, seed }: Ex
             >
               Start the exam
             </button>
+            {onPrint && (
+              <button
+                type="button"
+                disabled={available === 0}
+                onClick={() => {
+                  const title = `Revision: ${folder.split("/").pop() || "all notes"}`;
+                  const questions = buildExam(notes, {
+                    folder: folder || null,
+                    count: available,
+                    seed: paperSeed,
+                  });
+                  onPrint(title, revisionSheet(title, questions));
+                }}
+                title="Every question on paper, with the answers on a page of their own after them"
+                className="fl-btn fl-btn-ghost"
+              >
+                Print a revision sheet
+              </button>
+            )}
           </div>
         </div>
       )}

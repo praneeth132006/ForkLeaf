@@ -62,7 +62,7 @@ export interface ExamOptions {
   seed: number;
 }
 
-const SKIPPED = /^(templates|reviews|exams)\//;
+const SKIPPED = /^(templates|reviews|exams|status)\//;
 const MIN_SECTION_WORDS = 25;
 
 /** A small, fast, seeded random number generator (mulberry32). */
