@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Adding a block no longer erases selected words
+
+A table, diagram, card, picture or other block goes after the selected text. In Source, Code block fences the selection.
+
 ### A renamed note keeps its conversation
 
 Renaming or moving a note takes its Chat and the threads on its passages along, once the rename reaches GitHub.

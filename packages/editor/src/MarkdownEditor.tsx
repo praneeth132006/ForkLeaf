@@ -323,7 +323,10 @@ export function MarkdownEditor({
       if (isRich) {
         if (tiptap) tiptap.chain().focus().setImage({ src, alt }).run();
       } else {
-        sourceHandle.current?.insertAtCursor(`![${alt}](${src})`);
+        {
+          const chosen = sourceHandle.current?.selection() ?? "";
+          sourceHandle.current?.insertAtCursor(`${chosen}![${alt}](${src})`);
+        }
       }
     },
     [isRich, tiptap],
@@ -914,7 +917,7 @@ function sourceSurface(
 
       if (style === "paragraph") return target.toggleLinePrefix("", ANY_BLOCK);
       if (style === "quote") return target.toggleLinePrefix("> ");
-      if (style === "code") return target.insertAtCursor("```\n\n```\n", 4);
+      if (style === "code") return runSourceAction(target, "code");
 
       const level = Number(style.slice(1));
       target.toggleLinePrefix(`${"#".repeat(level)} `, HEADING);

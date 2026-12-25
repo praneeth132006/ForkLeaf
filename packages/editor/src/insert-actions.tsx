@@ -363,6 +363,10 @@ export const INSERT_DEFINITIONS: InsertDefinition[] = [
     hint: "Syntax-highlighted code",
     icon: <TextGlyph>{"</>"}</TextGlyph>,
     rich: (editor) => makeCodeBlock(editor),
+    source: (handle) => {
+      const chosen = handle.selection();
+      handle.insertAtCursor(`\`\`\`\n${chosen}\n\`\`\`\n`, chosen ? undefined : 4);
+    },
     markdown: { text: "```\n\n```\n", cursor: 4 },
   },
   {
@@ -605,11 +609,35 @@ export function insertActionsFor(surface: InsertSurface): InsertAction[] {
   }));
 }
 
+/** The actions that add something new, rather than change what is there. */
+const ADDS_SOMETHING = new Set([
+  "diagram",
+  "flashcard",
+  "canvas",
+  "reading",
+  "live-code",
+  "course",
+  "deck",
+  "hands-free",
+  "decision",
+  "table",
+  "equation",
+  "chemistry",
+  "divider",
+  "image",
+  "youtube",
+  "break",
+  "footnote",
+]);
+
 /** Applies an action to the rich-text editor. */
 export function runRichAction(editor: Editor, id: string, context: ActionContext = {}): void {
   // Picking an image or a link is a question for the app, which knows whether
   // there is anywhere to upload to. Without one, the old prompt still works.
-  if (id === "image" && context.requestImage) return context.requestImage();
+  if (id === "image" && context.requestImage) {
+    editor.commands.setTextSelection(editor.state.selection.to);
+    return context.requestImage();
+  }
   if (id === "link" && context.requestLink) return context.requestLink();
 
   const definition = INSERT_DEFINITIONS.find((candidate) => candidate.id === id);
@@ -620,7 +648,17 @@ export function runRichAction(editor: Editor, id: string, context: ActionContext
   // takes every one of them. The slash menu has always done this; the toolbar
   // did not, so pressing a list button on the third line of a paragraph turned
   // the two above it into list items as well.
+  // Something new goes after the words that are selected. Without this it took
+  // their place, and the words were gone.
+  const { empty, to } = editor.state.selection;
+  const beside = !empty && ADDS_SOMETHING.has(id);
+  if (beside) editor.commands.setTextSelection(to);
+
   if (!definition.inline) isolateCurrentLine(editor);
+  if (beside && !definition.inline) {
+    const { $to } = editor.state.selection;
+    if ($to.parent.isTextblock) editor.commands.setTextSelection($to.end());
+  }
 
   definition.rich(editor);
 }
@@ -663,7 +701,18 @@ export function runSourceAction(
     return;
   }
 
-  handle.insertAtCursor(definition.markdown.text, definition.markdown.cursor);
+  const { text, cursor } = definition.markdown;
+  const selected = ADDS_SOMETHING.has(id) ? handle.selection() : "";
+  if (!selected) {
+    handle.insertAtCursor(text, cursor);
+    return;
+  }
+  // Beside the selected words, not instead of them.
+  const before = definition.inline ? selected : `${selected}\n\n`;
+  handle.insertAtCursor(
+    definition.inline ? before + text : `${before}${text}\n\n`,
+    before.length + (cursor ?? text.length),
+  );
 }
 
 // ─── Icon helpers ───────────────────────────────────────────────────────────
