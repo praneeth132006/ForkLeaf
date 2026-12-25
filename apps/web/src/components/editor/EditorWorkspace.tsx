@@ -39,7 +39,7 @@ import { buildSupportIndex, checkClaim, type SupportIndex } from "@/lib/claims";
 import { badgeMarkdown } from "@/lib/notebook-health";
 import { formatMonthlyPage, monthlyPagePath, summariseMonth } from "@/lib/monthly-learning";
 import { displayTitle, parseCitation, type PdfCitation } from "@forkleaf/pdf";
-import type { EditorViewMode, Note, Workspace } from "@forkleaf/types";
+import type { EditorViewMode, Note, NoteFrontmatter, Workspace } from "@forkleaf/types";
 import {
   deriveTitle,
   extractTags,
@@ -2021,6 +2021,16 @@ export function EditorWorkspace() {
           : [];
       void update({ ...current.frontmatter, tags: [...list, "flashcards"] });
       setNotice("Highlighted words in this note are now blanks to fill in, in Flashcards.");
+    }, 400);
+  }, []);
+  /** A whole note pasted in brings its properties; they go where properties are. */
+  const takeProperties = useCallback((found: NoteFrontmatter) => {
+    const path = latestForBlanks.current.note?.path;
+    window.setTimeout(() => {
+      const { note: current, update } = latestForBlanks.current;
+      if (!current || current.path !== path) return;
+      void update({ ...current.frontmatter, ...found });
+      setNotice(`Took ${Object.keys(found).join(", ")} from what you pasted as properties.`);
     }, 400);
   }, []);
   const flashcardBridge = useInlineFlashcards(
@@ -6473,6 +6483,7 @@ export function EditorWorkspace() {
                     onChange={
                       opened ? (text: string) => encrypted.save(note.path, text) : notebook.saveNote
                     }
+                    {...(opened ? {} : { onProperties: takeProperties })}
                     mode={mode}
                     theme={theme}
                     onCursorChange={setCursor}

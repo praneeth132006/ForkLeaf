@@ -44,9 +44,12 @@ import type { LinkBridge } from "./links";
 import { respell, spellingExtension } from "./codemirror/spelling";
 import type { SpellBridge } from "./spelling";
 import type { ActionContext } from "./insert-actions";
+import type { NoteFrontmatter } from "@forkleaf/types";
 
 export interface SourceEditorProps {
   value: string;
+  /** Given the properties of a whole note pasted at the top of this one. */
+  onProperties?: (found: NoteFrontmatter) => void;
   /** Underlines misspelt words in the prose and offers corrections, while switched on. */
   spelling?: SpellBridge;
   onChange: (value: string) => void;
@@ -160,6 +163,7 @@ export interface SourceEditorHandle {
 export function SourceEditor({
   value,
   onChange,
+  onProperties,
   placeholder,
   showLineNumbers = false,
   extensions,
@@ -187,6 +191,8 @@ export function SourceEditor({
   onCursorChangeRef.current = onCursorChange;
   const onImageFilesRef = useRef(onImageFiles);
   onImageFilesRef.current = onImageFiles;
+  const onPropertiesRef = useRef(onProperties);
+  onPropertiesRef.current = onProperties;
   const slashActionsRef = useRef(slashActions);
   slashActionsRef.current = slashActions;
   const linksRef = useRef(links);
@@ -293,6 +299,20 @@ export function SourceEditor({
             // does not type anything, it uploads a file and dispatches the
             // markdown itself, so the read-only state would never see it.
             if (view.state.readOnly) return false;
+
+            const range = view.state.selection.main;
+            const pasted = onPropertiesRef.current
+              ? pastedProperties(
+                  event.clipboardData?.getData("text/plain") ?? "",
+                  view.state.sliceDoc(0, range.from),
+                )
+              : null;
+            if (pasted) {
+              event.preventDefault();
+              onPropertiesRef.current?.(pasted.found);
+              view.dispatch(view.state.replaceSelection(pasted.body), { userEvent: "input.paste" });
+              return true;
+            }
 
             const files = imagesFrom(event.clipboardData);
             if (files.length === 0 || !onImageFilesRef.current) return false;

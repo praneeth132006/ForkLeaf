@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Pasting a whole note
+
+The block of properties at its top becomes this note's properties, instead of a line and headings.
+
 ### Boards in Source
 
 A board's data is folded to one line, so your writing is not lost in it.

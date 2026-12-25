@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
-import type { EditorViewMode } from "@forkleaf/types";
+import type { EditorViewMode, NoteFrontmatter } from "@forkleaf/types";
 import { WysiwygEditor } from "./WysiwygEditor";
 import { SourceEditor, type CursorPosition, type SourceEditorHandle } from "./SourceEditor";
 import { Preview } from "./Preview";
@@ -31,6 +31,8 @@ import type { GlossaryBridge } from "./extensions/Glossary";
 import type { LiveCodeBridge } from "./extensions/LiveCodeBlock";
 
 export interface MarkdownEditorProps {
+  /** Given the properties of a whole note pasted at the top of this one. */
+  onProperties?: (found: NoteFrontmatter) => void;
   /**
    * Actions the app adds to the "/" menu and the toolbar.
    *
@@ -163,6 +165,7 @@ export function MarkdownEditor({
   runActionRef,
   value,
   onChange,
+  onProperties,
   mode,
   onModeChange,
   theme,
@@ -597,6 +600,7 @@ export function MarkdownEditor({
           <WysiwygEditor
             value={value}
             onChange={onChange}
+            {...(onProperties ? { onProperties } : {})}
             editable={!readOnly}
             onReady={handleTiptapReady}
             onImageStatus={setImageStatus}
@@ -625,6 +629,7 @@ export function MarkdownEditor({
           <SourceEditor
             value={value}
             onChange={onChange}
+            {...(onProperties ? { onProperties } : {})}
             readOnly={readOnly}
             handleRef={sourceHandle}
             onCursorChange={handleCursor}
@@ -649,6 +654,7 @@ export function MarkdownEditor({
             <SourceEditor
               value={value}
               onChange={onChange}
+              {...(onProperties ? { onProperties } : {})}
               readOnly={readOnly}
               handleRef={sourceHandle}
               onCursorChange={handleCursor}

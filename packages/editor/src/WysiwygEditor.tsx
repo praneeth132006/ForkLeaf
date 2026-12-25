@@ -52,6 +52,7 @@ import { SmartPaste } from "./extensions/SmartPaste";
 import { LeaveInlineMark } from "./extensions/LeaveInlineMark";
 import { RoomToWrite, roomBelow } from "./extensions/RoomToWrite";
 import { LinkMenu, type MenuPlace } from "./LinkMenu";
+import type { NoteFrontmatter } from "@forkleaf/types";
 import type { LinkBridge } from "./links";
 import { readSlashState } from "./extensions/SlashCommands";
 import { isolateCurrentLine } from "./isolate-line";
@@ -111,6 +112,8 @@ export interface WysiwygEditorProps {
   /** Markdown body, excluding frontmatter. */
   value: string;
   onChange: (markdown: string) => void;
+  /** Given the properties of a whole note pasted at the top of this one. */
+  onProperties?: (found: NoteFrontmatter) => void;
   placeholder?: string;
   autoFocus?: boolean;
   className?: string;
@@ -173,6 +176,7 @@ export interface WysiwygEditorProps {
 export function WysiwygEditor({
   value,
   onChange,
+  onProperties,
   placeholder = "Type / for commands…",
   autoFocus = false,
   className,
@@ -220,6 +224,8 @@ export function WysiwygEditor({
   speechRef.current = speech;
   const claimsRef = useRef<ClaimBridge | undefined>(claims);
   claimsRef.current = claims;
+  const onPropertiesRef = useRef(onProperties);
+  onPropertiesRef.current = onProperties;
   const spellingRef = useRef<SpellBridge | undefined>(spelling);
   spellingRef.current = spelling;
   const glossaryRef = useRef<GlossaryBridge | undefined>(glossary);
@@ -383,7 +389,7 @@ export function WysiwygEditor({
       // into lines. Registered before the markdown extension because it
       // borrows that one's text parser and has to be able to stand aside for
       // it, not the other way round.
-      SmartPaste,
+      SmartPaste.configure({ onProperties: () => onPropertiesRef.current }),
       // Before the marks' own `exitable` handling, which only fires at the end
       // of a whole paragraph — which, with Enter making lines, is rarely where
       // anybody is standing.
