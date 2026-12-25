@@ -73,7 +73,9 @@ export function monthlyPagePath(now: Date): string {
 function counts(path: string): boolean {
   return (
     !isTemplatePath(path) &&
-    !/^journal\/\d{4}-(w\d{2}|\d{2}-learned)\.md$/i.test(path) &&
+    !(
+      path.startsWith(`${journalFolder()}/`) && /\/\d{4}-(w\d{2}|\d{2}-learned)\.md$/i.test(path)
+    ) &&
     !path.startsWith("reviews/")
   );
 }

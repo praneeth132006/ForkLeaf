@@ -127,3 +127,22 @@ describe("formatWeeklyReview", () => {
     expect(findTasks(text)).toEqual([]);
   });
 });
+
+it("says what was finished, decided and is blocked", () => {
+  const now = new Date(2026, 11, 25, 12);
+  const note = {
+    path: "a.md",
+    title: "A",
+    created: null,
+    updatedAt: "2026-12-23T10:00:00",
+    content:
+      "- [x] shipped it\n- [x] long ago ✅ 2026-01-01\n- [ ] waiting for legal\n\nDecision: use Postgres",
+  };
+  const old = { ...note, path: "b.md", title: "B", updatedAt: "2026-11-01T10:00:00" };
+  const review = formatWeeklyReview(summariseWeek([note, { ...old, status: "Blocked" }], now));
+  expect(review).toContain("## Done\n\n- shipped it — [[a|A]]\n\n");
+  expect(review).toContain("## Decided\n\n- Use Postgres — [[a|A]]");
+  expect(review).toContain("- waiting for legal — [[a|A]]");
+  expect(review).toContain("- The whole note — [[b|B]]");
+  expect(review).not.toContain("long ago");
+});

@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### A fuller weekly review
+
+The review now lists what was finished, decided and is blocked.
+
 ### Decisions keep your own lines
 
 Lines written by hand in a decision block are kept and shown. They used to vanish at the first edit.
