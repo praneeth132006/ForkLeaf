@@ -1514,6 +1514,91 @@ summary.fl-callout-title {
   display: none;
 }
 
+/* ── The hero's backdrop ───────────────────────────────────────────────────
+   A cyanotype: the page's own background washed with the accent, deepest
+   behind the product and gone again before the next section starts. The plants
+   on it are drawn by `HeroBranches`. */
+.fl-hero {
+  --fl-hero-wash: color-mix(in oklab, var(--fl-accent) 18%, var(--fl-bg));
+  background: linear-gradient(
+    to bottom,
+    var(--fl-bg),
+    var(--fl-hero-wash) 62%,
+    var(--fl-hero-wash) 74%,
+    var(--fl-bg)
+  );
+}
+
+/* The wash darkens the light page enough to pull small grey text under 4.5:1,
+   so the grey darkens with it. */
+:root:not([data-theme="dark"]) .fl-hero {
+  --fl-muted: #535950;
+}
+
+/* Black swallows a tint that would show on paper. */
+[data-theme="dark"] .fl-hero {
+  --fl-hero-wash: color-mix(in oklab, var(--fl-accent) 34%, var(--fl-bg));
+}
+
+.fl-stem {
+  stroke: var(--fl-accent);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  opacity: 0.75;
+  animation: fl-stem 1.3s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@keyframes fl-stem {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Translucent, so leaves that cross print darker, as they do on the paper. */
+.fl-leaf {
+  fill: color-mix(in srgb, var(--fl-accent) 26%, transparent);
+  stroke: color-mix(in srgb, var(--fl-accent) 62%, transparent);
+  stroke-width: 1;
+  transform-origin: 0 0;
+  animation: fl-leaf 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fl-leaf-vein {
+  stroke: color-mix(in srgb, var(--fl-accent) 45%, transparent);
+}
+
+@keyframes fl-leaf {
+  from {
+    opacity: 0;
+    transform: scale(0.2) rotate(-18deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fl-commit {
+  fill: var(--fl-bg);
+  stroke: var(--fl-accent);
+  stroke-width: 1.75;
+}
+
+/* Still, and all there from the first frame: the delays would otherwise make
+   the leaves pop in one by one. */
+@media (prefers-reduced-motion: reduce) {
+  .fl-stem,
+  .fl-leaf {
+    animation: none;
+  }
+}
+
 /* ── The hero's product showcase ───────────────────────────────────────────
    The frame cycles through what the editor can do. Three separate motions,
    each with a job: the scene arrives (so a change reads as a change rather

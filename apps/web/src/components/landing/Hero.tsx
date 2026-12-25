@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { GITHUB_SIGN_IN_URL } from "@/lib/constants";
 import { AppPreview } from "./AppPreview";
+import { HeroBranches } from "./HeroBranches";
 import { GitHubGlyph } from "./Nav";
 import { DesktopDownload } from "./DesktopDownload";
 import { SectionLink } from "./SectionLink";
@@ -48,86 +49,56 @@ import { SectionLink } from "./SectionLink";
  * is built to be cropped by the fold. The video now opens the tour, where a
  * reader who wants the guided version is already standing.
  *
- * On a laptop or wider screen the copy and the preview sit side by side. Stacked,
- * the hero was 1,200 pixels tall on a 900-pixel screen: a narrow column of copy
- * with empty space either side, then the preview starting two-thirds of the way
- * down. Side by side, the claim, the buttons and the product all fit in the
- * first screen. Below that width there is no room for two columns, so it stacks
- * as before, with less padding.
+ * The copy is centred over the preview rather than beside it. Side by side, the
+ * preview got seven twelfths of the page, which is too narrow for its sidebar
+ * and right-hand panel to appear together, so the product was shown with half
+ * of itself missing. Full width shows the whole window. The copy is kept short
+ * enough that the headline, the buttons and the top of the preview all fit in
+ * the first screen of a laptop, with the fold cropping the preview.
  */
 
 export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
   return (
-    <section className="relative overflow-hidden">
-      {/* Ambient field behind the copy. Two layers: a dot grid for texture and a
-          wide soft glow for depth, both masked out well before they reach the
-          text so nothing competes with the headline. */}
-      <div
-        aria-hidden="true"
-        className="fl-dotgrid pointer-events-none absolute inset-x-0 top-0 h-[720px] opacity-40 [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_10%,transparent_70%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-[-260px] h-[560px] w-[1000px] -translate-x-1/2 rounded-full bg-[var(--fl-accent)] opacity-[0.09] blur-[150px]"
-      />
+    <section className="fl-hero relative overflow-hidden">
+      <HeroBranches />
 
-      <div className="relative mx-auto grid w-full max-w-7xl items-center gap-12 px-6 pb-16 pt-12 md:pt-16 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14 lg:py-8">
+      <div className="relative mx-auto w-full max-w-6xl px-6 pb-20 pt-14 sm:pt-16">
         {/* ── Statement ─────────────────────────────────────────────────── */}
-        <div className="fl-rise mx-auto max-w-3xl text-center lg:mx-0 lg:max-w-none lg:text-left">
-          {/* The category, stated flatly. A serif headline about ownership is
-              evocative and tells you nothing about what you are looking at. */}
-          <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--fl-border)] bg-[var(--fl-surface)] px-3.5 py-1.5 text-[12.5px] text-[var(--fl-muted)]">
-            <span
-              aria-hidden="true"
-              className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--fl-accent)]"
-            />
-            Markdown notes, in your own GitHub repo
-            <span className="hidden sm:inline">· open source</span>
-          </p>
-
-          {/* The break is for the centred, single-column layout only. On a
-              phone it fought the natural wrap; in the narrower left column
-              `text-balance` wraps it better than a fixed break would. */}
-          <h1 className="text-balance font-serif text-[2.75rem] font-normal leading-[1.02] tracking-[-0.02em] text-[var(--fl-text)] sm:text-[4rem] sm:leading-[0.98] lg:text-[3.6rem] xl:text-[4.4rem]">
-            Notes that outlive
-            <br className="hidden sm:inline lg:hidden" /> the app that made them
+        <div className="fl-rise mx-auto max-w-[53rem] text-center">
+          <h1 className="text-balance font-serif text-[clamp(2.9rem,8.2vw,6rem)] font-normal leading-[0.94] tracking-[-0.025em] text-[var(--fl-text)]">
+            Notes that outlive <br className="hidden sm:inline" />
+            the app that made them
           </h1>
 
-          <p className="mx-auto mt-5 max-w-xl text-[16px] leading-[1.6] text-[var(--fl-muted)] sm:text-[17px] lg:mx-0 lg:max-w-md">
-            Write notes, free, with no account. Connect GitHub when you want them backed up:{" "}
-            <em className="not-italic text-[var(--fl-text)]">
+          <p className="mx-auto mt-7 max-w-[39rem] text-balance text-[17px] leading-[1.55] text-[var(--fl-muted)] sm:text-[18px]">
+            A Markdown notebook that needs no account. Connect GitHub and{" "}
+            <span className="text-[var(--fl-text)]">
               every note is a plain file in a repository you own
-            </em>
-            , and never stored on our servers.
+            </span>
+            , never stored on our servers.
           </p>
 
           {/* ── Call to action ──────────────────────────────────────────── */}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
-            {githubAvailable ? (
-              <>
-                <Link href="/editor" className="fl-btn fl-btn-primary !rounded-full !px-6 !py-3.5">
-                  Start writing
-                </Link>
-                <a
-                  href={GITHUB_SIGN_IN_URL}
-                  data-place="hero"
-                  className="fl-btn fl-btn-ghost !rounded-full !px-6 !py-3.5"
-                >
-                  <GitHubGlyph />
-                  Continue with GitHub
-                </a>
-              </>
-            ) : (
-              <Link href="/editor" className="fl-btn fl-btn-primary !rounded-full !px-6 !py-3.5">
-                Start writing
-              </Link>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <Link href="/editor" className="fl-btn fl-btn-primary !rounded-full !px-7 !py-3.5">
+              Start writing
+            </Link>
+            {githubAvailable && (
+              <a
+                href={GITHUB_SIGN_IN_URL}
+                data-place="hero"
+                className="fl-btn fl-btn-ghost !rounded-full !px-6 !py-3.5"
+              >
+                <GitHubGlyph />
+                Continue with GitHub
+              </a>
             )}
           </div>
 
-          <p className="mt-4 text-[13px] text-[var(--fl-muted)]">
+          <p className="mt-5 text-[13.5px] text-[var(--fl-muted)]">
             {githubAvailable ? (
               <>
-                Free forever · No card, no trial ·{" "}
+                Free and open source ·{" "}
                 <SectionLink
                   hash="#ownership"
                   className="underline decoration-[var(--fl-border-strong)] underline-offset-[3px] transition-colors hover:text-[var(--fl-text)]"
@@ -136,19 +107,19 @@ export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
                 </SectionLink>
               </>
             ) : (
-              <>Free · Opens in your browser · No account needed</>
+              <>Free and open source · Opens in your browser</>
             )}
           </p>
-
-          {/* The same app in its own window, for people who would rather not
-              keep it in a browser tab. */}
-          <DesktopDownload className="mt-5 justify-center border-t border-[var(--fl-border)] pt-5 lg:justify-start" />
         </div>
 
         {/* ── Product ───────────────────────────────────────────────────── */}
-        <div className="fl-rise min-w-0 [animation-delay:140ms]">
+        <div className="fl-rise mt-10 min-w-0 [animation-delay:140ms]">
           <AppPreview />
         </div>
+
+        {/* The same app in its own window, for people who would rather not
+            keep it in a browser tab. */}
+        <DesktopDownload className="mt-8 justify-center text-center" />
       </div>
     </section>
   );

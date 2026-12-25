@@ -162,7 +162,7 @@ export function AppPreview() {
       onFocusCapture={() => setRunning(false)}
       onBlurCapture={() => setRunning(true)}
     >
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="mb-5 flex flex-col items-center gap-3">
         {/* Scrolls rather than wraps: ten labels on two rows turn a segmented
             control into a paragraph. */}
         <div
@@ -205,7 +205,7 @@ export function AppPreview() {
 
         <p
           key={`caption-${turn}`}
-          className="fl-scene-in min-w-0 text-[13.5px] text-[var(--fl-muted)]"
+          className="fl-scene-in min-h-10 min-w-0 text-center text-[13.5px] sm:min-h-0 text-[var(--fl-muted)]"
         >
           {scene.caption}
         </p>
