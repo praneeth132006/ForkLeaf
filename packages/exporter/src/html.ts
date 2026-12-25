@@ -5,7 +5,13 @@ import {
   serializeDocument,
   type WikilinkResolver,
 } from "@forkleaf/markdown-engine";
-import { renderDiagram, extractDiagramLinks, LIGHT_THEME, DARK_THEME } from "@forkleaf/diagrams";
+import {
+  renderDiagram,
+  extractDiagramLinks,
+  labelSvg,
+  LIGHT_THEME,
+  DARK_THEME,
+} from "@forkleaf/diagrams";
 import type { ExportOptions } from "@forkleaf/types";
 
 /**
@@ -90,7 +96,7 @@ async function inlineDiagrams(markdown: string, theme: "light" | "dark"): Promis
     const { svg } = await renderDiagram(code, palette);
     result += svg
       ? // Blank lines keep the raw HTML as its own markdown block.
-        `\n\n<div class="diagram">${svg}</div>\n\n`
+        `\n\n<div class="diagram">${labelSvg(svg, block.code)}</div>\n\n`
       : // Rendering failed: keep the source visible rather than dropping content.
         `\n\n\`\`\`\n${block.code}\n\`\`\`\n\n`;
 

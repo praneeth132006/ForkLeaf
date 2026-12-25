@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Diagrams say what they show
+
+A diagram now has a spoken name that says what kind it is and what is in it, and Show as text lists its arrows or messages. Exported pages carry the name too, and Enter opens a diagram in the preview.
+
 ### Spelling in other languages and British English
 
 Words in other scripts, and paragraphs in another language, are no longer underlined. British spellings such as colour and organise are accepted, along with more science words, and so are the terms a note puts in bold or defines.

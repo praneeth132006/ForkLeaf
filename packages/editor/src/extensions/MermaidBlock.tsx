@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Node, mergeAttributes } from "@tiptap/core";
 import { ReactNodeViewRenderer, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { DiagramStudio } from "../mermaid/DiagramStudio";
 import { useDiagramSvg } from "../mermaid/useDiagramSvg";
 import { useDiagramPopoutHost, DIAGRAM_POPOUT_PATH } from "../mermaid/popout";
 import { Modal } from "../ui/Modal";
+import { describeDiagram } from "@forkleaf/diagrams";
 
 /**
  * A Mermaid diagram as a first-class block in the WYSIWYG editor.
@@ -49,6 +50,8 @@ function MermaidNodeView({
   const [editing, setEditing] = useState(code.trim() === "");
 
   const { svg, error } = useDiagramSvg(code);
+  const told = useMemo(() => describeDiagram(code), [code]);
+  const [asText, setAsText] = useState(false);
 
   const applyCode = useCallback(
     (next: string) => updateAttributes({ code: next }),
@@ -119,13 +122,14 @@ function MermaidNodeView({
         // rather than opening a second editor behind it.
         onClick={() => (popout.active ? popout.focus() : setEditing(true))}
         onKeyDown={(event) => {
-          if (event.key !== "Enter") return;
+          // Only on the figure itself: the buttons in its corner have their own.
+          if (event.key !== "Enter" || event.target !== event.currentTarget) return;
           if (popout.active) popout.focus();
           else setEditing(true);
         }}
         tabIndex={0}
         role="button"
-        aria-label={popout.active ? "Diagram open in another tab" : "Edit diagram"}
+        aria-label={popout.active ? "Diagram open in another tab" : `${told.summary}. Edit diagram`}
       >
         {/* A scrolling block, not a centred flex row. The renderer gives a
             diagram a minimum width so it stays readable, so a diagram wider
@@ -177,6 +181,19 @@ function MermaidNodeView({
         ) : (
           <figcaption className="absolute right-2 top-2 flex items-center gap-1 rounded-md border border-[var(--fl-border)] bg-[var(--fl-bg)] p-1 text-xs font-medium text-[var(--fl-text)] opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 group-focus:opacity-100">
             <span className="px-1.5 py-0.5 text-[var(--fl-muted)]">Click to edit</span>
+            {told.lines.length > 0 && (
+              <button
+                type="button"
+                aria-expanded={asText}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setAsText((shown) => !shown);
+                }}
+                className="rounded px-1.5 py-0.5 transition-colors hover:bg-[var(--fl-elevated)]"
+              >
+                {asText ? "Hide text" : "Show as text"}
+              </button>
+            )}
             {popout.supported && (
               <button
                 type="button"
@@ -195,6 +212,17 @@ function MermaidNodeView({
           </figcaption>
         )}
       </figure>
+      {asText && (
+        <ul
+          aria-label="Diagram as text"
+          className="mt-2 rounded-lg border border-[var(--fl-border)] px-6 py-2 text-[13px] text-[var(--fl-text)]"
+          contentEditable={false}
+        >
+          {told.lines.map((line, index) => (
+            <li key={index}>{line}</li>
+          ))}
+        </ul>
+      )}
 
       {/* The studio is a mode, not part of the document flow — opening it inline
           used to push the surrounding paragraphs hundreds of pixels down the

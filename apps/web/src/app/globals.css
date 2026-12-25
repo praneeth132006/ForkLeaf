@@ -1289,6 +1289,12 @@ mark.fl-hl-orange {
   margin-inline: auto;
 }
 
+.fl-diagram-text {
+  margin: -1rem 0 1.5rem;
+  font-size: 0.85em;
+  color: var(--fl-muted);
+}
+
 .fl-diagram {
   cursor: pointer;
   border-radius: 10px;

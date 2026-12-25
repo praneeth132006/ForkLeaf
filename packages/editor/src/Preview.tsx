@@ -1,5 +1,6 @@
 "use client";
 
+import type * as React from "react";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { markdownToHtml, extractMermaidBlocks, writeOutCanvases } from "@forkleaf/markdown-engine";
 import {
@@ -9,6 +10,7 @@ import {
   LIGHT_THEME,
   DARK_THEME,
   type DiagramLink,
+  describeDiagram,
 } from "@forkleaf/diagrams";
 import { useDocumentTheme } from "./useDocumentTheme";
 import { handleLinkClick, type LinkBridge } from "./links";
@@ -166,7 +168,16 @@ export function Preview({
         return `<pre class="fl-diagram-pending"><code>${escapeHtml(code)}</code></pre>`;
       }
 
-      return `<figure class="fl-diagram" data-diagram-index="${index}" tabindex="0" role="img">${svg}</figure>`;
+      // A picture of text says nothing to a screen reader, so it says it here
+      // too: a sentence as its name, and all of it behind "Show as text".
+      const told = describeDiagram(blocks[index]?.code ?? "");
+      const lines = told.lines.map((line) => `<li>${escapeHtml(line)}</li>`).join("");
+      return (
+        `<figure class="fl-diagram" data-diagram-index="${index}" tabindex="0" role="img" aria-label="${escapeHtml(told.summary).replace(/"/g, "&quot;")}">${svg}</figure>` +
+        (lines
+          ? `<details class="fl-diagram-text"><summary>Show as text</summary><ul>${lines}</ul></details>`
+          : "")
+      );
     });
   }, [html, diagrams, blocks]);
 
@@ -221,9 +232,19 @@ export function Preview({
     return () => container.removeEventListener("click", handler);
   }, [blocks, onDiagramClick, links]);
 
+  // The figure takes focus, so Enter has to do what a click does.
+  const openOnEnter = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    if (event.key !== "Enter" || !target.matches("[data-diagram-index]") || !onDiagramClick) return;
+    const index = Number(target.dataset.diagramIndex);
+    const code = blocks[index]?.code;
+    if (code !== undefined) onDiagramClick(code, index);
+  };
+
   return (
     <div
       ref={containerRef}
+      onKeyDown={openOnEnter}
       className={`fl-prose ${className ?? ""}`}
       // Safe: `markdownToHtml` sanitises the note content, and each SVG was
       // sanitised by the diagram renderer before being spliced in.
