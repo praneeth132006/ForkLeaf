@@ -46,6 +46,18 @@ const field =
 const small =
   "rounded-md border border-[var(--fl-border)] px-2 py-0.5 text-[12px] text-[var(--fl-text)] transition-colors hover:bg-[var(--fl-elevated)] disabled:opacity-50";
 
+/** Lines somebody wrote by hand that are not a pro or a con. */
+function OwnLines({ lines = [] }: { lines?: string[] }) {
+  if (lines.length === 0) return null;
+  return (
+    <div className="text-[12.5px] text-[var(--fl-muted)]">
+      {lines.map((line, index) => (
+        <p key={index}>{line}</p>
+      ))}
+    </div>
+  );
+}
+
 function DecisionNodeView({ node, updateAttributes, editor, extension, selected }: NodeViewProps) {
   const decision = parseDecision((node.attrs.text as string) ?? "");
   const canEdit = editor.isEditable;
@@ -240,6 +252,7 @@ function DecisionNodeView({ node, updateAttributes, editor, extension, selected 
                   </div>
                   {pointRows(index, "pros")}
                   {pointRows(index, "cons")}
+                  <OwnLines lines={option.notes} />
                   {top === option && !isChosen && (
                     <p className="text-[12px] text-[var(--fl-muted)]">Highest score</p>
                   )}
@@ -255,6 +268,8 @@ function DecisionNodeView({ node, updateAttributes, editor, extension, selected 
               );
             })}
           </div>
+
+          <OwnLines lines={[...(decision.notes ?? []), ...(decision.after ?? [])]} />
 
           {canEdit && (
             <button

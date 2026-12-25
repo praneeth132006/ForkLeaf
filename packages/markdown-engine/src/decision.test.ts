@@ -70,3 +70,22 @@ describe("decision blocks", () => {
     );
   });
 });
+
+it("keeps lines it does not know, where they were", () => {
+  const text = [
+    "question: Q",
+    "Asked by the board.",
+    "option: A",
+    "+ good (2)",
+    "Sam prefers this one.",
+    "option: B",
+    "chosen: A",
+    "Budget agreed in May.",
+    "history:",
+    "- 2026-09-13: chose A (2), over B (0)",
+    "a stray remark",
+  ].join("\n");
+  const written = formatDecision(parseDecision(text));
+  for (const line of text.split("\n")) expect(written).toContain(line);
+  expect(formatDecision(parseDecision(written))).toBe(written);
+});

@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Decisions keep your own lines
+
+Lines written by hand in a decision block are kept and shown. They used to vanish at the first edit.
+
 ### One column for To do and todo
 
 A board treats “To do”, “todo” and “to-do” as the same status.
