@@ -56,7 +56,10 @@ export interface ReviewPanelProps {
   branch: string;
   /** The note being reviewed — only its comments are shown. */
   path: string;
-  /** The note as it stands, for quoting the paragraph each remark is about. */
+  /**
+   * The whole file, properties included, for quoting the paragraph each remark
+   * is about: GitHub counts lines from the top of the file.
+   */
   content: string;
   /** Told when a merge lands, so the workspace can go back to the base branch. */
   onMerged?: (base: string) => void;
@@ -132,6 +135,18 @@ export function ReviewPanel({ owner, repo, branch, path, content, onMerged }: Re
   const threads = useMemo(
     () => (data ? buildThreads(data.comments, { path, content }) : []),
     [data, path, content],
+  );
+
+  /** What was said about the whole, a verdict's own words included. */
+  const remarks = useMemo(
+    () =>
+      [
+        ...(data?.conversation ?? []).map((said) => ({ ...said, key: `c${said.id}` })),
+        ...(data?.reviews ?? [])
+          .filter((review) => review.body.trim() !== "")
+          .map((review) => ({ ...review, createdAt: review.submittedAt, key: `r${review.id}` })),
+      ].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    [data],
   );
 
   const verdict = useMemo(() => summariseReviews(data?.reviews ?? []), [data]);
@@ -242,6 +257,16 @@ export function ReviewPanel({ owner, repo, branch, path, content, onMerged }: Re
         </ol>
       )}
 
+      {remarks.length > 0 && (
+        <section aria-label="Conversation" className="space-y-2.5">
+          <ol className="space-y-2.5">
+            {remarks.map(({ key, ...remark }) => (
+              <Remark key={key} remark={remark} />
+            ))}
+          </ol>
+        </section>
+      )}
+
       <Composer
         label="Add to the conversation"
         placeholder="Reply to the review as a whole…"
@@ -299,6 +324,20 @@ function Badge({ verdict }: { verdict: Verdict }) {
   return <span className={`font-medium ${tone}`}>{VERDICT_LABEL[verdict]}</span>;
 }
 
+function Remark({ remark }: { remark: Pick<Conversation, "author" | "body" | "createdAt"> }) {
+  return (
+    <li>
+      <div className="flex items-baseline gap-2 text-[12px]">
+        <span className="font-medium text-[var(--fl-text)]">{remark.author ?? "someone"}</span>
+        <time dateTime={remark.createdAt} className="text-[var(--fl-muted)]">
+          {relativeTime(remark.createdAt)}
+        </time>
+      </div>
+      <p className="mt-0.5 text-[13px] whitespace-pre-wrap text-[var(--fl-text)]">{remark.body}</p>
+    </li>
+  );
+}
+
 function Thread({
   thread,
   busy,
@@ -324,19 +363,7 @@ function Thread({
 
       <ol className="space-y-2.5">
         {thread.comments.map((comment) => (
-          <li key={comment.id}>
-            <div className="flex items-baseline gap-2 text-[12px]">
-              <span className="font-medium text-[var(--fl-text)]">
-                {comment.author ?? "someone"}
-              </span>
-              <time dateTime={comment.createdAt} className="text-[var(--fl-muted)]">
-                {relativeTime(comment.createdAt)}
-              </time>
-            </div>
-            <p className="mt-0.5 text-[13px] whitespace-pre-wrap text-[var(--fl-text)]">
-              {comment.body}
-            </p>
-          </li>
+          <Remark key={comment.id} remark={comment} />
         ))}
       </ol>
 

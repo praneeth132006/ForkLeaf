@@ -68,6 +68,26 @@ describe("ReviewPanel — reading a review", () => {
     expect(screen.getByText("#7")).toBeTruthy();
   });
 
+  it("shows what was said about the request as a whole", async () => {
+    loads({
+      conversation: [
+        { id: 9, author: "reviewer", body: "Nearly there.", createdAt: "2026-08-27T10:00:00.000Z" },
+      ],
+      reviews: [
+        {
+          id: 9,
+          author: "reviewer",
+          state: "CHANGES_REQUESTED",
+          body: "Please name your sources.",
+          submittedAt: "2026-08-27T09:00:00.000Z",
+        },
+      ],
+    });
+    view();
+    await waitFor(() => expect(screen.getByText("Nearly there.")).toBeTruthy());
+    expect(screen.getByText("Please name your sources.")).toBeTruthy();
+  });
+
   it("asks GitHub about the branch, not about a number it does not have", async () => {
     const fetchMock = loads({});
     view();

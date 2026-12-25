@@ -7289,7 +7289,7 @@ export function EditorWorkspace() {
               repo={workspace.repo.repo}
               branch={workspace.repo.branch}
               path={note.path}
-              content={note.content}
+              content={serializeDocument(note.content, note.frontmatter)}
               onMerged={(base) => {
                 // Back to the branch the work just landed on; staying on a
                 // merged branch is how the next edit opens a second request

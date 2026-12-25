@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Reviews show the whole conversation
+
+Review & merge shows general remarks and a reviewer's overall message, and quotes the paragraph each comment is really about.
+
 ### Changing branch keeps your place
 
 Proposing changes, trying a rewrite or switching branch brings back the same open notes, with your pins, locks and folder order.
