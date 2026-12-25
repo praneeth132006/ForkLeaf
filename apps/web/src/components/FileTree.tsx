@@ -3,6 +3,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { foldForSearch } from "@forkleaf/markdown-engine";
 import type { TreeNode } from "@forkleaf/types";
+import { announce, resultsLine } from "@/lib/announce";
 import { useRowWindow } from "@/hooks/useRowWindow";
 import { ContextMenu, useContextMenu, type MenuItem } from "./ContextMenu";
 
@@ -543,6 +544,10 @@ export function FileTree({
     } else return;
     event.preventDefault();
   };
+
+  useEffect(() => {
+    if (filter) announce(resultsLine(visible.length, filter), 700);
+  }, [visible.length, filter]);
 
   if (visible.length === 0) {
     return (

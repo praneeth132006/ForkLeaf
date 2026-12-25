@@ -141,7 +141,9 @@ const MARKS: { mark: FormatMark; label: string; hint: string; render: React.Reac
     mark: "highlight",
     label: "Highlight",
     hint: "==text==",
-    render: <span className="rounded-sm bg-[var(--fl-warn)]/40 px-0.5">H</span>,
+    render: (
+      <span className="rounded-sm bg-[var(--fl-warn)]/40 px-0.5 text-[var(--fl-text)]">H</span>
+    ),
   },
 ];
 
@@ -865,8 +867,8 @@ function Button({
       // command in the wrong place, or to nothing at all.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className={`flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)] disabled:pointer-events-none disabled:opacity-40 ${
-        wide ? "px-2.5" : "w-8"
+      className={`flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg text-[var(--fl-muted)] transition-colors pointer-coarse:h-11 hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)] disabled:pointer-events-none disabled:opacity-40 ${
+        wide ? "px-2.5" : "w-8 pointer-coarse:w-11"
       } ${pressed ? "bg-[var(--fl-elevated)] text-[var(--fl-text)]" : ""}`}
     >
       {children}

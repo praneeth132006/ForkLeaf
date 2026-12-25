@@ -145,6 +145,8 @@ import {
 } from "@/lib/shared-encryption";
 import { SCHEDULE_PATH, findCards, parseSchedule, wantsClozes } from "@/lib/flashcards";
 import { useSettled } from "@/hooks/useSettled";
+import { announce } from "@/lib/announce";
+import { gently } from "@/lib/scroll-motion";
 import { cardsInNotes, useDueCount } from "@/lib/flashcard-due";
 import { cardsRequest, readCardReply } from "@/lib/ai-cards";
 import { STUDY_LOG_PATH, parseLog, recordReview, streak, thisWeek } from "@/lib/study-log";
@@ -2725,10 +2727,15 @@ export function EditorWorkspace() {
         note.path,
         serializeDocument(note.content, note.frontmatter),
       );
-      if (written) return;
+      if (written) {
+        announce("Saved to the file");
+        return;
+      }
     }
 
     await notebook.syncNow();
+    // Asked for by hand, so it is answered. Trouble is told by the status bar.
+    if (notebook.unsaved.length === 0) announce("Saved");
   }, [note, localFiles, notebook]);
 
   const conflicts = notebook.sync.conflicts;
@@ -3857,7 +3864,7 @@ export function EditorWorkspace() {
       );
       [...blocks]
         .find((block) => block.textContent?.includes(wanted))
-        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+        ?.scrollIntoView({ block: "center", behavior: gently() });
     }, 300);
     return () => window.clearTimeout(timer);
   }, [reveal, revealContent, mode]);
@@ -6670,7 +6677,7 @@ export function EditorWorkspace() {
                         range.startContainer instanceof Element
                           ? range.startContainer
                           : range.startContainer.parentElement;
-                      element?.scrollIntoView({ block: "center", behavior: "smooth" });
+                      element?.scrollIntoView({ block: "center", behavior: gently() });
                     }}
                     pendingPassage={passageToAsk}
                     onCancelPassage={() => setPendingPassage(null)}

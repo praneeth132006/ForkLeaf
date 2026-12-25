@@ -1,4 +1,6 @@
-"use client";
+import { gently } from "./scroll-motion";
+
+("use client");
 
 import { isRepoRelative, resolveAgainstNote } from "@/lib/assets";
 
@@ -60,7 +62,7 @@ export function revealAsset(options: {
 
   // `center` rather than `nearest`: an image that is technically on screen but
   // half under the toolbar has not been found for you.
-  image.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  image.scrollIntoView?.({ block: "center", behavior: gently() });
   flash(image);
 
   return "revealed";

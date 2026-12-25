@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Easier to see, press and hear
+
+Fields have a clearer edge and the focus ring is thicker, buttons are finger-sized on touch screens, and saves, trouble with saving and search results are read out. Source view and Help say how to leave the text with the keyboard, and scrolling no longer glides if your device asks for less motion.
+
 ### Typing Japanese, Chinese and Korean
 
 Pressing Enter to choose a word no longer also sends the message, opens the result or closes the window.

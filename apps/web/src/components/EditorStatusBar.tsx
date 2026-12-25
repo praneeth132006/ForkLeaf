@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+import { announce } from "@/lib/announce";
 import type { CursorPosition } from "@forkleaf/editor";
 import type { SyncMode, SyncPreference, SyncState, Workspace } from "@forkleaf/types";
 import { BranchMenu } from "./BranchMenu";
@@ -141,6 +143,15 @@ export function EditorStatusBar({
         ? // Nothing here is ever pushed, so no word about pushing.
           { label: "Saved on this device", className: "", dot: "bg-[var(--fl-ok,#2f9e6e)]" }
         : describe(sync, expired, failing);
+
+  // Every autosave would be a constant murmur. Trouble is worth interrupting
+  // for, and so is hearing that it is over.
+  const trouble = unsaved > 0 || failing;
+  const wasTrouble = useRef(false);
+  useEffect(() => {
+    if (trouble || wasTrouble.current) announce(status.label);
+    wasTrouble.current = trouble;
+  }, [trouble, status.label]);
 
   // A fixed height and nothing allowed to wrap: a long path used to push the
   // bar onto two lines and squeeze every label beside it into a column. Clipped

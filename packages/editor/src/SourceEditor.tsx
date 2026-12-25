@@ -312,7 +312,11 @@ export function SourceEditor({
             return true;
           },
         }),
-        EditorView.contentAttributes.of({ "aria-label": ariaLabel }),
+        EditorView.contentAttributes.of({
+          "aria-label": ariaLabel,
+          // Tab indents here, which traps anyone moving by keyboard unless told.
+          "aria-description": "Tab indents. Press Escape, then Tab, to leave the text.",
+        }),
         // Prose only: the diagram studio's plain-text editor is code.
         ...(language === "markdown"
           ? [

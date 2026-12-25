@@ -11,6 +11,7 @@ import {
 } from "react";
 import type { SearchSnippet } from "@forkleaf/store";
 import type { Note, PdfTextEntry, TreeNode, Workspace } from "@forkleaf/types";
+import { announce, resultsLine } from "@/lib/announce";
 import { rankCommands } from "@/lib/command-list";
 import { entryForSearch, entryFromPath, queryIndex } from "@/lib/library";
 import { searchNotes } from "@/lib/note-search";
@@ -197,6 +198,10 @@ export function CommandPalette({
   // Clamped rather than reset: typing narrows the list, and snapping the
   // selection back to the top on every keystroke fights the user's aim.
   const selected = Math.min(active, Math.max(0, rows.length - 1));
+
+  useEffect(() => {
+    if (query.trim()) announce(resultsLine(rows.length, query.trim()), 700);
+  }, [rows.length, query]);
 
   const choose = useCallback(
     async (index: number) => {

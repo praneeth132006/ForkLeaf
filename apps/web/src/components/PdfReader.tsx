@@ -12,6 +12,7 @@ import {
   type PdfSearchHit,
 } from "@forkleaf/pdf";
 import type { PdfReaderState } from "@/hooks/usePdfReader";
+import { gently } from "@/lib/scroll-motion";
 import { PdfPage, type PdfHighlight } from "@/components/PdfPage";
 import { ColumnResizer } from "@/components/ColumnResizer";
 import type { PdfMention } from "@/lib/pdf-mentions";
@@ -365,7 +366,7 @@ export function PdfReader({
     const target = container?.querySelector<HTMLElement>(`[data-pdf-page="${page}"]`);
     if (!container || !target) return;
 
-    container.scrollTo({ top: target.offsetTop - 16, behavior: "smooth" });
+    container.scrollTo({ top: target.offsetTop - 16, behavior: gently() });
     setCurrent(page);
   }, []);
 

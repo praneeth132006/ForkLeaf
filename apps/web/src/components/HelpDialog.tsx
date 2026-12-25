@@ -704,6 +704,7 @@ export function HelpDialog({
             ["⌘B / ⌘I", "Bold / italic (rich text)"],
             ["⌘Z / ⌘⇧Z", "Undo / redo"],
             ["Tab", "Indent (source view)"],
+            ["Esc, then Tab", "Leave the text (source view)"],
             ["⌘⇧?", "This dialog"],
             ["Esc", "Close a dialog or the diagram editor"],
           ].map(([keys, what]) => (

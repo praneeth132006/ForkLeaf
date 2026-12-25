@@ -63,6 +63,9 @@
      without turning the page into a grid. */
   --fl-border: #d2d6cb;
   --fl-border-strong: #b0b5a8;
+  /* The edge of something to type in or tick. Three to one against the page,
+     so the field can be found without the words inside it. */
+  --fl-field: #868c7f;
   /* Lines that carry meaning rather than separate surfaces: a diagram's
      outlines and arrows. Close to body text, because an arrow you cannot
      follow is not an arrow. */
@@ -113,6 +116,7 @@
   --fl-elevated: #1a1a1a;
   --fl-border: #333333;
   --fl-border-strong: #525252;
+  --fl-field: #737373;
   --fl-ink-line: #a4adbb;
   --fl-text: #f0f0f0;
   --fl-muted: #949494;
@@ -190,7 +194,7 @@ h3 {
    heavy as the accent itself, so tabbing through a form read as a series of
    hard boxes being stamped onto the page; this says the same thing quietly. */
 :focus-visible {
-  outline: 1px solid var(--fl-accent);
+  outline: 2px solid var(--fl-accent);
   outline-offset: 2px;
   border-radius: 6px;
   box-shadow: 0 0 0 4px var(--fl-accent-soft);
@@ -392,7 +396,7 @@ svg {
 .fl-input {
   width: 100%;
   border-radius: 10px;
-  border: 1px solid var(--fl-border);
+  border: 1px solid var(--fl-field);
   background: var(--fl-surface);
   padding: 0.4375rem 0.625rem;
   font-size: 0.875rem;
@@ -408,13 +412,11 @@ svg {
 }
 
 /* A focused field lifts rather than outlines itself: the border goes to the
-   strong neutral, not to the accent, and the accent appears only as a soft
-   halo around it. Painting the border with the accent put a hard, saturated
-   rectangle around whatever you were typing in, which is the one thing on
-   screen that should stay calm. */
+   accent, one pixel wide, with a soft halo of it around. A neutral border was
+   calmer, and could not be told from the field beside it. */
 .fl-input:focus,
 .fl-input:focus-visible {
-  border-color: var(--fl-border-strong);
+  border-color: var(--fl-accent);
   box-shadow: 0 0 0 3px var(--fl-accent-soft);
   /* The generic ring above would sit outside this one and double it up. */
   outline: none;
@@ -425,9 +427,31 @@ svg {
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 1px solid var(--fl-border-strong);
+  outline: 1px solid var(--fl-accent);
   outline-offset: 0;
   box-shadow: 0 0 0 3px var(--fl-accent-soft);
+}
+
+/* Fields drawn by hand with the panel hairline get the field's edge too. */
+:is(input, textarea, select)[class~="border-[var(--fl-border)]"] {
+  border-color: var(--fl-field);
+}
+
+/* Nothing to press is smaller than a fingertip on a touch screen. */
+@media (pointer: coarse) {
+  .fl-btn,
+  .fl-input,
+  [role="option"],
+  [role="tab"],
+  select {
+    min-height: 2.75rem;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    min-width: 1.375rem;
+    min-height: 1.375rem;
+  }
 }
 
 /* Faint dot grid behind the landing hero. Purely decorative. */

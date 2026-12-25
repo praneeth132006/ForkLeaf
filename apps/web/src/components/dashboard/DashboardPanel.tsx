@@ -1,6 +1,7 @@
 "use client";
 
 import { tabKeys, tabStop } from "@/lib/tab-keys";
+import { gently } from "@/lib/scroll-motion";
 import {
   useCallback,
   useMemo,
@@ -217,7 +218,7 @@ export function DashboardPanel({
     setTag(null);
     setQuery("");
     setVisible(PAGE_SIZE);
-    indexRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    indexRef.current?.scrollIntoView({ behavior: gently(), block: "start" });
   }, []);
 
   const browseFolder = useCallback((next: string | null) => {
