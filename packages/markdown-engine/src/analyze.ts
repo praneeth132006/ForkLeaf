@@ -15,6 +15,18 @@ export function parseToAst(markdown: string): Root {
   return parser.parse(markdown) as Root;
 }
 
+/**
+ * The same, for something that only reads the tree.
+ *
+ * The outline and the statistics ask for one note right after each other, and
+ * reading a long note is nearly all of the work in both.
+ */
+let latest: { markdown: string; tree: Root } | null = null;
+function readTree(markdown: string): Root {
+  if (latest?.markdown !== markdown) latest = { markdown, tree: parseToAst(markdown) };
+  return latest.tree;
+}
+
 export interface OutlineEntry {
   depth: 1 | 2 | 3 | 4 | 5 | 6;
   text: string;
@@ -29,7 +41,7 @@ export function extractOutline(markdown: string): OutlineEntry[] {
   const slugger = new GithubSlugger();
   const out: OutlineEntry[] = [];
 
-  visit(parseToAst(markdown), "heading", (node: Heading) => {
+  visit(readTree(markdown), "heading", (node: Heading) => {
     const text = mdastToString(node).trim();
     if (!text) return;
     out.push({
@@ -55,7 +67,7 @@ export interface DiagramBlock {
 export function extractMermaidBlocks(markdown: string): DiagramBlock[] {
   const blocks: DiagramBlock[] = [];
 
-  visit(parseToAst(markdown), "code", (node: Code) => {
+  visit(readTree(markdown), "code", (node: Code) => {
     if (node.lang !== "mermaid") return;
     const start = node.position?.start.offset;
     const end = node.position?.end.offset;
@@ -166,7 +178,7 @@ export function documentStats(source: string): DocumentStats {
   let links = extractWikilinks(markdown).filter((link) => !link.embed).length;
   let images = 0;
 
-  visit(parseToAst(markdown), (node) => {
+  visit(readTree(markdown), (node) => {
     switch (node.type) {
       case "heading":
         // Matches extractOutline, which leaves out headings with no text.

@@ -964,6 +964,42 @@ select:focus-visible {
   margin: 0;
 }
 
+/*
+ * A table of hundreds of rows. Rows of their own, with even columns, are
+ * something the browser can leave out while they are off the screen. See
+ * `LongTables`.
+ */
+.fl-prose .fl-long-table > table,
+.fl-prose .fl-long-table > table > tbody {
+  display: block;
+  width: 100%;
+  min-width: calc(var(--fl-columns) * 7rem);
+}
+
+.fl-prose .fl-long-table > table > colgroup {
+  display: none;
+}
+
+.fl-prose .fl-long-table > table > tbody > tr {
+  display: grid;
+  grid-template-columns: repeat(var(--fl-columns), minmax(0, 1fr));
+  content-visibility: auto;
+  contain-intrinsic-size: auto 2.75rem;
+  border-inline-start: 1px solid var(--fl-border);
+}
+
+.fl-prose .fl-long-table > table > tbody > tr:first-child {
+  border-top: 1px solid var(--fl-border);
+}
+
+/* Each side is drawn once: grid cells do not share a border as table cells do. */
+.fl-prose .fl-long-table > table > tbody > tr > * {
+  min-width: 0;
+  border-inline-start-width: 0;
+  border-top-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .fl-prose th,
 .fl-prose td {
   border: 1px solid var(--fl-border);

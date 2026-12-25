@@ -160,6 +160,31 @@ function cellText(state: State, cell: ProseNode): string {
   return parts.filter(Boolean).join("<br>").replace(/\n/g, "<br>").replace(/\\?\|/g, "\\|");
 }
 
+/**
+ * A row's cells and the marks for its columns, as they were last written.
+ * ProseMirror keeps a row that was not edited, so in a table of thousands one
+ * letter writes one row again.
+ */
+const writtenRows = new WeakMap<ProseNode, { cells: string[]; marks: string[] }>();
+
+function rowText(state: State, row: ProseNode): { cells: string[]; marks: string[] } {
+  const known = writtenRows.get(row);
+  if (known) return known;
+  const cells: string[] = [];
+  const marks: string[] = [];
+  for (const cell of row.children) {
+    cells.push(cellText(state, cell));
+    marks.push(DELIMITER[cell.attrs.align as string] ?? "---");
+    for (let extra = 1; extra < (cell.attrs.colspan ?? 1); extra += 1) {
+      cells.push("");
+      marks.push("---");
+    }
+  }
+  const written = { cells, marks };
+  writtenRows.set(row, written);
+  return written;
+}
+
 export const Table = TiptapTable.extend({
   addStorage() {
     return {
@@ -175,16 +200,9 @@ export const Table = TiptapTable.extend({
           rows.forEach((row, index) => {
             // `write` first: it puts the quote or list indent in front.
             state.write("| ");
-            const cells: string[] = [];
-            const marks: string[] = [];
-            for (const cell of row.children) {
-              cells.push(cellText(state, cell));
-              marks.push(DELIMITER[cell.attrs.align as string] ?? "---");
-              for (let extra = 1; extra < (cell.attrs.colspan ?? 1); extra += 1) {
-                cells.push("");
-                marks.push("---");
-              }
-            }
+            const known = rowText(state, row);
+            const cells = [...known.cells];
+            const marks = [...known.marks];
             while (cells.length < width) {
               cells.push("");
               marks.push("---");

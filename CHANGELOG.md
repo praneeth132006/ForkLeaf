@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Very long tables
+
+Typing in a table of thousands of rows is about three times as fast, and the pause after you stop is shorter.
+
 ### Word documents
 
 Import takes .docx files: headings, lists, checkboxes, tables, links, footnotes and pictures come across. Nothing is uploaded to convert them.

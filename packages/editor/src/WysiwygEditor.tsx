@@ -41,6 +41,7 @@ import { ClaimChecker, claimCheckerKey, type ClaimBridge } from "./extensions/Cl
 import { DecisionBlock } from "./extensions/DecisionBlock";
 import { Spelling, spellingKey } from "./extensions/Spelling";
 import { Callouts } from "./extensions/Callouts";
+import { LongTables } from "./extensions/LongTables";
 import { TextDirection } from "./extensions/TextDirection";
 import { TextCaret } from "./extensions/TextCaret";
 import { Glossary, glossaryKey, type GlossaryBridge } from "./extensions/Glossary";
@@ -364,6 +365,7 @@ export function WysiwygEditor({
       TableRow,
       TableHeader,
       TableCell,
+      LongTables,
       CodeBlock.configure({ runner: () => runnerRef.current, query: () => queryRef.current }),
       MermaidBlock.configure({ savePicture: () => savePictureRef.current }),
       YoutubeEmbed,
