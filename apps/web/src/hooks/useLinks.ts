@@ -43,6 +43,8 @@ export interface LinkIndexInput {
   openNotes: Note[];
   /** Reads every note stored locally for this workspace. */
   loadNotes: () => Promise<Note[]>;
+  /** Moves on when more notes have been stored, to read them again. */
+  storedVersion?: number;
   /** Where a resolved link should point, for middle-click and copy-link. */
   hrefFor: (path: string) => string;
   /**
@@ -95,6 +97,7 @@ export function useLinks({
   paths,
   openNotes,
   loadNotes,
+  storedVersion = 0,
   hrefFor,
   repo = null,
 }: LinkIndexInput): LinkIndex {
@@ -142,7 +145,7 @@ export function useLinks({
     };
     // `paths` is a dependency on purpose: a note created or deleted changes
     // the tree, and the stored set has to be re-read to match it.
-  }, [workspaceId, paths]);
+  }, [workspaceId, paths, storedVersion]);
 
   const ready = loaded.workspaceId === workspaceId && loaded.paths === paths;
   const stored = ready ? loaded.notes : NO_NOTES;

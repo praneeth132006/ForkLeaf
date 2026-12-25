@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Every note on this device
+
+Search, links, tasks and the study tools now cover the whole GitHub notebook on a new device, not only the notes opened there. Settings says when a notebook is ready for offline and can turn this off.
+
 ### Changes from other devices
 
 A note you had edited stopped receiving changes from GitHub until the page was reloaded, and its tab kept the unsaved dot.

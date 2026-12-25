@@ -382,6 +382,15 @@ const COMMIT_MARKER = "forkleaf:";
 /** Regular non-executable file mode. */
 const FILE_MODE = "100644";
 
+/** The most blobs `readBlobs` reads at once. */
+export const MAX_BLOBS = 50;
+
+interface BlobText {
+  text?: string | null;
+  isBinary?: boolean | null;
+  isTruncated?: boolean;
+}
+
 export class GitHubClient {
   private readonly transport: Transport;
   /** ETags keyed by request path, so unchanged trees cost no rate-limit quota. */
@@ -1521,6 +1530,41 @@ export class GitHubClient {
     );
     if (!data) throw new GitHubError("unknown", "Empty blob response");
     return data.encoding === "base64" ? decodeBase64(data.content) : data.content;
+  }
+
+  /**
+   * The text of many blobs in one request, by SHA.
+   *
+   * A file that is not text, or that GitHub cuts short, is left out rather
+   * than returned incomplete.
+   */
+  async readBlobs(repo: RepoRef, shas: readonly string[]): Promise<Record<string, string>> {
+    const wanted = [...new Set(shas)].slice(0, MAX_BLOBS);
+    if (wanted.length === 0) return {};
+    const names = wanted.map((_, index) => `$s${index}: GitObjectID!`).join(", ");
+    const objects = wanted
+      .map((_, index) => `b${index}: object(oid: $s${index}) { ...Text }`)
+      .join("\n");
+    const data = await this.graphql<{ repository: Record<string, BlobText | null> | null }>(
+      `query Notes($owner: String!, $name: String!, ${names}) {
+        repository(owner: $owner, name: $name) { ${objects} }
+      }
+      fragment Text on Blob { text isBinary isTruncated }`,
+      {
+        owner: repo.owner,
+        name: repo.repo,
+        ...Object.fromEntries(wanted.map((sha, index) => [`s${index}`, sha])),
+      },
+      { allowPartial: true },
+    );
+    const texts: Record<string, string> = {};
+    wanted.forEach((sha, index) => {
+      const blob = data.repository?.[`b${index}`];
+      if (typeof blob?.text === "string" && !blob.isBinary && !blob.isTruncated) {
+        texts[sha] = blob.text;
+      }
+    });
+    return texts;
   }
 
   // ─── Writing ──────────────────────────────────────────────────────────────

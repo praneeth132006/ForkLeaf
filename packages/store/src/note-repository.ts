@@ -78,6 +78,75 @@ function frontmatterTimestamp(frontmatter: NoteFrontmatter): string | null {
 /** Markdown carries front matter; every other text file is kept exactly as written. */
 const isMarkdownPath = (path: string) => /\.(md|mdx|markdown)$/i.test(path);
 
+/** A file on GitHub as the note it is here. */
+function noteFromFile(
+  workspaceId: string,
+  path: string,
+  file: { content: string; sha: string },
+  local?: Note,
+): Note {
+  // Only markdown has front matter. A `---` line in a canvas or any other
+  // file is part of the file.
+  const parsed = isMarkdownPath(path)
+    ? parseDocument(file.content)
+    : { content: file.content, frontmatter: {} as NoteFrontmatter };
+  return {
+    id: noteId(workspaceId, path),
+    workspaceId,
+    path,
+    content: parsed.content,
+    frontmatter: parsed.frontmatter,
+    baseSha: file.sha,
+    // A read must not look like an edit. Any edit made here is still the
+    // most recent one we know of; failing that, the note's own
+    // frontmatter may say when it was written; failing that we genuinely
+    // do not know, and `null` says so instead of inventing "just now".
+    updatedAt: local?.updatedAt ?? frontmatterTimestamp(parsed.frontmatter),
+    dirty: false,
+    ...(local?.viewMode ? { viewMode: local.viewMode } : {}),
+  };
+}
+
+/** The most notes, and roughly the most text, one request brings. */
+const BATCH_NOTES = 40;
+const BATCH_BYTES = 400_000;
+/** GitHub cuts longer files short when many are asked for at once. */
+const LARGEST_KEPT = 500_000;
+/** Notes that changed elsewhere are read one by one, so only so many at a time. */
+const MAX_REREAD = 50;
+
+interface RemoteFile {
+  path: string;
+  sha: string;
+  size: number;
+}
+
+/** The notes and canvases of a tree that GitHub has. */
+function readableFiles(tree: readonly TreeNode[]): RemoteFile[] {
+  return tree.flatMap((node) => {
+    if (node.children) return readableFiles(node.children);
+    const { path, sha, size = 0 } = node;
+    if (!sha || size > LARGEST_KEPT) return [];
+    return isMarkdownPath(path) || /\.canvas$/i.test(path) ? [{ path, sha, size }] : [];
+  });
+}
+
+function batches(files: readonly RemoteFile[]): RemoteFile[][] {
+  const all: RemoteFile[][] = [];
+  let bytes = 0;
+  for (const file of files) {
+    const last = all.at(-1);
+    if (!last || last.length >= BATCH_NOTES || bytes + file.size > BATCH_BYTES) {
+      all.push([file]);
+      bytes = file.size;
+    } else {
+      last.push(file);
+      bytes += file.size;
+    }
+  }
+  return all;
+}
+
 /** How many notes' last written text to remember. More than can be open. */
 const MAX_REMEMBERED = 50;
 
@@ -87,6 +156,8 @@ export class NoteRepository {
   private readonly sync: SyncEngine;
   private readonly now: () => Date;
   private readonly author: () => string | null;
+  /** Tree SHAs already compared, so a tree that lags behind is not re-read for. */
+  private readonly compared = new Map<string, string>();
   /**
    * The last tree of each workspace, as GitHub described it.
    *
@@ -313,6 +384,74 @@ export class NoteRepository {
     return (await this.db.getNote(noteId(workspaceId, path))) ?? null;
   }
 
+  /**
+   * Brings the notes nobody has opened here onto this device.
+   *
+   * Search, links, tasks and the study tools read what is stored, so on a new
+   * device they knew only the notes that happened to have been opened there.
+   * Answers with how many notes were added or brought up to date.
+   *
+   * Never touches a note with unsent edits, or one `busy` says is on screen:
+   * a newer text stored under an open note would be based on, and then
+   * replaced by, what is typed into the older one.
+   */
+  async keepNotebook(
+    workspaceId: string,
+    tree: readonly TreeNode[],
+    options: {
+      busy?: (path: string) => boolean;
+      signal?: AbortSignal;
+      onProgress?: (here: number, total: number) => void;
+    } = {},
+  ): Promise<number> {
+    const { busy = () => false, signal, onProgress } = options;
+    const files = readableFiles(tree);
+    const stored = new Map((await this.db.listNotes(workspaceId)).map((note) => [note.path, note]));
+    const absent = files.filter((file) => !stored.has(file.path));
+    let here = files.length - absent.length;
+    let changed = 0;
+    onProgress?.(here, files.length);
+
+    if (this.gateway.readBlobs) {
+      for (const batch of batches(absent)) {
+        if (signal?.aborted) return changed;
+        const texts = await this.gateway.readBlobs(
+          workspaceId,
+          batch.map((file) => file.sha),
+        );
+        for (const { path, sha } of batch) {
+          const text = texts[sha];
+          if (text === undefined || signal?.aborted) continue;
+          const id = noteId(workspaceId, path);
+          await this.inTurn(id, async () => {
+            // Opened, written or deleted while this was on its way.
+            if (busy(path) || (await this.db.getNote(id))) return;
+            await this.db.putNote(noteFromFile(workspaceId, path, { content: text, sha }));
+            changed += 1;
+          });
+          here += 1;
+        }
+        onProgress?.(here, files.length);
+      }
+    }
+
+    // Changed elsewhere since. The tree may be older than what is stored here,
+    // so these ask for the file as it is now and not for the tree's SHA.
+    const stale = files.filter(({ path, sha }) => {
+      const note = stored.get(path);
+      return note && !note.dirty && note.baseSha !== sha && this.compared.get(note.id) !== sha;
+    });
+    for (const { path, sha } of stale.slice(0, MAX_REREAD)) {
+      if (signal?.aborted) return changed;
+      if (busy(path)) continue;
+      const id = noteId(workspaceId, path);
+      const note = await this.openNote(workspaceId, path);
+      this.compared.set(id, sha);
+      if (note.baseSha !== stored.get(path)!.baseSha) changed += 1;
+    }
+    return changed;
+  }
+
   /** Opens a note, preferring unpushed local edits over the remote copy. */
   async openNote(workspaceId: string, path: string): Promise<Note> {
     const id = noteId(workspaceId, path);
@@ -330,26 +469,7 @@ export class NoteRepository {
         const current = await this.db.getNote(id);
         if (current && (current.dirty || current.baseSha !== local?.baseSha)) return current;
 
-        // Only markdown has front matter. A `---` line in a canvas or any other
-        // file is part of the file.
-        const parsed = isMarkdownPath(path)
-          ? parseDocument(remote.content)
-          : { content: remote.content, frontmatter: {} as NoteFrontmatter };
-        const note: Note = {
-          id,
-          workspaceId,
-          path,
-          content: parsed.content,
-          frontmatter: parsed.frontmatter,
-          baseSha: remote.sha,
-          // A read must not look like an edit. Any edit made here is still the
-          // most recent one we know of; failing that, the note's own
-          // frontmatter may say when it was written; failing that we genuinely
-          // do not know, and `null` says so instead of inventing "just now".
-          updatedAt: local?.updatedAt ?? frontmatterTimestamp(parsed.frontmatter),
-          dirty: false,
-          ...(local?.viewMode ? { viewMode: local.viewMode } : {}),
-        };
+        const note = noteFromFile(workspaceId, path, remote, local);
         await this.db.putNote(note);
         return note;
       }

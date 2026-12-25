@@ -21,6 +21,7 @@ import {
   readRemoteChoice,
   writeRemoteChoice,
 } from "@/lib/remote-pictures";
+import { keepsNotebook, onKeepsNotebook, setKeepsNotebook } from "@/lib/keep-notebook";
 import { onPrivateMode, privateMode, setPrivateMode } from "@/lib/private-mode";
 import { onSimpleMode, setSimpleMode, simpleMode } from "@/lib/simple-mode";
 import { journalFolder, setNoteFolder, templateFolder } from "@/lib/templates";
@@ -45,6 +46,8 @@ export interface SettingsDialogProps {
   /** The notebook's folders, to choose the template and journal folder from. */
   folders: readonly string[];
   onErase: () => void;
+  /** How many of a GitHub notebook's notes are on this device. Absent without one. */
+  kept?: { here: number; total: number };
 }
 
 export function SettingsDialog({
@@ -54,6 +57,7 @@ export function SettingsDialog({
   pdf,
   folders,
   onErase,
+  kept,
 }: SettingsDialogProps) {
   const [theme, setTheme] = useTheme();
   const accents = usePalette();
@@ -72,6 +76,7 @@ export function SettingsDialog({
     useSyncExternalStore(onRemoteChoice, readRemoteChoice, () => ""),
   );
   const hushed = useSyncExternalStore(onPrivateMode, privateMode, () => false);
+  const keeping = useSyncExternalStore(onKeepsNotebook, keepsNotebook, () => true);
   const simple = useSyncExternalStore(onSimpleMode, simpleMode, () => false);
   const [scheduler, setScheduler] = useState<Scheduler>(readScheduler);
   const [places, setPlaces] = useState({ templates: templateFolder(), journal: journalFolder() });
@@ -186,6 +191,23 @@ export function SettingsDialog({
             }}
           />
         </Section>
+
+        {kept && (
+          <Section title="On this device">
+            <Toggle
+              label="Keep every note here, so search, links, renaming and working offline cover the whole notebook"
+              on={keeping}
+              onChange={() => setKeepsNotebook(!keeping)}
+            />
+            <p role="status" className="text-[12.5px] text-[var(--fl-muted)]">
+              {!keeping
+                ? "Only notes you open are kept. The ones already here stay until you erase them."
+                : kept.total > 0 && kept.here >= kept.total
+                  ? `Ready for offline: all ${kept.total} notes are here.`
+                  : `${kept.here} of ${kept.total} notes are here so far.`}
+            </p>
+          </Section>
+        )}
 
         <Section title="Privacy">
           <Toggle

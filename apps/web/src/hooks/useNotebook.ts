@@ -2,8 +2,9 @@
 
 import { forgetVisits } from "@/lib/note-memory";
 import { isEncrypted } from "@/lib/encryption";
+import { keepsNotebook, onKeepsNotebook, savingData } from "@/lib/keep-notebook";
 import { forgetVersions, keepVersion, moveVersions } from "@/lib/versions";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { track } from "@/lib/firebase/analytics";
 import {
   SyncEngine,
@@ -305,6 +306,9 @@ export interface NotebookRequest {
   workspaceId?: string | null;
   path?: string | null;
 }
+
+/** Long enough for the note somebody came for to load first. */
+const KEEP_AFTER_MS = 2500;
 
 export function useNotebook(request: NotebookRequest = {}) {
   // Frozen at mount: this is where the session starts from, and re-reading it
@@ -2114,6 +2118,41 @@ export function useNotebook(request: NotebookRequest = {}) {
     });
   }, [lastSyncedAt]);
 
+  /**
+   * The rest of the notebook, brought here once the open note is on screen.
+   *
+   * `version` moves on whenever notes were stored, so what reads the whole
+   * notebook knows to look again.
+   */
+  const keeping = useSyncExternalStore(onKeepsNotebook, keepsNotebook, () => false);
+  const [kept, setKept] = useState({ here: 0, total: 0, version: 0 });
+  const keepFor = state.activeWorkspace;
+  useEffect(() => {
+    if (!keeping || !keepFor || keepFor.isLocal || state.treeFor !== keepFor.id) return;
+    if (savingData()) return;
+    const abort = new AbortController();
+    const timer = window.setTimeout(() => {
+      void repoRef.current
+        ?.keepNotebook(keepFor.id, state.tree, {
+          signal: abort.signal,
+          busy: (path) => stateRef.current.openNotes.some((note) => note.path === path),
+          onProgress: (here, total) => {
+            if (!abort.signal.aborted) setKept((now) => ({ ...now, here, total }));
+          },
+        })
+        .then((changed) => {
+          if (changed > 0) setKept((now) => ({ ...now, version: now.version + 1 }));
+        })
+        // Offline, or GitHub asked for a pause. The next look at the tree
+        // carries on with whatever is still missing.
+        .catch(() => undefined);
+    }, KEEP_AFTER_MS);
+    return () => {
+      window.clearTimeout(timer);
+      abort.abort();
+    };
+  }, [keeping, keepFor, state.treeFor, state.tree]);
+
   // Written in an effect rather than during render: a ref is an external
   // system as far as React is concerned, and touching one mid-render is how
   // you get two different answers out of the same pass.
@@ -2797,6 +2836,8 @@ export function useNotebook(request: NotebookRequest = {}) {
       allDocumentText,
       setSyncMode,
       resolveConflict,
+      /** How much of the notebook is on this device. */
+      kept,
       allNotes,
       assetUrls,
       putAsset,
@@ -2816,6 +2857,7 @@ export function useNotebook(request: NotebookRequest = {}) {
     }),
     [
       retryUnsaved,
+      kept,
       state,
       activeNote,
       assetUrls,

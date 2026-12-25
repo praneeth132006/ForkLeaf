@@ -271,6 +271,15 @@ export class GitHubGateway implements RemoteGateway {
     return file;
   }
 
+  async readBlobs(workspaceId: string, shas: readonly string[]): Promise<Record<string, string>> {
+    const { owner, repo, branch, directory } = this.resolve(workspaceId);
+    const { texts } = await call<{ texts: Record<string, string> }>("/api/gh/notes", {
+      method: "POST",
+      body: JSON.stringify({ owner, repo, branch, dir: directory, shas }),
+    });
+    return texts;
+  }
+
   async commit(input: RemoteCommitInput): Promise<RemoteCommitResult> {
     const repo = this.resolve(input.workspaceId);
 

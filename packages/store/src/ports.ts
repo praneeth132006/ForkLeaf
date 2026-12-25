@@ -121,5 +121,7 @@ export interface RemoteGateway {
    */
   listAllPaths(workspaceId: string): Promise<string[]>;
   readFile(workspaceId: string, path: string): Promise<{ content: string; sha: string } | null>;
+  /** Many files at once, by the SHA the tree gives them. Missing ones are left out. */
+  readBlobs?(workspaceId: string, shas: readonly string[]): Promise<Record<string, string>>;
   commit(input: RemoteCommitInput): Promise<RemoteCommitResult>;
 }

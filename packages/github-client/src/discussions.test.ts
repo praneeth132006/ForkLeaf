@@ -148,6 +148,28 @@ describe("discussionBody", () => {
   });
 });
 
+describe("GitHubClient.readBlobs", () => {
+  it("reads many files at once and leaves out what is not whole text", async () => {
+    const { client, calls } = fakeGraphQL({
+      Notes: () =>
+        ok({
+          repository: {
+            b0: { text: "# A", isBinary: false, isTruncated: false },
+            b1: { text: "cut", isBinary: false, isTruncated: true },
+            b2: { text: null, isBinary: true, isTruncated: false },
+            b3: null,
+          },
+        }),
+    });
+    const repo = { owner: "o", repo: "r", branch: "main", directory: "" };
+
+    expect(await client.readBlobs(repo, ["s1", "s2", "s3", "s4", "s1"])).toEqual({ s1: "# A" });
+    expect(calls[0]!.variables).toMatchObject({ owner: "o", name: "r", s0: "s1", s3: "s4" });
+    expect(await client.readBlobs(repo, [])).toEqual({});
+    expect(calls).toHaveLength(1);
+  });
+});
+
 describe("GitHubClient.graphql", () => {
   it("turns a GraphQL error into a GitHubError with a code", async () => {
     const { client } = fakeGraphQL({
