@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Typing Japanese, Chinese and Korean
+
+Pressing Enter to choose a word no longer also sends the message, opens the result or closes the window.
+
 ### Right-to-left text, and checkboxes with names
 
 Arabic, Hebrew and other right-to-left text now runs from the right in the editor, the preview, web pages and Word files, paragraph by paragraph. Each checkbox in the preview is named after its task.
