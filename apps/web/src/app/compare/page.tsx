@@ -7,7 +7,7 @@ import { COMPETITORS } from "@/lib/comparisons";
 export const metadata = {
   title: { absolute: "ForkLeaf compared with Obsidian, Notion, Evernote and OneNote" },
   description:
-    "How ForkLeaf compares with Obsidian, Notion, Evernote and OneNote: where your notes end up, the format, history, sync, offline editing, collaboration and price.",
+    "How ForkLeaf compares with Obsidian, Notion, Evernote and OneNote: where notes live, format, history, sync, offline use and price.",
   alternates: { canonical: "/compare" },
 };
 

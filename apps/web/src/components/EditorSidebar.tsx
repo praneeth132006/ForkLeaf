@@ -33,6 +33,8 @@ export interface EditorSidebarProps {
   onOpenNote: (path: string) => void;
   /** Opens a PDF in the panel beside the note, rather than in its own tab. */
   onOpenPdfBeside?: (path: string) => void;
+  /** A note's title by path, for the filter. */
+  titleOf?: (path: string) => string | undefined;
   /** Opens a Markdown or text file from this computer, as a note. */
   onOpenMarkdownFile?: () => void;
   /** Opens a PDF from this computer. */
@@ -63,6 +65,7 @@ export interface EditorSidebarProps {
   onMoveNote: (path: string, toFolder: string) => void;
   /** Moves a folder, and everything under it, from a drag within the tree. */
   onMoveFolder: (path: string, toFolder: string) => void;
+  onMoveTo?: (path: string, kind: "file" | "folder") => void;
   /** How the tree is sorted when nobody has arranged a folder by hand. */
   sortMode: TreeSortMode;
   onSortModeChange: (mode: TreeSortMode) => void;
@@ -394,10 +397,10 @@ export function EditorSidebar(props: EditorSidebarProps) {
               onClick={() => props.onCreateNote(props.currentFolder)}
               title={
                 props.currentFolder
-                  ? `New note in ${props.currentFolder} (⌘⇧N)`
+                  ? `New note in ${props.currentFolder} (⌘⌥N)`
                   : props.activeWorkspace?.isLocal
-                    ? "New note at the top of this notebook (⌘⇧N)"
-                    : "New note at the top of the repository (⌘⇧N)"
+                    ? "New note at the top of this notebook (⌘⌥N)"
+                    : "New note at the top of the repository (⌘⌥N)"
               }
               className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap ${
                 folders.length > 0 ? "rounded-l-lg" : "rounded-lg"
@@ -521,7 +524,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
             role="menu"
             className="absolute left-2 right-2 top-full z-30 mt-1 overflow-hidden rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-1 shadow-[var(--fl-shadow-lg)]"
           >
-            <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+            <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
               New note in
             </p>
             {/* The root is a destination like any other, and now that the
@@ -577,7 +580,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
           type="search"
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
-          placeholder="Filter by filename…"
+          placeholder="Filter notes…"
           aria-label="Filter notes by filename"
           className="fl-input w-full !pl-8 !pr-11"
         />
@@ -586,7 +589,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
           onClick={props.onOpenPalette}
           title="Search every note by title, open or not (⌘K)"
           aria-label="Search every note by title (⌘K)"
-          className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded border border-[var(--fl-border)] px-1 py-px font-sans text-[10px] text-[var(--fl-muted)] transition-colors hover:border-[var(--fl-border-strong)] hover:text-[var(--fl-text)]"
+          className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded border border-[var(--fl-border)] px-1 py-px font-sans text-[11px] text-[var(--fl-muted)] transition-colors hover:border-[var(--fl-border-strong)] hover:text-[var(--fl-text)]"
         >
           ⌘K
         </button>
@@ -603,7 +606,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
             preferences rather than committed. */}
         {pinned.length > 0 && (
           <>
-            <p className="px-2 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+            <p className="px-2 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
               Pinned
             </p>
             <ul className="mb-2 space-y-px">
@@ -657,7 +660,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
             Buried in a settings screen it would be a preference nobody found;
             here it is next to the thing it changes. */}
         <div className="relative flex items-center gap-1 px-2 pb-1.5 pt-1" ref={sortRef}>
-          <p className="min-w-0 flex-1 truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+          <p className="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
             {props.activeWorkspace?.isLocal ? "Notes" : "Repository"}
           </p>
 
@@ -707,7 +710,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
               role="menu"
               className="absolute right-1 top-full z-30 w-64 rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-1 shadow-xl"
             >
-              <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+              <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
                 Sort by
               </p>
 
@@ -768,6 +771,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
             nodes={props.tree}
             activePath={props.activePath}
             onOpen={props.onOpenNote}
+            {...(props.titleOf ? { titleOf: props.titleOf } : {})}
             {...(props.onOpenPdfBeside ? { onOpenBeside: props.onOpenPdfBeside } : {})}
             onDelete={props.onDeleteNote}
             onRename={props.onRenameNote}
@@ -775,6 +779,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
             onCreateFolder={props.onCreateFolder}
             onMoveNote={props.onMoveNote}
             onMoveFolder={props.onMoveFolder}
+            {...(props.onMoveTo ? { onMoveTo: props.onMoveTo } : {})}
             onReorder={props.onReorder}
             onReorderTo={props.onReorderTo}
             onResetOrder={props.onResetOrder}
@@ -838,7 +843,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
               >
                 <DashboardGlyph className="h-3.5 w-3.5 shrink-0" />
                 <span className="min-w-0 flex-1 truncate text-left">Dashboard</span>
-                <kbd className="shrink-0 rounded border border-[var(--fl-border)] px-1 py-px font-sans text-[10px]">
+                <kbd className="shrink-0 rounded border border-[var(--fl-border)] px-1 py-px font-sans text-[11px]">
                   ⌘⇧D
                 </kbd>
               </Link>

@@ -1,8 +1,9 @@
 "use client";
 
+import type { QueryBridge } from "./extensions/QueryResult";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
-import type { EditorViewMode } from "@forkleaf/types";
+import type { EditorViewMode, NoteFrontmatter } from "@forkleaf/types";
 import { WysiwygEditor } from "./WysiwygEditor";
 import { SourceEditor, type CursorPosition, type SourceEditorHandle } from "./SourceEditor";
 import { Preview } from "./Preview";
@@ -28,9 +29,13 @@ import type { DeckBridge } from "./extensions/DeckBlock";
 import type { ClaimBridge } from "./extensions/ClaimChecker";
 import type { SpellBridge } from "./spelling";
 import type { GlossaryBridge } from "./extensions/Glossary";
+import type { RunBridge } from "./extensions/CodeBlock";
+import type { SavePicture } from "./extensions/MermaidBlock";
 import type { LiveCodeBridge } from "./extensions/LiveCodeBlock";
 
 export interface MarkdownEditorProps {
+  /** Given the properties of a whole note pasted at the top of this one. */
+  onProperties?: (found: NoteFrontmatter) => void;
   /**
    * Actions the app adds to the "/" menu and the toolbar.
    *
@@ -49,6 +54,10 @@ export interface MarkdownEditorProps {
    * reported through `onExtraAction`, or typed in when it carries `insert`.
    */
   slashTools?: InsertAction[];
+  /** Told which blocks the view in use can insert. */
+  onBlocks?: (blocks: InsertAction[]) => void;
+  /** Filled with a way to insert a block by id, for a menu outside the editor. */
+  runActionRef?: React.RefObject<((id: string) => void) | null>;
   value: string;
   onChange: (markdown: string) => void;
   mode: EditorViewMode;
@@ -101,6 +110,12 @@ export interface MarkdownEditorProps {
   glossary?: GlossaryBridge;
   /** Reads repositories, for live code blocks. */
   liveCode?: LiveCodeBridge;
+  /** Whether code blocks can run here, and how to sign in when they cannot. */
+  runner?: RunBridge;
+  /** Answers ```dataview blocks from the notes. */
+  query?: QueryBridge;
+  /** Saves a diagram as a picture. */
+  savePicture?: SavePicture;
   /**
    * Makes the note readable but not writable, in every mode at once.
    *
@@ -155,8 +170,11 @@ export function MarkdownEditor({
   extraActions,
   onExtraAction,
   slashTools,
+  onBlocks,
+  runActionRef,
   value,
   onChange,
+  onProperties,
   mode,
   onModeChange,
   theme,
@@ -178,6 +196,9 @@ export function MarkdownEditor({
   spelling,
   glossary,
   liveCode,
+  runner,
+  query,
+  savePicture,
   readOnly = false,
 }: MarkdownEditorProps) {
   // Split view: the divider position, as a percentage of the container width.
@@ -302,7 +323,10 @@ export function MarkdownEditor({
       if (isRich) {
         if (tiptap) tiptap.chain().focus().setImage({ src, alt }).run();
       } else {
-        sourceHandle.current?.insertAtCursor(`![${alt}](${src})`);
+        {
+          const chosen = sourceHandle.current?.selection() ?? "";
+          sourceHandle.current?.insertAtCursor(`${chosen}![${alt}](${src})`);
+        }
       }
     },
     [isRich, tiptap],
@@ -385,6 +409,9 @@ export function MarkdownEditor({
 
   // ── Running an action ───────────────────────────────────────────────────
 
+  const onExtraRef = useRef(onExtraAction);
+  onExtraRef.current = onExtraAction;
+
   const actionContext = useMemo(
     () => ({
       requestImage: () => setImageOpen(true),
@@ -400,9 +427,13 @@ export function MarkdownEditor({
         }
       },
       extras: [...(extraActions ?? []), ...(slashTools ?? [])],
-      runExtra: (id: string) => onExtraAction?.(id),
+      // A moment later, once the app has the note without the typed "/pull": a
+      // tool that rewrites the note would otherwise put it back.
+      runExtra: (id: string) => {
+        setTimeout(() => onExtraRef.current?.(id), 0);
+      },
     }),
-    [isRich, tiptap, extraActions, slashTools, onExtraAction],
+    [isRich, tiptap, extraActions, slashTools],
   );
 
   const runAction = useCallback(
@@ -430,6 +461,18 @@ export function MarkdownEditor({
     },
     [isRich, tiptap, actionContext, extraActions, slashTools, onExtraAction, armUndoNote],
   );
+
+  useEffect(() => {
+    onBlocks?.(insertActionsFor(isRich ? "rich" : "source"));
+  }, [onBlocks, isRich]);
+
+  useEffect(() => {
+    if (!runActionRef) return;
+    runActionRef.current = runAction;
+    return () => {
+      runActionRef.current = null;
+    };
+  }, [runActionRef, runAction]);
 
   const applyLink = useCallback(
     (url: string, text: string) => {
@@ -572,6 +615,7 @@ export function MarkdownEditor({
           <WysiwygEditor
             value={value}
             onChange={onChange}
+            {...(onProperties ? { onProperties } : {})}
             editable={!readOnly}
             onReady={handleTiptapReady}
             onImageStatus={setImageStatus}
@@ -587,6 +631,9 @@ export function MarkdownEditor({
             {...(spelling ? { spelling } : {})}
             {...(glossary ? { glossary } : {})}
             {...(liveCode ? { liveCode } : {})}
+            {...(runner ? { runner } : {})}
+            {...(query ? { query } : {})}
+            {...(savePicture ? { savePicture } : {})}
             {...(placeholder ? { placeholder } : {})}
             // A wide bottom pad so the last paragraph can be scrolled to the
             // middle of the screen instead of being pinned to the bottom edge.
@@ -600,11 +647,13 @@ export function MarkdownEditor({
           <SourceEditor
             value={value}
             onChange={onChange}
+            {...(onProperties ? { onProperties } : {})}
             readOnly={readOnly}
             handleRef={sourceHandle}
             onCursorChange={handleCursor}
             revealLine={revealLine}
             slashActions={actionContext}
+            {...(links ? { links } : {})}
             {...(canUpload && !readOnly ? { onImageFiles: handleSourceImages } : {})}
             {...(placeholder ? { placeholder } : {})}
             {...(spelling ? { spelling } : {})}
@@ -623,11 +672,13 @@ export function MarkdownEditor({
             <SourceEditor
               value={value}
               onChange={onChange}
+              {...(onProperties ? { onProperties } : {})}
               readOnly={readOnly}
               handleRef={sourceHandle}
               onCursorChange={handleCursor}
               revealLine={revealLine}
               slashActions={actionContext}
+              {...(links ? { links } : {})}
               {...(canUpload && !readOnly ? { onImageFiles: handleSourceImages } : {})}
               {...(placeholder ? { placeholder } : {})}
               {...(spelling ? { spelling } : {})}
@@ -866,7 +917,7 @@ function sourceSurface(
 
       if (style === "paragraph") return target.toggleLinePrefix("", ANY_BLOCK);
       if (style === "quote") return target.toggleLinePrefix("> ");
-      if (style === "code") return target.insertAtCursor("```\n\n```\n", 4);
+      if (style === "code") return runSourceAction(target, "code");
 
       const level = Number(style.slice(1));
       target.toggleLinePrefix(`${"#".repeat(level)} `, HEADING);
@@ -939,7 +990,7 @@ function signatureOf(editor: Editor): string {
  */
 function PaneLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="shrink-0 px-4 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+    <p className="shrink-0 px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
       {children}
     </p>
   );

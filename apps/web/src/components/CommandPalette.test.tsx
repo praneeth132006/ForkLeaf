@@ -54,6 +54,37 @@ function search(text: string) {
   fireEvent.change(screen.getByRole("combobox"), { target: { value: text } });
 }
 
+describe("CommandPalette — searching inside notes", () => {
+  const note = {
+    id: "w::plan.md",
+    workspaceId: "w",
+    path: "plan.md",
+    content: "# Summer in Zürich\n\nBook the kayak early.",
+    frontmatter: { aliases: ["Holiday"] },
+    baseSha: null,
+    updatedAt: null,
+    dirty: false,
+  };
+
+  it("finds a note nobody has opened by its text, title and alias", async () => {
+    const props = open({ loadNotes: async () => [note] });
+    for (const query of ["kayak", "zurich", "holiday"]) {
+      search(query);
+      expect(await screen.findByText("Summer in Zürich")).toBeTruthy();
+    }
+    search("kayak");
+    expect((await screen.findByText("kayak")).tagName).toBe("MARK");
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    expect(props.onOpenNote).toHaveBeenCalledWith("plan.md");
+  });
+
+  it("does not take the Enter that finishes a Japanese word", () => {
+    const props = open();
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter", isComposing: true });
+    expect(props.onOpenNote).not.toHaveBeenCalled();
+  });
+});
+
 describe("CommandPalette — searching inside documents", () => {
   it("finds a phrase in a paper and says which page it is on", () => {
     open();

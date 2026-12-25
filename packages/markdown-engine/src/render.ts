@@ -1,9 +1,13 @@
+import { hideComments, remarkCallouts } from "./callouts";
+import { imageSize } from "./image-size";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
+// `\ce{H2O}` and `\pu{…}`, for chemistry.
+import "katex/contrib/mhchem";
 import remarkRehype from "remark-rehype";
 import rehypeHighlight from "rehype-highlight";
 import { all as allLanguages } from "lowlight";
@@ -16,6 +20,7 @@ import type { Root as HastRoot, Element } from "hast";
 import { remarkWikilink, type WikilinkResolver } from "./wikilinks";
 import { youtubeEmbedUrl, youtubeVideoFrom, YOUTUBE_EMBED_ORIGIN } from "./youtube";
 import { parseCardLine } from "./flashcard-line";
+import { textDirection } from "./direction";
 
 /**
  * Markdown → HTML rendering.
@@ -68,8 +73,15 @@ const schema: SanitizeSchema = {
     ],
     div: [...(defaultSchema.attributes?.div ?? []), "className", "dataMermaid"],
     // A flashcard: the question as the summary, the answer inside.
-    details: [...(defaultSchema.attributes?.details ?? []), ["className", "fl-flashcard"]],
-    summary: [...(defaultSchema.attributes?.summary ?? []), ["className", "fl-flashcard-question"]],
+    details: [
+      ...(defaultSchema.attributes?.details ?? []),
+      ["className", "fl-flashcard", /^fl-callout(-[a-z]+)?$/],
+    ],
+    summary: [
+      ...(defaultSchema.attributes?.summary ?? []),
+      ["className", "fl-flashcard-question", "fl-callout-title"],
+    ],
+    p: [...(defaultSchema.attributes?.p ?? []), ["className", "fl-callout-title"]],
     // Highlight colours, by name from a closed set — never an arbitrary class,
     // which would let note content borrow any style in the app.
     mark: [
@@ -334,6 +346,18 @@ export interface RenderOptions {
    * as prose instead of as syntax.
    */
   resolveWikilink?: WikilinkResolver;
+
+  /**
+   * For a file somebody opens or prints: folded answers and callouts are open.
+   */
+  open?: boolean;
+
+  /**
+   * How a formula is written out. The app draws it with KaTeX's own styles and
+   * fonts; a file on its own has neither, and showed every formula twice.
+   * MathML needs nothing but the browser.
+   */
+  math?: "mathml";
 }
 
 /**
@@ -358,6 +382,10 @@ function rehypeImages(options: RenderOptions) {
 
       if (options.resolveImageSrc) node.properties.src = options.resolveImageSrc(src);
       node.properties.loading = "lazy";
+
+      const alt = typeof node.properties.alt === "string" ? node.properties.alt : "";
+      const size = imageSize(alt);
+      if (size.width) Object.assign(node.properties, size);
     });
   };
 }
@@ -451,7 +479,7 @@ function rehypeYoutube() {
  * paragraph around the cards. A `<details>` needs no script, so the card works
  * in the preview, an export and a published page alike.
  */
-function rehypeFlashcards() {
+function rehypeFlashcards(options: RenderOptions) {
   return (tree: HastRoot) => {
     visit(tree, "element", (node: Element, index, parent) => {
       if (node.tagName !== "p" || !parent || index === undefined) return;
@@ -501,7 +529,7 @@ function rehypeFlashcards() {
         replacement.push({
           type: "element",
           tagName: "details",
-          properties: { className: ["fl-flashcard"] },
+          properties: { className: ["fl-flashcard"], ...(options.open ? { open: true } : {}) },
           children: [
             {
               type: "element",
@@ -523,6 +551,61 @@ function rehypeFlashcards() {
       parent.children.splice(index, 1, ...replacement);
       return index + replacement.length;
     });
+  };
+}
+
+/** What an element says, without the lists nested in it. */
+function spoken(node: Element): string {
+  return node.children
+    .map((child) => {
+      if (child.type === "text") return child.value;
+      if (child.type !== "element" || child.tagName === "ul" || child.tagName === "ol") return "";
+      return spoken(child);
+    })
+    .join("");
+}
+
+/** Everything an element says. */
+function wholeText(node: Element): string {
+  return node.children
+    .map((child) =>
+      child.type === "text" ? child.value : child.type === "element" ? wholeText(child) : "",
+    )
+    .join("");
+}
+
+const DIRECTED = new Set(
+  "p h1 h2 h3 h4 h5 h6 ul ol li blockquote table td th details summary".split(" "),
+);
+
+/**
+ * Names each checkbox after its task, and runs right-to-left text that way.
+ *
+ * Only a change of direction is written down, so a note in one left-to-right
+ * language comes out exactly as it did.
+ */
+function rehypeReadable() {
+  return (tree: HastRoot) => {
+    const walk = (nodes: HastRoot["children"], around: "rtl" | "ltr") => {
+      for (const node of nodes) {
+        if (node.type !== "element") continue;
+        let direction = around;
+        if (node.tagName === "pre") direction = "ltr";
+        else if (DIRECTED.has(node.tagName)) direction = textDirection(wholeText(node)) ?? around;
+        if (direction !== around) node.properties = { ...node.properties, dir: direction };
+
+        if (node.tagName === "li") {
+          const text = spoken(node).trim().replace(/\s+/g, " ");
+          visit(node, "element", (box: Element) => {
+            if (box.tagName === "li" && box !== node) return "skip";
+            if (box.tagName !== "input" || box.properties?.type !== "checkbox") return;
+            box.properties.ariaLabel = text || "Task";
+          });
+        }
+        walk(node.children, direction);
+      }
+    };
+    walk(tree.children, "ltr");
   };
 }
 
@@ -602,6 +685,7 @@ const buildHtmlPipeline = (options: RenderOptions) =>
      * portable already is.
      */
     .use(remarkBreaks)
+    .use(remarkCallouts, { open: options.open })
     .use(remarkHighlight)
     // Before remark-rehype, which is where unparsed HTML nodes are dropped.
     .use(remarkColouredHighlight)
@@ -622,7 +706,7 @@ const buildHtmlPipeline = (options: RenderOptions) =>
     .use(rehypeHighlight, { detect: false, languages: allLanguages, plainText: ["math"] })
     .use(rehypeImages, options)
     .use(rehypeYoutube)
-    .use(rehypeFlashcards)
+    .use(rehypeFlashcards, options)
     // After the YouTube pass, which turns some links into iframes and leaves
     // the rest as links — those are the ones that need a tab of their own.
     .use(rehypeExternalLinks)
@@ -634,8 +718,13 @@ const buildHtmlPipeline = (options: RenderOptions) =>
      * note can use to reach outside the formula — and a formula that does not
      * parse shows as its source in red rather than breaking the preview.
      */
-    .use(rehypeKatex, { trust: false, strict: "ignore" })
+    .use(rehypeKatex, {
+      trust: false,
+      strict: "ignore",
+      ...(options.math ? { output: options.math } : {}),
+    })
     .use(rehypeAudio, options)
+    .use(rehypeReadable)
     .use(rehypeStringify);
 
 /**
@@ -650,10 +739,10 @@ const defaultHtmlPipeline = buildHtmlPipeline({});
 /** Renders markdown to sanitised HTML. Safe to inject with innerHTML. */
 export function markdownToHtml(markdown: string, options?: RenderOptions): string {
   const pipeline =
-    options?.resolveImageSrc || options?.resolveWikilink
+    options && Object.values(options).some((option) => option !== undefined)
       ? buildHtmlPipeline(options)
       : defaultHtmlPipeline;
-  return String(pipeline.processSync(markdown));
+  return String(pipeline.processSync(hideComments(markdown)));
 }
 
 const stringifyPipeline = unified().use(remarkStringify, {

@@ -173,11 +173,31 @@ describe("analysis", () => {
     expect(deriveTitle("# Heading", undefined, "file.md")).toBe("Heading");
     expect(deriveTitle("no heading", undefined, "notes/my-file.md")).toBe("my-file");
     expect(deriveTitle("", "   ", "a.md")).toBe("a");
+    // Found without parsing the whole note, so the awkward places are checked.
+    expect(deriveTitle("```sh\n# not this\n```\n\nText\n\n# This\n", undefined, "a.md")).toBe(
+      "This",
+    );
+    expect(deriveTitle("Under\nlined\n===\n", undefined, "a.md")).toContain("lined");
+    expect(deriveTitle("# [Name][n]\n\n[n]: x\n", undefined, "a.md")).toBe("Name");
+    expect(deriveTitle("> # Quoted", undefined, "a.md")).toBe("Quoted");
+    expect(deriveTitle("x = 1\n#tag\n", undefined, "a.md")).toBe("a");
   });
 
   it("merges frontmatter tags with inline hashtags but skips markdown headings", () => {
     const tags = extractTags("# Not a tag\n\nSee #project and #deep/nested here.", ["manual"]);
     expect(tags).toEqual(["deep/nested", "manual", "project"]);
+  });
+
+  it("does not take tags from code", () => {
+    expect(extractTags("Use `#main` here #real\n\n```c\n #include <x>\n```\n", null)).toEqual([
+      "real",
+    ]);
+  });
+
+  it("keeps a name made of pictures", () => {
+    expect(slugifyFilename("🎉🎉")).toBe("🎉🎉");
+    expect(slugifyFilename("Party 🎉")).toBe("party");
+    expect(slugifyFilename("???")).toBe("untitled");
   });
 });
 
@@ -239,6 +259,8 @@ describe("paths", () => {
   it("finds a non-colliding path", () => {
     expect(uniquePath("note.md", ["note.md", "note-2.md"])).toBe("note-3.md");
     expect(uniquePath("free.md", ["note.md"])).toBe("free.md");
+    // One file on a Mac or on Windows, so not a free name.
+    expect(uniquePath("Note.md", ["note.md"])).toBe("Note-2.md");
   });
 
   it("strips a workspace directory prefix", () => {
@@ -289,7 +311,6 @@ describe("images and highlights", () => {
 
   it("still refuses a scheme that can run something", () => {
     const html = markdownToHtml("![](assets/chart.png)", {
-      // eslint-disable-next-line no-script-url
       resolveImageSrc: () => "javascript:alert(1)",
     });
 

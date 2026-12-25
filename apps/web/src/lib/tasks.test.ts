@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { collectOpenTasks, dueState, findTasks, setTaskDone } from "./tasks";
+import {
+  readableTask,
+  collectOpenTasks,
+  filterTasks,
+  peopleIn,
+  dueState,
+  findTasks,
+  setTaskDone,
+} from "./tasks";
 
 describe("findTasks", () => {
   it("reads open and finished boxes, in any list marker", () => {
@@ -83,5 +91,53 @@ describe("dueState", () => {
     expect(dueState("2026-09-11", "2026-09-12")).toBe("overdue");
     expect(dueState("2026-09-12", "2026-09-12")).toBe("today");
     expect(dueState("2026-09-13", "2026-09-12")).toBe("later");
+  });
+});
+
+describe("whose to-dos", () => {
+  it("reads names, not addresses", () => {
+    expect(peopleIn("@Sam and (@josé) mail sam@example.com, @Sam.")).toEqual(["Sam", "josé"]);
+  });
+
+  it("keeps one person's, or one folder's", () => {
+    const notes = collectOpenTasks([
+      { path: "work/a.md", title: "A", content: "- [ ] call @Sam\n- [ ] rest" },
+      { path: "home/b.md", title: "B", content: "- [ ] cook @sam" },
+    ]);
+    const texts = (filter: Parameters<typeof filterTasks>[1]) =>
+      filterTasks(notes, filter).flatMap((note) => note.tasks.map((task) => task.text));
+    expect(texts({ person: "sam" }).sort()).toEqual(["call @Sam", "cook @sam"]);
+    expect(texts({ person: "sam", folder: "home" })).toEqual(["cook @sam"]);
+    expect(texts({})).toHaveLength(3);
+  });
+});
+
+describe("to-dos as people write them", () => {
+  it("finds them in quotes and callouts, and ticks them there", () => {
+    const content = "> [!todo] This week\n> - [ ] call Sam\n> > 1. [ ] nested";
+    const [task, nested] = findTasks(content);
+    expect([task!.text, nested!.text]).toEqual(["call Sam", "nested"]);
+    expect(setTaskDone(content, task!, true)).toContain("> - [x] call Sam");
+  });
+
+  it("lists the soonest first inside a note, and keeps a date it cannot place", () => {
+    const [note] = collectOpenTasks(
+      [
+        {
+          path: "a.md",
+          title: "A",
+          content: "- [ ] later due 2027-05-01\n- [ ] some by Friday\n- [ ] now by 1 Dec 2026",
+        },
+      ],
+      { now: new Date(2026, 11, 20) },
+    );
+    expect(note!.tasks.map((task) => task.due)).toEqual(["2026-12-01", "2027-05-01", null]);
+    expect(note!.tasks[2]!.unclear).toBe("Friday");
+  });
+
+  it("reads links by their names", () => {
+    expect(readableTask("[[exams/bio#Cells|Bio: Cells]]: **ATP** [x](y) [[a/b]]")).toBe(
+      "Bio: Cells: ATP x b",
+    );
   });
 });

@@ -228,7 +228,7 @@ export function MindDialog({
                       {item.tags.map((tag) => (
                         <span
                           key={tag}
-                          className="rounded bg-[var(--fl-surface)] px-1.5 py-0.5 text-[10.5px] text-[var(--fl-muted)]"
+                          className="rounded bg-[var(--fl-surface)] px-1.5 py-0.5 text-[11px] text-[var(--fl-muted)]"
                         >
                           #{tag}
                         </span>

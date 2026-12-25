@@ -28,6 +28,12 @@ export interface LocalDatabase {
 
   getNote(id: string): Promise<Note | undefined>;
   putNote(note: Note): Promise<void>;
+  /**
+   * Changes a stored note in one step, so a save landing at the same moment is
+   * never written over by a copy read just before it. Does nothing when the
+   * note is not stored.
+   */
+  updateNote(id: string, change: (note: Note) => Note): Promise<void>;
   deleteNote(id: string): Promise<void>;
   listNotes(workspaceId: string): Promise<Note[]>;
 
@@ -57,6 +63,7 @@ export interface LocalDatabase {
 
   getMeta<T>(key: string): Promise<T | undefined>;
   putMeta<T>(key: string, value: T): Promise<void>;
+  deleteMeta(key: string): Promise<void>;
 }
 
 /** A repository's file tree as it was last read. */
@@ -114,5 +121,7 @@ export interface RemoteGateway {
    */
   listAllPaths(workspaceId: string): Promise<string[]>;
   readFile(workspaceId: string, path: string): Promise<{ content: string; sha: string } | null>;
+  /** Many files at once, by the SHA the tree gives them. Missing ones are left out. */
+  readBlobs?(workspaceId: string, shas: readonly string[]): Promise<Record<string, string>>;
   commit(input: RemoteCommitInput): Promise<RemoteCommitResult>;
 }

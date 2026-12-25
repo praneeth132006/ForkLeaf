@@ -1,6 +1,8 @@
-import { countWords, stripExtension } from "@forkleaf/markdown-engine";
+import { writtenOn } from "@/lib/due-date";
+import { extractMeeting } from "@/lib/meeting";
+import { countWords, parseDecision, stripExtension } from "@forkleaf/markdown-engine";
 import { findTasks } from "@/lib/tasks";
-import { dateStamp, isTemplatePath, JOURNAL_FOLDER } from "@/lib/templates";
+import { dateStamp, isTemplatePath, journalFolder } from "@/lib/templates";
 
 /**
  * A week of the notebook, written down as a note.
@@ -20,6 +22,8 @@ export interface WeekSource {
   created: string | null;
   /** When it was last saved. */
   updatedAt: string | null;
+  /** The note's `status` property, when it has one. */
+  status?: string;
 }
 
 export interface WeekTask {
@@ -28,6 +32,9 @@ export interface WeekTask {
   text: string;
   due: string;
 }
+
+/** Something said in a note, and where. */
+export type WeekLine = Omit<WeekTask, "due">;
 
 /** A note the notebook check flagged, and what it needs. */
 export interface StaleEntry {
@@ -96,6 +103,11 @@ export interface WeekSummary {
   words: number;
   overdue: WeekTask[];
   comingUp: WeekTask[];
+  /** Boxes ticked in the notes worked on, or ticked with a date this week. */
+  done: WeekLine[];
+  decisions: WeekLine[];
+  /** Open to-dos and notes that say they are waiting on something. */
+  blocked: WeekLine[];
   /** Notes the notebook check flagged, broken references first. */
   stale: StaleEntry[];
 }
@@ -124,16 +136,33 @@ export function weeklyReviewTitle(now: Date): string {
 }
 
 export function weeklyReviewPath(now: Date): string {
-  return `${JOURNAL_FOLDER}/${weeklyReviewTitle(now).toLowerCase()}.md`;
+  return `${journalFolder()}/${weeklyReviewTitle(now).toLowerCase()}.md`;
 }
 
 /** Not the week's own business: templates, earlier reviews, the flashcard schedule. */
 function counts(path: string): boolean {
   return (
     !isTemplatePath(path) &&
-    !/^journal\/\d{4}-w\d{2}\.md$/i.test(path) &&
+    !(path.startsWith(`${journalFolder()}/`) && /\/\d{4}-w\d{2}\.md$/i.test(path)) &&
     !path.startsWith("reviews/")
   );
+}
+
+/** A list longer than this is not read. */
+const MOST = 30;
+const BLOCKED_STATUS = /^\s*(?:blocked|on[ -]hold|waiting)\b/i;
+const BLOCKED_TASK = /\b(?:blocked|on hold|waiting (?:for|on))\b/i;
+const DECISION_FENCE = /^```decision\n([\s\S]*?)\n```$/gm;
+
+/** What a note says was decided: decision blocks chosen this week, and prose. */
+function decisionsIn(content: string, start: string, end: string): string[] {
+  const chosen = [...content.matchAll(DECISION_FENCE)].flatMap((match) => {
+    const decision = parseDecision(match[1]!);
+    const day = decision.history.at(-1)?.slice(0, 10) ?? "";
+    if (!decision.chosen || (day && (day < start || day > end))) return [];
+    return [`${decision.question || "Decision"}: ${decision.chosen}`];
+  });
+  return [...chosen, ...extractMeeting(content.replace(DECISION_FENCE, "")).decisions];
 }
 
 export function summariseWeek(
@@ -162,10 +191,30 @@ export function summariseWeek(
 
   const overdue: WeekTask[] = [];
   const comingUp: WeekTask[] = [];
+  const done: WeekLine[] = [];
+  const decisions: WeekLine[] = [];
+  const blocked: WeekLine[] = [];
+  const touched = new Set([...created, ...edited].map((note) => note.path));
   for (const note of eligible) {
-    for (const task of findTasks(note.content)) {
-      if (task.done || !task.due) continue;
-      const entry = { path: note.path, title: note.title, text: task.text, due: task.due };
+    const from = { path: note.path, title: note.title };
+    if (BLOCKED_STATUS.test(note.status ?? "")) blocked.push({ ...from, text: "The whole note" });
+    for (const decision of touched.has(note.path) ? decisionsIn(note.content, start, end) : []) {
+      decisions.push({ ...from, text: decision });
+    }
+    const written = writtenOn(note.path, note.created);
+    for (const task of findTasks(note.content, { written, now })) {
+      if (task.done) {
+        const day = /✅\s*(\d{4}-\d{2}-\d{2})/u.exec(task.text)?.[1];
+        // With no day written beside it, a tick in a note worked on this week
+        // is the best evidence there is.
+        const thisWeek = day ? day >= start && day <= end : touched.has(note.path);
+        const text = task.text.replace(/\s*✅\s*\d{4}-\d{2}-\d{2}/u, "");
+        if (thisWeek) done.push({ ...from, text });
+        continue;
+      }
+      if (BLOCKED_TASK.test(task.text)) blocked.push({ ...from, text: task.text });
+      if (!task.due) continue;
+      const entry = { ...from, text: task.text, due: task.due };
       if (task.due < end) overdue.push(entry);
       else if (task.due <= horizon) comingUp.push(entry);
     }
@@ -185,6 +234,9 @@ export function summariseWeek(
     words: created.reduce((sum, note) => sum + countWords(note.content), 0),
     overdue: overdue.sort(byDue),
     comingUp: comingUp.sort(byDue),
+    done: done.slice(0, MOST),
+    decisions: decisions.slice(0, MOST),
+    blocked: blocked.slice(0, MOST),
     stale: stale.slice(0, 8),
   };
 }
@@ -236,6 +288,10 @@ export function formatWeeklyReview(summary: WeekSummary): string {
     "Worked on",
     summary.edited.map((note) => `- ${link(note.path, note.title)}`),
   );
+  const said = (entry: WeekLine) => `- ${entry.text} — ${link(entry.path, entry.title)}`;
+  section("Done", summary.done.map(said));
+  if (summary.decisions.length > 0) section("Decided", summary.decisions.map(said));
+  if (summary.blocked.length > 0) section("Blocked", summary.blocked.map(said));
   if (summary.deleted.length > 0)
     section(
       "Deleted",

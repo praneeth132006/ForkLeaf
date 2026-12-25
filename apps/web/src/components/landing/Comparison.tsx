@@ -73,7 +73,7 @@ export function ComparisonBlock() {
         id="compare"
         className="fl-anchor mt-8 overflow-x-auto rounded-2xl border border-[var(--fl-border)]"
       >
-        <table className="w-full min-w-[56rem] border-collapse text-left text-[13.5px]">
+        <table className="fl-stack-table w-full border-collapse sm:min-w-[56rem] text-left text-[13.5px]">
           <caption className="sr-only">
             How ForkLeaf compares with Notion, OneNote, Obsidian and Evernote
           </caption>
@@ -109,6 +109,7 @@ export function ComparisonBlock() {
                 {APPS.map((app) => (
                   <td
                     key={app}
+                    data-label={app}
                     className={`px-4 py-4 align-top leading-relaxed ${
                       app === "ForkLeaf"
                         ? "bg-[var(--fl-accent-soft)] text-[var(--fl-text)]"

@@ -12,7 +12,8 @@ import { packTree } from "@/lib/tree-wire";
  *
  * `packed=1` answers in the compact form of `lib/tree-wire`, with the commit it
  * was read at. Sent back as `known`, that commit gets `unchanged` for an answer
- * while the branch has not moved, instead of the whole list again.
+ * while the branch has not moved, instead of the whole list again. `renamed`
+ * is added when the repository goes by another name on GitHub now.
  */
 export async function GET(request: NextRequest) {
   return handle(async () => {
@@ -31,7 +32,11 @@ export async function GET(request: NextRequest) {
       );
       return "unchanged" in answer
         ? answer
-        : { version: answer.version, packed: packTree(answer.tree) };
+        : {
+            version: answer.version,
+            packed: packTree(answer.tree),
+            ...(answer.renamed ? { renamed: answer.renamed } : {}),
+          };
     }
 
     return { tree: await client.listTree(repo, { include }) };

@@ -127,7 +127,9 @@ export function PrivacyAndData() {
       <P>
         Firebase Analytics records which screens are opened and which features are used — note
         created, diagram inserted, note exported, repository connected. Events carry no note
-        content, no filenames, no repository names and no note text.
+        content, no filenames, no repository names and no note text. None of it is loaded until you
+        agree, Do Not Track and Global Privacy Control count as a no, and the choice can be changed
+        on the <A href="/privacy#cookies">privacy page</A>.
       </P>
       <P>
         It degrades to nothing when unavailable: private browsing, a blocked script or a missing
@@ -135,7 +137,8 @@ export function PrivacyAndData() {
       </P>
       <H3>The user record</H3>
       <P>
-        One Firestore document, at <Code>users/&#123;uid&#125;</Code>:
+        Written when you sign in, never before. One Firestore document, at{" "}
+        <Code>users/&#123;uid&#125;</Code>:
       </P>
       <Pre label="users/abc123">{`{
   "githubId": 12345678,
@@ -146,9 +149,9 @@ export function PrivacyAndData() {
   "lastSeenAt": "2026-08-17T16:40:00Z"
 }`}</Pre>
       <P>
-        That is the entire record. It exists so a subscription has something to attach to. The{" "}
-        <Code>uid</Code> is an anonymous Firebase identity created automatically — you are never
-        asked to sign in to Firebase, and it is not your GitHub login.
+        That is the entire record. The <Code>uid</Code> is an anonymous Firebase identity created
+        when you sign in with GitHub — you are never asked to sign in to Firebase, and it is not
+        your GitHub login.
       </P>
 
       <H2 id="third-parties">Who else is involved</H2>
@@ -162,8 +165,8 @@ export function PrivacyAndData() {
           ],
           [
             <strong key="b">Google (Firebase)</strong>,
-            "Analytics, user record, billing state",
-            "Anonymous usage events and the small profile above",
+            "Analytics, user record",
+            "The small profile above, and usage events if you agreed to them",
           ],
           [
             <strong key="c">The host</strong>,

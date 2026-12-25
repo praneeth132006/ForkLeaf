@@ -126,3 +126,52 @@ describe("EditorRightPanel when properties cannot be changed", () => {
     expect(screen.queryByText(/padlock/)).toBeNull();
   });
 });
+
+describe("Word limit", () => {
+  const show = (frontmatter: Record<string, unknown>) => {
+    const onFrontmatterChange = vi.fn();
+    render(
+      <EditorRightPanel
+        collapsed={false}
+        onToggle={vi.fn()}
+        note={{ ...NOTE, content: "one two three four", frontmatter } as Note}
+        workspace={LOCAL}
+        onFrontmatterChange={onFrontmatterChange}
+        onExport={vi.fn()}
+        onShowHistory={vi.fn()}
+        syncMode="auto"
+        onSyncNow={vi.fn()}
+        links={{
+          ready: true,
+          backlinks: [],
+          outgoing: [],
+          titleFor: (path: string) => path,
+          onOpen: vi.fn(),
+          onCreate: vi.fn(),
+        }}
+        assetUrls={{}}
+      />,
+    );
+    return onFrontmatterChange;
+  };
+
+  it("says how far over a note is", () => {
+    show({ "word-limit": 3 });
+    expect(screen.getByText("4 of 3")).toBeTruthy();
+    expect(screen.getByText("1 over the limit")).toBeTruthy();
+  });
+
+  it("is set and cleared beside the count", () => {
+    const changed = show({});
+    const field = screen.getByLabelText("Word limit");
+    fireEvent.change(field, { target: { value: "500" } });
+    fireEvent.blur(field);
+    expect(changed).toHaveBeenLastCalledWith({ "word-limit": 500 });
+    cleanup();
+    const cleared = show({ "word-limit": 500 });
+    const again = screen.getByLabelText("Word limit");
+    fireEvent.change(again, { target: { value: "" } });
+    fireEvent.blur(again);
+    expect(cleared).toHaveBeenLastCalledWith({});
+  });
+});

@@ -55,6 +55,8 @@ export {
   type RenderResult,
 } from "./render";
 
+export { describeDiagram, labelSvg, type DiagramDescription } from "./describe";
+
 export { parseMermaidError, type DiagramError } from "./errors";
 
 export { completionsFor, cheatsheetFor, expandSnippet, type Completion } from "./completions";

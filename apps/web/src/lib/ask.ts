@@ -1,4 +1,5 @@
 import { plainText } from "@/lib/mind";
+import { commonWords, isJoined, wordsOf } from "@/lib/words";
 
 /**
  * Asking the notebook a question, and getting back the places that answer it.
@@ -70,12 +71,12 @@ function undouble(word: string): string {
   return /([^aeiouls])\1$/.test(word) ? word.slice(0, -1) : word;
 }
 
-const WORD = /[\p{L}\p{N}]+/gu;
-
 /** The searchable words of a text, stemmed, without the ones every sentence has. */
 export function terms(text: string): string[] {
-  return (text.toLowerCase().match(WORD) ?? [])
-    .filter((word) => word.length > 1 && !STOP.has(word))
+  const words = wordsOf(text.toLowerCase());
+  const common = commonWords(words, STOP);
+  return words
+    .filter((word) => (word.length > 1 || isJoined(word)) && !STOP.has(word) && !common.has(word))
     .map(stem);
 }
 
@@ -142,7 +143,7 @@ function chunksOf(source: AskSource): Chunk[] {
 /** The words of a passage that are words of the question, as the passage spells them. */
 function matchedWords(raw: string, wanted: ReadonlySet<string>): string[] {
   const seen = new Set<string>();
-  for (const word of raw.match(WORD) ?? []) {
+  for (const word of wordsOf(raw)) {
     if (wanted.has(stem(word.toLowerCase()))) seen.add(word);
   }
   return [...seen];

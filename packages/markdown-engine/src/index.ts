@@ -38,6 +38,8 @@ export {
 
 export {
   extractWikilinks,
+  maskCode,
+  aliasesOf,
   wikilinkTargets,
   resolveWikilink,
   createLinkResolver,
@@ -54,6 +56,15 @@ export {
   type WikilinkResolver,
 } from "./wikilinks";
 
+export {
+  hideComments,
+  linksAsWords,
+  readCallout,
+  type Callout,
+  type CalloutTone,
+} from "./callouts";
+export { imageSize } from "./image-size";
+export { retargetLinks } from "./retarget";
 export { referencedPaths, removeReferencesTo } from "./references";
 
 export {
@@ -65,6 +76,10 @@ export {
   stripExtension,
   isMarkdownPath,
   slugifyFilename,
+  safeSegment,
+  nameAsTyped,
+  foldAccents,
+  foldForSearch,
   uniquePath,
   isInsideFolder,
   relativeToDirectory,
@@ -164,6 +179,10 @@ export {
 } from "./decay";
 
 export * from "./canvas";
+export * from "./argument-board";
+export { canvasSvg, wrapText } from "./canvas-svg";
+export { checkArgument, type ArgumentCheck, type NoteLine } from "./argument-note";
+export { writeOutCanvases } from "./canvas-text";
 
 export { cardSeparator, parseCardLine, type CardLine } from "./flashcard-line";
 
@@ -196,3 +215,7 @@ export {
   type DecisionOption,
   type Point,
 } from "./decision";
+
+export { textDirection } from "./direction";
+
+export { sentenceSpans, splitSentences, type SentenceSpan } from "./sentences";

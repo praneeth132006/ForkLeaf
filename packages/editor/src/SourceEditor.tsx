@@ -35,14 +35,21 @@ import { indentOnInput, bracketMatching, foldGutter, foldKeymap } from "@codemir
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { lintKeymap } from "@codemirror/lint";
 import { editorTheme } from "./codemirror/theme";
+import { canvasFolding } from "./codemirror/canvas-fold";
+import { pastedProperties } from "./paste-properties";
 import { imagesFrom } from "./images";
+import { linkCompletionSource } from "./codemirror/link-complete";
 import { markdownSlashSource } from "./codemirror/slash-markdown";
+import type { LinkBridge } from "./links";
 import { respell, spellingExtension } from "./codemirror/spelling";
 import type { SpellBridge } from "./spelling";
 import type { ActionContext } from "./insert-actions";
+import type { NoteFrontmatter } from "@forkleaf/types";
 
 export interface SourceEditorProps {
   value: string;
+  /** Given the properties of a whole note pasted at the top of this one. */
+  onProperties?: (found: NoteFrontmatter) => void;
   /** Underlines misspelt words in the prose and offers corrections, while switched on. */
   spelling?: SpellBridge;
   onChange: (value: string) => void;
@@ -83,6 +90,8 @@ export interface SourceEditorProps {
    * kind of difference that makes one of the two views feel broken.
    */
   slashActions?: ActionContext;
+  /** What `[[` and `#` can offer while they are typed. */
+  links?: LinkBridge;
   /**
    * Makes the document readable but not writable.
    *
@@ -154,6 +163,7 @@ export interface SourceEditorHandle {
 export function SourceEditor({
   value,
   onChange,
+  onProperties,
   placeholder,
   showLineNumbers = false,
   extensions,
@@ -166,6 +176,7 @@ export function SourceEditor({
   revealLine,
   onImageFiles,
   slashActions,
+  links,
   readOnly = false,
   spelling,
 }: SourceEditorProps) {
@@ -180,8 +191,12 @@ export function SourceEditor({
   onCursorChangeRef.current = onCursorChange;
   const onImageFilesRef = useRef(onImageFiles);
   onImageFilesRef.current = onImageFiles;
+  const onPropertiesRef = useRef(onProperties);
+  onPropertiesRef.current = onProperties;
   const slashActionsRef = useRef(slashActions);
   slashActionsRef.current = slashActions;
+  const linksRef = useRef(links);
+  linksRef.current = links;
   const spellingRef = useRef(spelling);
   spellingRef.current = spelling;
 
@@ -230,15 +245,24 @@ export function SourceEditor({
           // editor's whole life while still seeing the current handlers.
           ...(language === "markdown"
             ? {
-                override: [markdownSlashSource(() => slashActionsRef.current ?? {})],
+                override: [
+                  markdownSlashSource(() => slashActionsRef.current ?? {}),
+                  linkCompletionSource(() => linksRef.current),
+                ],
               }
             : {}),
         }),
         EditorState.allowMultipleSelections.of(true),
         EditorView.lineWrapping,
+        // A line of Arabic or Hebrew runs from the right, whatever is around it.
+        EditorView.perLineTextDirection.of(true),
+        EditorView.baseTheme({ ".cm-line": { unicodeBidi: "plaintext" } }),
         ...(showLineNumbers ? [lineNumbers(), highlightActiveLineGutter(), foldGutter()] : []),
         ...(language === "markdown"
-          ? [markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: true })]
+          ? [
+              markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: true }),
+              canvasFolding(),
+            ]
           : []),
         // Accepting a completion has to outrank `defaultKeymap`, which binds
         // both of these to something else and silently won the race.
@@ -276,6 +300,20 @@ export function SourceEditor({
             // markdown itself, so the read-only state would never see it.
             if (view.state.readOnly) return false;
 
+            const range = view.state.selection.main;
+            const pasted = onPropertiesRef.current
+              ? pastedProperties(
+                  event.clipboardData?.getData("text/plain") ?? "",
+                  view.state.sliceDoc(0, range.from),
+                )
+              : null;
+            if (pasted) {
+              event.preventDefault();
+              onPropertiesRef.current?.(pasted.found);
+              view.dispatch(view.state.replaceSelection(pasted.body), { userEvent: "input.paste" });
+              return true;
+            }
+
             const files = imagesFrom(event.clipboardData);
             if (files.length === 0 || !onImageFilesRef.current) return false;
 
@@ -299,7 +337,11 @@ export function SourceEditor({
             return true;
           },
         }),
-        EditorView.contentAttributes.of({ "aria-label": ariaLabel }),
+        EditorView.contentAttributes.of({
+          "aria-label": ariaLabel,
+          // Tab indents here, which traps anyone moving by keyboard unless told.
+          "aria-description": "Tab indents. Press Escape, then Tab, to leave the text.",
+        }),
         // Prose only: the diagram studio's plain-text editor is code.
         ...(language === "markdown"
           ? [

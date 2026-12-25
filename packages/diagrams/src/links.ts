@@ -48,7 +48,14 @@ export function extractDiagramLinks(code: string): LinkedDiagram {
 
   const rewritten = code.replace(
     WIKILINK_RE,
-    (whole, rawTarget: string, rawAnchor?: string, rawAlias?: string) => {
+    (
+      whole,
+      rawTarget: string,
+      rawAnchor: string | undefined,
+      rawAlias: string | undefined,
+      at: number,
+    ) => {
+      if (isShape(code, at)) return whole;
       const target = rawTarget.trim();
       if (!target) return whole;
 
@@ -64,10 +71,16 @@ export function extractDiagramLinks(code: string): LinkedDiagram {
   return { code: rewritten, links };
 }
 
-/** True when this diagram has nothing to link to, which is most of them. */
+/** `B[[Clean]]` is mermaid's box with double sides: brackets straight after an id, outside quotes. */
+function isShape(code: string, at: number): boolean {
+  if (!/[\w-]/.test(code[at - 1] ?? "")) return false;
+  const line = code.slice(code.lastIndexOf("\n", at - 1) + 1, at);
+  return (line.match(/"/g)?.length ?? 0) % 2 === 0;
+}
+
+/** Whether any box in this diagram is a note; most have none. */
 export function hasDiagramLinks(code: string): boolean {
-  WIKILINK_RE.lastIndex = 0;
-  return WIKILINK_RE.test(code);
+  return [...code.matchAll(WIKILINK_RE)].some((match) => !isShape(code, match.index));
 }
 
 /**

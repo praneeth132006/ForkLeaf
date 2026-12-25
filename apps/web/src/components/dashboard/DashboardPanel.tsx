@@ -1,5 +1,7 @@
 "use client";
 
+import { tabKeys, tabStop } from "@/lib/tab-keys";
+import { gently } from "@/lib/scroll-motion";
 import {
   useCallback,
   useMemo,
@@ -216,7 +218,7 @@ export function DashboardPanel({
     setTag(null);
     setQuery("");
     setVisible(PAGE_SIZE);
-    indexRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    indexRef.current?.scrollIntoView({ behavior: gently(), block: "start" });
   }, []);
 
   const browseFolder = useCallback((next: string | null) => {
@@ -233,9 +235,9 @@ export function DashboardPanel({
   // the editor rather than leaving the person on the dashboard to find it.
   const connect = useCallback(
     async (workspace: Workspace) => {
-      await library.addWorkspace(workspace, { refresh: false });
+      const connected = await library.addWorkspace(workspace, { refresh: false });
       track("repo_connected");
-      router.push(`/editor?ws=${encodeURIComponent(workspace.id)}`);
+      router.push(`/editor?ws=${encodeURIComponent(connected.id)}`);
     },
     [library, router],
   );
@@ -376,9 +378,13 @@ export function DashboardPanel({
             hint={coverage(library.totals.read, library.totals.notes)}
           />
           <Stat
-            label="Waiting to push"
-            value={library.totals.pending.toLocaleString()}
-            hint={library.totals.pending === 0 ? "Everything is pushed" : "Opens in the editor"}
+            label="Not backed up"
+            value={library.totals.unbacked.toLocaleString()}
+            hint={
+              library.totals.unbacked === 0
+                ? "Everything is on GitHub"
+                : "Saved on this device only"
+            }
           />
         </section>
 
@@ -413,7 +419,7 @@ export function DashboardPanel({
                         {slice.workspace.name}
                       </span>
                       {slice.workspace.isLocal && (
-                        <span className="shrink-0 rounded bg-[var(--fl-elevated)] px-1.5 py-0.5 text-[10.5px] uppercase tracking-wide text-[var(--fl-muted)]">
+                        <span className="shrink-0 rounded bg-[var(--fl-elevated)] px-1.5 py-0.5 text-[11px] uppercase tracking-wide text-[var(--fl-muted)]">
                           this device
                         </span>
                       )}
@@ -611,6 +617,7 @@ export function DashboardPanel({
             <div className="flex flex-wrap items-center gap-2">
               <div
                 role="tablist"
+                onKeyDown={tabKeys}
                 aria-label="How to show the notes"
                 className="flex shrink-0 rounded-lg border border-[var(--fl-border)] p-0.5"
               >
@@ -620,6 +627,7 @@ export function DashboardPanel({
                     type="button"
                     role="tab"
                     aria-selected={view === option.value}
+                    tabIndex={tabStop(view === option.value)}
                     title={option.hint}
                     onClick={() => chooseView(option.value)}
                     className={`rounded-[6px] px-2.5 py-1 text-[12.5px] font-medium transition-colors ${

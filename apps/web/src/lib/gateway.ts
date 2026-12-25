@@ -202,6 +202,9 @@ function repoParams(repo: RepoRef): string {
 export class GitHubGateway implements RemoteGateway {
   private readonly workspaces = new Map<string, RepoRef>();
 
+  /** Told when GitHub answers for a repository under a new name. */
+  onRenamed: ((from: RepoRef, to: { owner: string; repo: string }) => void) | null = null;
+
   register(workspace: Workspace): void {
     this.workspaces.set(workspace.id, workspace.repo);
   }
@@ -225,13 +228,25 @@ export class GitHubGateway implements RemoteGateway {
     workspaceId: string,
     known: string | null,
   ): Promise<{ version: string; tree: TreeNode[] } | { version: string; unchanged: true }> {
+    const asked = this.resolve(workspaceId);
     const answer = await call<
-      { version: string; packed: PackedTree } | { version: string; unchanged: true }
-    >(
-      `/api/gh/tree?${repoParams(this.resolve(workspaceId))}&packed=1${known ? `&known=${known}` : ""}`,
-    );
+      ({ version: string; packed: PackedTree } | { version: string; unchanged: true }) & {
+        renamed?: { owner: string; repo: string };
+      }
+    >(`/api/gh/tree?${repoParams(asked)}&packed=1${known ? `&known=${known}` : ""}`);
+
+    // Once per rename: a second answer to the old name finds it already gone.
+    if (answer.renamed && this.workspaces.get(workspaceId) === asked) {
+      for (const [id, repo] of this.workspaces) {
+        if (repo.owner === asked.owner && repo.repo === asked.repo) {
+          this.workspaces.set(id, { ...repo, ...answer.renamed });
+        }
+      }
+      this.onRenamed?.(asked, answer.renamed);
+    }
+
     return "unchanged" in answer
-      ? answer
+      ? { version: answer.version, unchanged: true }
       : { version: answer.version, tree: unpackTree(answer.packed) };
   }
 
@@ -254,6 +269,15 @@ export class GitHubGateway implements RemoteGateway {
       `/api/gh/file?${params}`,
     );
     return file;
+  }
+
+  async readBlobs(workspaceId: string, shas: readonly string[]): Promise<Record<string, string>> {
+    const { owner, repo, branch, directory } = this.resolve(workspaceId);
+    const { texts } = await call<{ texts: Record<string, string> }>("/api/gh/notes", {
+      method: "POST",
+      body: JSON.stringify({ owner, repo, branch, dir: directory, shas }),
+    });
+    return texts;
   }
 
   async commit(input: RemoteCommitInput): Promise<RemoteCommitResult> {
@@ -915,6 +939,11 @@ export interface LinkPreviewResult {
  */
 export async function previewLink(url: string): Promise<LinkPreviewResult> {
   return call(`/api/link-preview?url=${encodeURIComponent(url)}`, { timeoutMs: 8_000 });
+}
+
+/** One reference as BibTeX, found by its DOI. */
+export async function lookUpReference(doi: string): Promise<{ bibtex: string }> {
+  return call(`/api/reference?doi=${encodeURIComponent(doi)}`, { timeoutMs: 15_000 });
 }
 
 // ─── Books ──────────────────────────────────────────────────────────────────

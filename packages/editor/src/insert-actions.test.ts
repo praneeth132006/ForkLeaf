@@ -177,6 +177,14 @@ describe("runSourceAction", () => {
     expect(String(calls[0]?.args[0])).toContain("| --- |");
   });
 
+  it("keeps the selected words when it adds something, and fences them as code", () => {
+    const { handle, calls } = fakeHandle("Green tea");
+    runSourceAction(handle, "table");
+    expect(String(calls[0]?.args[0])).toMatch(/^Green tea\n\n\|[^]*\n\n$/);
+    runSourceAction(handle, "code");
+    expect(calls[1]?.args[0]).toBe("```\nGreen tea\n```\n");
+  });
+
   it("hands images and links to the app, which knows where files go", () => {
     const { handle, calls } = fakeHandle();
     let asked = "";

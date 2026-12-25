@@ -79,11 +79,36 @@ export function worthChecking(word: string): boolean {
   if (word.length < 2 || word.length > 40) return false;
   const letters = word.replace(/['’]/g, "");
   if (letters.length < 2) return false;
+  // The dictionary is English. It has nothing to say about другой or 言葉.
+  if (!/^[\p{Script=Latin}\p{M}]+$/u.test(letters)) return false;
   // ALL CAPS
   if (letters === letters.toUpperCase() && letters !== letters.toLowerCase()) return false;
   // A capital anywhere but the start: camelCase, iPhone, McDonald, GitHub.
   if (/\p{Lu}/u.test(letters.slice(1))) return false;
   return true;
+}
+
+/**
+ * Whether a run of words is in some other language that uses these letters.
+ *
+ * Spanish and German are mostly "misspelt" English, and a page of red says
+ * nothing except that the checker cannot read it. A person writing English
+ * gets one word in ten wrong on a bad day, not every other one.
+ */
+export function looksForeign(
+  words: readonly { word: string }[],
+  check: SpellBridge["check"],
+  /** The note as a whole is in another language, so a short line probably is. */
+  inForeignNote = false,
+): boolean {
+  let right = 0;
+  let wrong = 0;
+  for (const word of new Set(words.map((entry) => entry.word))) {
+    const answer = check(word);
+    if (answer === true) right += 1;
+    else if (answer === false) wrong += 1;
+  }
+  return inForeignNote ? wrong >= right : wrong >= 4 && wrong > right;
 }
 
 /** Spans of `text` that are code, links, addresses and the like. */

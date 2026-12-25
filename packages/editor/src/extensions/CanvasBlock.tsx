@@ -1,10 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Node, mergeAttributes } from "@tiptap/core";
 import { ReactNodeViewRenderer, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
-import { emptyCanvas, parseCanvas, serializeCanvas, type Canvas } from "@forkleaf/markdown-engine";
+import {
+  checkArgument,
+  emptyCanvas,
+  parseCanvas,
+  readArgumentBoard,
+  serializeCanvas,
+  type Canvas,
+} from "@forkleaf/markdown-engine";
 import { CanvasBoard, type CanvasNoteChoice } from "../canvas/CanvasBoard";
+import { Modal } from "../ui/Modal";
+import { noteLines } from "../note-lines";
 
 /**
  * A canvas drawn in the note, where it was inserted.
@@ -39,7 +49,8 @@ declare module "@tiptap/core" {
   }
 }
 
-const SAVE_DELAY = 400;
+const sizeButton =
+  "rounded-lg border border-[var(--fl-border)] px-2.5 py-1 text-[12.5px] text-[var(--fl-text)] hover:bg-[var(--fl-elevated)]";
 
 function CanvasNodeView({ node, updateAttributes, editor, extension, selected }: NodeViewProps) {
   const json = (node.attrs.json as string) ?? "";
@@ -47,6 +58,23 @@ function CanvasNodeView({ node, updateAttributes, editor, extension, selected }:
   const parsed = useMemo(() => parseCanvas(json), [json]);
 
   const [tall, setTall] = useState(false);
+  const [maximised, setMaximised] = useState(false);
+  /**
+   * The board is drawn into an element of its own, which is moved between the
+   * note and the full window. Drawing it afresh in each place would lose the
+   * selection, the undo steps and whatever was being typed.
+   */
+  const [host] = useState(() => {
+    const element = document.createElement("div");
+    element.className = "flex min-h-0 flex-1 flex-col";
+    return element;
+  });
+  const slot = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (element && host.parentNode !== element) element.appendChild(host);
+    },
+    [host],
+  );
   const [notes, setNotes] = useState<readonly CanvasNoteChoice[]>([]);
   /**
    * Remounts the board when the block's text changes from outside — undo, a
@@ -55,7 +83,6 @@ function CanvasNodeView({ node, updateAttributes, editor, extension, selected }:
    */
   const [generation, setGeneration] = useState(0);
   const written = useRef(json);
-  const pending = useRef<number | null>(null);
 
   useEffect(() => {
     if (json !== written.current) {
@@ -76,27 +103,101 @@ function CanvasNodeView({ node, updateAttributes, editor, extension, selected }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(
-    () => () => {
-      if (pending.current !== null) window.clearTimeout(pending.current);
-    },
-    [],
-  );
+  /** The board as last changed, until it is written into the note. */
+  const unsaved = useRef<Canvas | null>(null);
+  /** A finger or the mouse is down on the board: the change is still being made. */
+  const held = useRef(false);
 
+  const save = () => {
+    const canvas = unsaved.current;
+    if (!canvas) return;
+    unsaved.current = null;
+    const text = serializeCanvas(canvas).replace(/\n$/, "");
+    written.current = text;
+    updateAttributes({ json: text });
+  };
+  const saveRef = useRef(save);
+  useEffect(() => {
+    saveRef.current = save;
+  });
+
+  // Written at once, not after a pause: switching view or opening another note
+  // inside the pause threw the change away. Only a drag waits, for its end.
   const onChange = (canvas: Canvas) => {
-    if (pending.current !== null) window.clearTimeout(pending.current);
-    pending.current = window.setTimeout(() => {
-      pending.current = null;
-      const text = serializeCanvas(canvas).replace(/\n$/, "");
-      written.current = text;
-      updateAttributes({ json: text });
-    }, SAVE_DELAY);
+    unsaved.current = canvas;
+    if (!held.current) queueMicrotask(() => saveRef.current());
   };
 
+  useEffect(() => {
+    const press = () => {
+      held.current = true;
+    };
+    const release = () => {
+      if (!held.current) return;
+      held.current = false;
+      saveRef.current();
+    };
+    host.addEventListener("pointerdown", press, true);
+    // A key is a change of its own, also when the release was never heard.
+    host.addEventListener("keydown", release, true);
+    window.addEventListener("pointerup", release);
+    window.addEventListener("pointercancel", release);
+    window.addEventListener("blur", release);
+    return () => {
+      host.removeEventListener("pointerdown", press, true);
+      host.removeEventListener("keydown", release, true);
+      window.removeEventListener("pointerup", release);
+      window.removeEventListener("pointercancel", release);
+      window.removeEventListener("blur", release);
+    };
+  }, [host]);
+
   const count = parsed.canvas.nodes.length;
+  const argument = useMemo(() => readArgumentBoard(parsed.canvas), [parsed]);
+  const isArgument = argument !== null;
+
+  // The note's own words, to hold the map against. Read again a moment after
+  // typing stops, and only where there is an argument to compare.
+  const [lines, setLines] = useState(() => (isArgument ? noteLines(editor.state.doc) : []));
+  useEffect(() => {
+    if (!isArgument) return;
+    let timer = setTimeout(() => setLines(noteLines(editor.state.doc)), 0);
+    const later = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setLines(noteLines(editor.state.doc)), 700);
+    };
+    editor.on("update", later);
+    return () => {
+      clearTimeout(timer);
+      editor.off("update", later);
+    };
+  }, [editor, isArgument]);
+  const check = useMemo(
+    () => (argument && lines.length > 0 ? checkArgument(argument, lines) : undefined),
+    [argument, lines],
+  );
+  const showInNote = (id: string) => {
+    // Read afresh: a line may have moved since the last pause in typing.
+    const now = noteLines(editor.state.doc);
+    const line = argument && now[checkArgument(argument, now).found.get(id) ?? -1];
+    if (!line) return;
+    setMaximised(false);
+    // After the full window has closed and given the focus back.
+    setTimeout(() => {
+      if (editor.isDestroyed) return;
+      editor.chain().focus().setTextSelection({ from: line.from, to: line.to }).run();
+      const { node: at } = editor.view.domAtPos(line.from);
+      (at instanceof Element ? at : at.parentElement)?.scrollIntoView?.({ block: "center" });
+    }, 60);
+  };
+  const name = isArgument ? "Argument map" : "Canvas";
 
   return (
-    <NodeViewWrapper className="fl-canvas-node my-5" data-type="canvas" contentEditable={false}>
+    <NodeViewWrapper
+      className="fl-canvas-node my-5 font-sans"
+      data-type="canvas"
+      contentEditable={false}
+    >
       <div
         className={`rounded-xl border bg-[var(--fl-surface)] p-2 transition-colors ${
           selected ? "border-[var(--fl-accent)]" : "border-[var(--fl-border)]"
@@ -109,7 +210,7 @@ function CanvasNodeView({ node, updateAttributes, editor, extension, selected }:
           title="Drag to move the canvas in the note"
         >
           <span aria-hidden="true">⠿</span>
-          <span>Canvas</span>
+          <span>{name}</span>
           <span className="normal-case tracking-normal">
             · {count} {count === 1 ? "item" : "items"}
           </span>
@@ -122,25 +223,74 @@ function CanvasNodeView({ node, updateAttributes, editor, extension, selected }:
             </p>
           </div>
         ) : (
-          <CanvasBoard
-            key={generation}
-            initial={parsed.canvas}
-            onChange={onChange}
-            notes={notes}
-            {...(bridge?.openNote ? { onOpenNote: bridge.openNote } : {})}
-            wheel="page"
-            readOnly={!editor.isEditable}
-            viewportClassName={tall ? "h-[75vh] min-h-[420px]" : "h-[380px]"}
-            status={
-              <button
-                type="button"
-                onClick={() => setTall((value) => !value)}
-                className="mr-1 rounded-lg border border-[var(--fl-border)] px-2.5 py-1 text-[12.5px] text-[var(--fl-text)] hover:bg-[var(--fl-elevated)]"
+          <>
+            {maximised ? (
+              <p className="px-1 pb-1 text-[13px] text-[var(--fl-muted)]">
+                Open in the full window.
+              </p>
+            ) : (
+              <div ref={slot} className="flex flex-col" />
+            )}
+            {maximised && (
+              <Modal
+                title={name}
+                subtitle="Changes are kept in the note"
+                onClose={() => setMaximised(false)}
+                fullScreen
               >
-                {tall ? "Smaller" : "Taller"}
-              </button>
-            }
-          />
+                <div ref={slot} className="flex min-h-0 flex-1 flex-col p-3" />
+              </Modal>
+            )}
+            {createPortal(
+              <CanvasBoard
+                key={generation}
+                initial={parsed.canvas}
+                onChange={onChange}
+                notes={notes}
+                {...(bridge?.openNote
+                  ? {
+                      onOpenNote: (path: string) => {
+                        setMaximised(false);
+                        bridge.openNote?.(path);
+                      },
+                    }
+                  : {})}
+                wheel={maximised ? "pan" : "page"}
+                readOnly={!editor.isEditable}
+                {...(check ? { check, onFind: showInNote } : {})}
+                viewportClassName={
+                  maximised
+                    ? "min-h-0 flex-1"
+                    : tall
+                      ? "h-[75vh] min-h-[420px]"
+                      : isArgument
+                        ? "h-[460px]"
+                        : "h-[380px]"
+                }
+                status={
+                  <>
+                    {!maximised && (
+                      <button
+                        type="button"
+                        onClick={() => setTall((value) => !value)}
+                        className={sizeButton}
+                      >
+                        {tall ? "Smaller" : "Taller"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setMaximised((value) => !value)}
+                      className={sizeButton}
+                    >
+                      {maximised ? "Back to the note" : "Full window"}
+                    </button>
+                  </>
+                }
+              />,
+              host,
+            )}
+          </>
         )}
       </div>
     </NodeViewWrapper>

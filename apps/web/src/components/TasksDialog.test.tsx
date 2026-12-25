@@ -28,6 +28,19 @@ function open(over: Partial<React.ComponentProps<typeof TasksDialog>> = {}) {
 }
 
 describe("TasksDialog", () => {
+  it("narrows the list to one person", async () => {
+    open({
+      loadNotes: async () => [
+        { path: "a.md", title: "A", content: "- [ ] write @ada\n- [ ] review @bo" },
+      ],
+    });
+    fireEvent.change(await screen.findByRole("combobox", { name: "Whose to-dos" }), {
+      target: { value: "ada" },
+    });
+    expect(screen.getByText("write @ada")).toBeTruthy();
+    expect(screen.queryByText("review @bo")).toBeNull();
+  });
+
   it("lists open to-dos, overdue first, and counts them", async () => {
     open();
     expect(await screen.findByText("file taxes 📅 2026-09-01")).toBeTruthy();
@@ -69,5 +82,37 @@ describe("TasksDialog", () => {
   it("explains the syntax when there is nothing to do", async () => {
     open({ loadNotes: vi.fn(async () => []) });
     expect(await screen.findByText("Nothing left to do.")).toBeTruthy();
+  });
+});
+
+describe("moving a to-do", () => {
+  const load = async () => [
+    { path: "a.md", title: "A", content: "- [ ] write @ada by 14 Sep\n- [ ] review @bo" },
+  ];
+
+  it("puts it off, or gives it to someone, by rewriting its line", async () => {
+    const onReword = vi.fn(async () => true);
+    open({ loadNotes: load, onReword });
+    const pick = await screen.findByLabelText("Move or give away: write @ada by 14 Sep");
+    fireEvent.change(pick, { target: { value: "day:2026-09-19" } });
+    expect(onReword).toHaveBeenLastCalledWith(
+      "a.md",
+      expect.objectContaining({ line: 0 }),
+      "write @ada 📅 2026-09-19",
+    );
+    fireEvent.change(pick, { target: { value: "to:bo" } });
+    expect(onReword).toHaveBeenLastCalledWith("a.md", expect.anything(), "write @bo by 14 Sep");
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it("writes a status note for the person chosen", async () => {
+    const onStatus = vi.fn();
+    open({ loadNotes: load, onStatus });
+    fireEvent.change(await screen.findByLabelText("Whose to-dos"), { target: { value: "bo" } });
+    fireEvent.click(screen.getByRole("button", { name: "Write a status note" }));
+    expect(onStatus).toHaveBeenCalledWith(
+      "2026-09-12 Status @bo",
+      expect.stringContaining("1 open, 0 overdue, 0 done."),
+    );
   });
 });

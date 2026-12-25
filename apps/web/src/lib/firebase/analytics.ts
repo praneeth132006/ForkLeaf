@@ -1,6 +1,7 @@
 "use client";
 
 import { initializeAnalytics, isSupported, logEvent, type Analytics } from "firebase/analytics";
+import { analyticsAllowed } from "@/lib/analytics-consent";
 import { publicUrl } from "@/lib/analytics-privacy";
 import { firebaseApp } from "./client";
 import { postHogCapture } from "@/lib/posthog";
@@ -66,6 +67,9 @@ export type ForkLeafEvent =
  * action, so this swallows its own errors.
  */
 export function track(event: ForkLeafEvent, params?: Record<string, unknown>): void {
+  // Not even loaded until the visitor has agreed.
+  if (!analyticsAllowed()) return;
+
   // Both sinks from the one call. A second analytics system with its own call
   // sites would drift from this one within a month, and half the events would
   // end up in only one of them.

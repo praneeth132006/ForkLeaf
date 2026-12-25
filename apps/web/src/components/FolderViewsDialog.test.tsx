@@ -167,6 +167,32 @@ describe("FolderViewsDialog — table", () => {
     expect(screen.getByRole("button", { name: "owner" })).toBeTruthy();
   });
 
+  it("draws a long table a part at a time", async () => {
+    const many = Array.from({ length: 250 }, (_, i) => ({
+      path: `work/${i}.md`,
+      title: `Note ${String(i).padStart(3, "0")}`,
+      frontmatter: { status: "Doing" },
+    }));
+    open({ initialView: "table", loadNotes: vi.fn(async () => many) });
+    await screen.findByText("Note 000");
+    expect(screen.queryByText("Note 100")).toBeNull();
+    // By text: finding a button by name reads every row's label, which is slow.
+    fireEvent.click(screen.getByText("Show more (150 left)"));
+    expect(screen.getByText("Note 199")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Filter rows"), {
+      target: { value: "note 249" },
+    });
+    expect(screen.getByText("Note 249")).toBeTruthy();
+  });
+
+  it("can take the whole window", async () => {
+    open();
+    const button = await screen.findByRole("button", { name: "Full window" });
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("dialog").className).not.toContain("max-w-3xl");
+  });
+
   it("opens a note from its title", async () => {
     const props = open({ initialView: "table" });
     fireEvent.click(await screen.findByRole("button", { name: "Idea" }));

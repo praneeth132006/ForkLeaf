@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { judgeAnswer, type Verdict } from "@forkleaf/editor";
 import { Dialog } from "@/components/Dialog";
+import { HiddenPicture } from "@/components/HiddenPicture";
+import { ShowMore, useShown } from "@/components/ShowMore";
 import { suggestCards } from "@/lib/flashcard-suggestions";
 import {
   NEW_PER_SESSION,
@@ -87,6 +89,8 @@ export interface FlashcardsDialogProps {
    * which says why.
    */
   autoStart?: "all" | string | null;
+  /** Where a picture written in a note can be loaded from. */
+  resolvePicture?: (path: string, src: string) => string;
   /** For tests; defaults to the clock. */
   now?: Date;
 }
@@ -148,7 +152,9 @@ export function FlashcardsDialog({
   onImportDeck,
   autoStart = null,
   now,
+  resolvePicture,
 }: FlashcardsDialogProps) {
+  const [decksShown, moreDecks] = useShown("decks", 50);
   const today = dateStamp(now ?? new Date());
   const [load, setLoad] = useState<Load>({ kind: "reading" });
   const [schedule, setSchedule] = useState<Schedule>(new Map());
@@ -628,6 +634,14 @@ export function FlashcardsDialog({
                         : "border-[var(--fl-border)]"
                   } ${!revealed && !typing ? "cursor-pointer" : ""}`}
                 >
+                  {card.picture && resolvePicture && (
+                    <HiddenPicture
+                      src={resolvePicture(card.path, card.picture.src)}
+                      alt={card.picture.alt}
+                      box={card.picture.box}
+                      revealed={revealed}
+                    />
+                  )}
                   <p className="whitespace-pre-line text-[18px] font-medium text-[var(--fl-text)]">
                     {card.question}
                   </p>
@@ -1054,7 +1068,7 @@ export function FlashcardsDialog({
                   Every note with cards in it is a deck.
                 </p>
                 <ul className="mt-2 divide-y divide-[var(--fl-border)]">
-                  {decks.map((each) => {
+                  {decks.slice(0, decksShown).map((each) => {
                     const deckDue = dueCards(each.cards, schedule, today, NEW_PER_SESSION).length;
                     return (
                       <li key={each.path} className="flex items-center gap-2 py-2">
@@ -1096,6 +1110,7 @@ export function FlashcardsDialog({
                     );
                   })}
                 </ul>
+                <ShowMore shown={decksShown} total={decks.length} onMore={moreDecks} what="decks" />
               </div>
             )}
           </>

@@ -129,3 +129,10 @@ describe("markLinkedNodes", () => {
     expect(root.querySelector("[data-fl-note]")).toBeNull();
   });
 });
+
+it("knows a double-sided box from a link", () => {
+  const shape = "flowchart TD\n  A[Start] --> B[[Clean]]";
+  expect(extractDiagramLinks(shape)).toEqual({ code: shape, links: [] });
+  expect(hasDiagramLinks(shape)).toBe(false);
+  expect(hasDiagramLinks('flowchart TD\n  A["see x[[Clean]]"]')).toBe(true);
+});

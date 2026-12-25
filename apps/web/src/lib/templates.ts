@@ -4,8 +4,8 @@ import type { NoteFrontmatter } from "@forkleaf/types";
 /**
  * Note templates, and the note for today.
  *
- * A template is an ordinary markdown file in `templates/` — no settings page,
- * no hidden store. It is in the repository, so it syncs to every device, it
+ * A template is an ordinary markdown file in `templates/`, or the folder chosen
+ * in Settings — no hidden store. It is in the repository, so it syncs to every device, it
  * has history, and anybody can edit one with any tool. The placeholders are the
  * `{{date}}` spelling most note tools already share.
  *
@@ -13,9 +13,30 @@ import type { NoteFrontmatter } from "@forkleaf/types";
  * `templates/daily.md` when there is one.
  */
 
-export const TEMPLATE_FOLDER = "templates";
-export const JOURNAL_FOLDER = "journal";
-export const DAILY_TEMPLATE = `${TEMPLATE_FOLDER}/daily.md`;
+const FOLDERS = { templates: "templates", journal: "journal" };
+const folderKey = (which: keyof typeof FOLDERS) => `forkleaf:folder:${which}`;
+
+/** The folder chosen in Settings. Notebooks from other apps have their own. */
+function noteFolder(which: keyof typeof FOLDERS): string {
+  try {
+    return window.localStorage.getItem(folderKey(which)) || FOLDERS[which];
+  } catch {
+    // No window on the server, or storage blocked: the usual folder.
+    return FOLDERS[which];
+  }
+}
+
+export function setNoteFolder(which: keyof typeof FOLDERS, folder: string): void {
+  try {
+    window.localStorage.setItem(folderKey(which), folder.replace(/^\/+|\/+$/g, ""));
+  } catch {
+    // Blocked storage: the usual folder stays.
+  }
+}
+
+export const templateFolder = () => noteFolder("templates");
+export const journalFolder = () => noteFolder("journal");
+export const dailyTemplate = () => `${templateFolder()}/daily.md`;
 
 export interface Template {
   path: string;
@@ -24,7 +45,7 @@ export interface Template {
 }
 
 export function isTemplatePath(path: string): boolean {
-  return path.startsWith(`${TEMPLATE_FOLDER}/`);
+  return path.startsWith(`${templateFolder()}/`);
 }
 
 export function templatesIn(paths: readonly string[]): Template[] {
@@ -48,7 +69,7 @@ function shiftDays(now: Date, days: number): Date {
 }
 
 export function dailyNotePath(now: Date): string {
-  return `${JOURNAL_FOLDER}/${dateStamp(now)}.md`;
+  return `${journalFolder()}/${dateStamp(now)}.md`;
 }
 
 /**
@@ -87,7 +108,46 @@ export function noteFromTemplate(
   const frontmatter = Object.fromEntries(
     Object.entries(parsed.frontmatter).filter(([key]) => !OWN_FIELDS.includes(key)),
   );
-  return { content: parsed.content.replace(/^\n+/, ""), frontmatter };
+  // A note saved as a template before it was cleaned still opens with its own
+  // name and last week's ticks.
+  const own = /\{\{\s*title\s*\}\}/.test(raw) ? null : parseDocument(raw).frontmatter.title;
+  const content = untick(parsed.content)
+    .replace(/^\n+/, "")
+    .replace(/^#[ \t]+(.+)$/m, (whole, heading: string) =>
+      typeof own === "string" && heading.trim() === own.trim() ? `# ${values.title}` : whole,
+    );
+  return { content, frontmatter };
+}
+
+/** Every box open again, and without the day it was ticked. */
+function untick(content: string): string {
+  return content.replace(
+    /^((?:\s*>)*\s*(?:[-*+]|\d+[.)])\s+\[)[xX](\]\s.*)$/gm,
+    (_, open: string, rest: string) => `${open} ${rest.replace(/\s*✅\s*\d{4}-\d{2}-\d{2}/u, "")}`,
+  );
+}
+
+/**
+ * A finished note as a template: its shape, without what was particular to it.
+ *
+ * The title becomes `{{title}}`, ticked boxes are opened, and due dates go —
+ * they were that week's. Today's date, where it stands alone, fills itself in.
+ */
+export function templateFromNote(content: string, title: string, now: Date): string {
+  const today = dateStamp(now);
+  let named = false;
+  return untick(content)
+    .split("\n")
+    .map((line) => {
+      if (!named && /^#\s/.test(line)) {
+        named = true;
+        if (line.slice(1).trim() === title.trim()) return "# {{title}}";
+      }
+      return line
+        .replace(/\s*(?:📅|\bdue:)\s*\d{4}-\d{2}-\d{2}/gu, "")
+        .replaceAll(today, "{{date}}");
+    })
+    .join("\n");
 }
 
 /** Today's note when nobody has written a `templates/daily.md`. */

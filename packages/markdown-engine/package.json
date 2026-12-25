@@ -15,6 +15,7 @@
   "dependencies": {
     "@forkleaf/types": "workspace:*",
     "github-slugger": "^2.0.0",
+    "katex": "^0.19.1",
     "lowlight": "^3.3.0",
     "mdast-util-to-string": "^4.0.0",
     "rehype-highlight": "^7.0.2",

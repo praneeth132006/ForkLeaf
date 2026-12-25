@@ -1,3 +1,4 @@
+import { ComposingGuard } from "@/components/ComposingGuard";
 import type { Metadata } from "next";
 import { Instrument_Sans, Instrument_Serif, JetBrains_Mono, Newsreader } from "next/font/google";
 import { THEME_INIT_SCRIPT } from "@/hooks/useTheme";
@@ -130,6 +131,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="flex min-h-full flex-col bg-[var(--fl-bg)] font-sans text-[var(--fl-text)]">
         {children}
         <Analytics />
+        <ComposingGuard />
       </body>
     </html>
   );

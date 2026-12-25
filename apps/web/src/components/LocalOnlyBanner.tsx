@@ -49,8 +49,8 @@ export function LocalOnlyBanner({ githubAvailable, onSignIn, onLearnMore }: Loca
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[var(--fl-border)] bg-[var(--fl-elevated)] px-4 py-2.5 text-[13px]">
-      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--fl-warn)]/20 text-[var(--fl-warn)]">
+    <div className="flex items-center gap-x-2 border-b border-[var(--fl-border)] bg-[var(--fl-elevated)] px-3 py-1 text-[12.5px]">
+      <span className="hidden h-5 w-5 shrink-0 items-center justify-center rounded-full sm:flex bg-[var(--fl-warn)]/20 text-[var(--fl-warn)]">
         <svg
           viewBox="0 0 16 16"
           className="h-3 w-3"
@@ -63,39 +63,32 @@ export function LocalOnlyBanner({ githubAvailable, onSignIn, onLearnMore }: Loca
         </svg>
       </span>
 
-      {/* `flex-1 min-w-0` alone let the paragraph shrink to almost nothing
-          once the buttons had taken their width, so on a phone this banner
-          rendered one word per line down the whole screen. On a narrow screen
-          the sentence takes the row and the buttons wrap underneath it.
-
-          The second sentence is `sm` and up. On a phone the three lines of
-          explanation plus two buttons came to 146px — a fifth of the screen,
-          above the document, spent on a notice rather than on the note. The
-          part that carries the warning is the first sentence; the rest is
-          what "How it works" is for, and it is one tap away. */}
-      <p className="w-full min-w-0 text-[var(--fl-text)] sm:w-auto sm:flex-1">
-        <strong className="font-semibold">These notes are only on this device.</strong>{" "}
-        <span className="hidden text-[var(--fl-muted)] sm:inline">
+      {/* One line at every width. This is a notice above somebody's writing,
+          and on a phone it used to take a fifth of the screen; "How it works"
+          and signing in say the rest. */}
+      <p className="min-w-0 flex-1 truncate text-[var(--fl-text)]">
+        <strong className="font-semibold">Only on this device, not backed up.</strong>{" "}
+        <span className="hidden text-[var(--fl-muted)] lg:inline">
           {githubAvailable
             ? "Sign in with GitHub to back them up to a private repository and sync across machines."
             : "GitHub sign-in is not configured on this deployment, so nothing will be backed up."}
         </span>
       </p>
 
-      <div className="flex w-full shrink-0 items-center gap-1.5 sm:w-auto">
+      <div className="flex shrink-0 items-center gap-1">
         {githubAvailable && (
           <button
             type="button"
             onClick={onSignIn}
-            className="rounded-lg bg-[var(--fl-accent)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--fl-accent-contrast)] transition-colors hover:bg-[var(--fl-accent-hover)]"
+            className="rounded-lg bg-[var(--fl-accent)] px-2.5 py-1 text-[12.5px] font-semibold text-[var(--fl-accent-contrast)] transition-colors hover:bg-[var(--fl-accent-hover)]"
           >
-            Connect GitHub
+            Connect <span className="max-sm:hidden">GitHub</span>
           </button>
         )}
         <button
           type="button"
           onClick={onLearnMore}
-          className="rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--fl-muted)] transition-colors hover:text-[var(--fl-text)]"
+          className="hidden rounded-lg px-2.5 py-1 text-[12.5px] font-medium text-[var(--fl-muted)] sm:block transition-colors hover:text-[var(--fl-text)]"
         >
           How it works
         </button>

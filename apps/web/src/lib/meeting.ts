@@ -1,3 +1,5 @@
+import { readDue, type DueContext } from "@/lib/due-date";
+import { findTasks } from "@/lib/tasks";
 import { dateStamp } from "@/lib/templates";
 
 /**
@@ -89,7 +91,7 @@ export function withoutSummary(content: string): string {
   return [...lines.slice(0, range.start), ...lines.slice(range.end)].join("\n");
 }
 
-export function extractMeeting(content: string): MeetingItems {
+export function extractMeeting(content: string, context: DueContext = {}): MeetingItems {
   const decisions: string[] = [];
   const actions: ActionItem[] = [];
   const questions: string[] = [];
@@ -136,7 +138,7 @@ export function extractMeeting(content: string): MeetingItems {
         MENTION.exec(body)?.[1] ??
         (ownerWill ? ownerWill[1]! : null) ??
         (labelled && speaker ? speaker[1]! : null);
-      const due = DUE.exec(body)?.[1] ?? null;
+      const due = DUE.exec(body)?.[1] ?? readDue(body, context)?.date ?? null;
       if (labelled || ownerWill || /\b(?:will|to|should|please|can you)\b/i.test(body)) {
         const text = capitalise(clean(body.replace(DUE, "").replace(/\s{2,}/g, " ")));
         if (once("a", text)) actions.push({ text, owner, due });
@@ -192,6 +194,42 @@ export function withMeetingSummary(content: string, items: MeetingItems): string
 }
 
 export const MEETING_FOLDER = "meetings";
+
+/**
+ * The meeting after this one: the same name, and what was left undone last
+ * time. The to-dos move rather than being copied, so the list of open to-dos
+ * does not show each of them twice.
+ */
+export function nextMeeting(
+  last: { title: string; path: string; content: string },
+  now: Date,
+): { title: string; content: string; carried: number; leave: (nextPath: string) => string } {
+  const open = findTasks(last.content).filter((task) => !task.done);
+  const link = (path: string) => `[[${path.replace(/\.mdx?$/i, "")}]]`;
+  const made = meetingNote(last.title.replace(/^\d{4}-\d{2}-\d{2}\s+/, "") || "Meeting", now);
+  const content = made.content.replace(
+    "## Agenda\n",
+    () =>
+      `**Last time:** ${link(last.path)}\n\n` +
+      (open.length > 0
+        ? `## Still open\n\n${open.map((task) => `- [ ] ${task.text}`).join("\n")}\n\n`
+        : "") +
+      "## Agenda\n",
+  );
+  return {
+    title: made.title,
+    content,
+    carried: open.length,
+    leave: (nextPath) => {
+      const lines = last.content.split("\n");
+      for (const task of open)
+        lines[task.line] = lines[task.line]!.replace(/\[ \]\s+(.*)$/, (_, text: string) => {
+          return `${text} → ${link(nextPath)}`;
+        });
+      return lines.join("\n");
+    },
+  };
+}
 
 /** A new meeting note, ready to take notes in. */
 export function meetingNote(title: string, now: Date): { title: string; content: string } {

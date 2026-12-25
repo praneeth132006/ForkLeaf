@@ -24,6 +24,11 @@ import {
 } from "@/lib/gateway";
 import { buildIndex, flattenTree, isMarkdown, orphanedNotes, type IndexEntry } from "@/lib/library";
 import { deriveTitle, extractTags } from "@forkleaf/markdown-engine";
+import {
+  idForRepository,
+  saveRepositoryRename,
+  withRepositoryRenamed,
+} from "@/lib/repository-rename";
 import { LOCAL_WORKSPACE, claimUnowned, ownedBy, visibleWorkspaces } from "@/lib/workspaces";
 
 /**
@@ -205,7 +210,14 @@ export function useLibrary() {
     setState((current) => ({
       ...current,
       workspaces: current.workspaces.map((entry) =>
-        entry.workspace.id === id ? { ...entry, ...updates } : entry,
+        entry.workspace.id === id
+          ? {
+              ...entry,
+              ...updates,
+              // A refresh that began before a rename still carries the old name.
+              ...(updates.entries ? { entries: named(updates.entries, entry.workspace.name) } : {}),
+            }
+          : entry,
       ),
     }));
   }, []);
@@ -221,7 +233,7 @@ export function useLibrary() {
         let sessionKnown = true;
         const session = await fetchSession().catch((): SessionResponse => {
           sessionKnown = false;
-          return { mode: "local", user: null, githubAvailable: false };
+          return { mode: "local", user: null, githubAvailable: true };
         });
         if (cancelled) return;
 
@@ -234,6 +246,23 @@ export function useLibrary() {
           return;
         }
         const gateway = session.mode === "github" ? new GitHubGateway() : new LocalGateway();
+        if (gateway instanceof GitHubGateway) {
+          gateway.onRenamed = (from, to) => {
+            void saveRepositoryRename(db, from, to)
+              .catch(() => {})
+              .then(() => {
+                if (cancelled) return;
+                setState((current) => ({
+                  ...current,
+                  workspaces: current.workspaces.map((slice) => {
+                    const workspace = withRepositoryRenamed(slice.workspace, from, to);
+                    if (workspace === slice.workspace) return slice;
+                    return { ...slice, workspace, entries: named(slice.entries, workspace.name) };
+                  }),
+                }));
+              });
+          };
+        }
         // The engine is created only so the repository can be, and is never
         // started: nothing on the dashboard pushes.
         const notes = new NoteRepository({
@@ -402,15 +431,21 @@ export function useLibrary() {
    * `refresh: false` saves the repository and stops there — for a caller that is
    * about to leave for the editor, which reads the tree itself, and would only
    * be kept waiting on a network pass whose result nobody is left to see.
+   *
+   * Returns the workspace as stored: a repository that was renamed keeps the id
+   * it had, which is not the one its current name spells.
    */
   const addWorkspace = useCallback(
     async (workspace: Workspace, { refresh = true }: { refresh?: boolean } = {}) => {
       const db = dbRef.current;
       const notes = repoRef.current;
       const gateway = gatewayRef.current;
-      if (!db || !notes || !gateway) return;
+      if (!db || !notes || !gateway) return workspace;
 
-      const owned = ownedBy(workspace, state.session?.user?.id ?? null);
+      const id = workspace.isLocal
+        ? workspace.id
+        : idForRepository(workspace.repo, await db.listWorkspaces());
+      const owned = ownedBy({ ...workspace, id }, state.session?.user?.id ?? null);
       await notes.addWorkspace(owned);
       if (gateway instanceof GitHubGateway) gateway.register(owned);
 
@@ -421,18 +456,19 @@ export function useLibrary() {
         ...current,
         needsRepoChoice: false,
         workspaces: sortWorkspaces([
-          ...current.workspaces.filter((entry) => entry.workspace.id !== workspace.id),
+          ...current.workspaces.filter((entry) => entry.workspace.id !== owned.id),
           slice,
         ]),
       }));
 
-      if (!refresh) return;
+      if (!refresh) return owned;
 
       // A repository just connected has nothing cached, so the network pass is
       // the only one that will put anything in it.
       const fresh = await refreshWorkspace(db, gateway, slice);
       forgetNotes(fresh.dropped);
-      patchWorkspace(workspace.id, { entries: fresh.entries, error: fresh.error });
+      patchWorkspace(owned.id, { entries: fresh.entries, error: fresh.error });
+      return owned;
     },
     [patchWorkspace, forgetNotes, state.session?.user?.id],
   );
@@ -515,7 +551,11 @@ export function useLibrary() {
       words: entries.reduce((sum, entry) => sum + entry.words, 0),
       diagrams: entries.reduce((sum, entry) => sum + entry.diagrams, 0),
       read: entries.filter((entry) => entry.indexed).length,
-      pending: state.workspaces.reduce((sum, slice) => sum + slice.pending, 0),
+      // Waiting to be sent, and notes in a notebook that is never sent.
+      unbacked: state.workspaces.reduce(
+        (sum, slice) => sum + (slice.workspace.isLocal ? slice.entries.length : slice.pending),
+        0,
+      ),
     };
   }, [state.workspaces]);
 
@@ -681,6 +721,13 @@ async function refreshWorkspace(
       dropped: [],
     };
   }
+}
+
+/** Entries labelled with their repository's current name. */
+function named(entries: IndexEntry[], workspaceName: string): IndexEntry[] {
+  return entries.every((entry) => entry.workspaceName === workspaceName)
+    ? entries
+    : entries.map((entry) => ({ ...entry, workspaceName }));
 }
 
 /** A stored note, as the full-text index wants it. */

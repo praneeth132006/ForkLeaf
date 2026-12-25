@@ -1,0 +1,338 @@
+"use client";
+
+import React, { useState, useSyncExternalStore } from "react";
+import { readListMarker, writeListMarker } from "@/lib/list-marker";
+import { AnalyticsSetting } from "@/components/AnalyticsConsent";
+import { Dialog } from "@/components/Dialog";
+import { usePalette, useTheme } from "@/hooks/useTheme";
+import {
+  DISPLAY_SIZES,
+  onDisplaySize,
+  readContrast,
+  readDisplaySize,
+  writeContrast,
+  writeDisplaySize,
+  type DisplaySize,
+} from "@/lib/display-size";
+import { readScheduler, writeScheduler, type Scheduler } from "@/lib/flashcards";
+import { PALETTES } from "@/lib/palette";
+import {
+  onRemoteChoice,
+  parseRemoteChoice,
+  readRemoteChoice,
+  writeRemoteChoice,
+} from "@/lib/remote-pictures";
+import { keepsNotebook, onKeepsNotebook, setKeepsNotebook } from "@/lib/keep-notebook";
+import { onPrivateMode, privateMode, setPrivateMode } from "@/lib/private-mode";
+import { onSimpleMode, setSimpleMode, simpleMode } from "@/lib/simple-mode";
+import { journalFolder, setNoteFolder, templateFolder } from "@/lib/templates";
+
+/**
+ * Every preference in one place.
+ *
+ * Each of these could already be changed, by whoever knew the command for it.
+ * All of them belong to this browser; nothing here is sent anywhere.
+ */
+export interface SettingsDialogProps {
+  onClose: () => void;
+  spelling: { on: boolean; toggle: () => void };
+  glossary: { on: boolean; toggle: () => void };
+  pdf: {
+    placement: string;
+    options: readonly { value: string; label: string }[];
+    choose: (value: string) => void;
+    following: boolean;
+    setFollowing: (on: boolean) => void;
+  };
+  /** The notebook's folders, to choose the template and journal folder from. */
+  folders: readonly string[];
+  onErase: () => void;
+  /** How many of a GitHub notebook's notes are on this device. Absent without one. */
+  kept?: { here: number; total: number };
+}
+
+export function SettingsDialog({
+  onClose,
+  spelling,
+  glossary,
+  pdf,
+  folders,
+  onErase,
+  kept,
+}: SettingsDialogProps) {
+  const [theme, setTheme] = useTheme();
+  const accents = usePalette();
+  const textSize = useSyncExternalStore(
+    onDisplaySize,
+    () => readDisplaySize("textSize"),
+    () => "normal" as const,
+  );
+  const uiSize = useSyncExternalStore(
+    onDisplaySize,
+    () => readDisplaySize("uiSize"),
+    () => "normal" as const,
+  );
+  const contrast = useSyncExternalStore(onDisplaySize, readContrast, () => "auto" as const);
+  const remote = parseRemoteChoice(
+    useSyncExternalStore(onRemoteChoice, readRemoteChoice, () => ""),
+  );
+  const hushed = useSyncExternalStore(onPrivateMode, privateMode, () => false);
+  const keeping = useSyncExternalStore(onKeepsNotebook, keepsNotebook, () => true);
+  const simple = useSyncExternalStore(onSimpleMode, simpleMode, () => false);
+  const [scheduler, setScheduler] = useState<Scheduler>(readScheduler);
+  const [bullet, setBullet] = useState(readListMarker);
+  const [places, setPlaces] = useState({ templates: templateFolder(), journal: journalFolder() });
+  const choosePlace = (which: "templates" | "journal", folder: string) => {
+    setNoteFolder(which, folder);
+    setPlaces({ templates: templateFolder(), journal: journalFolder() });
+  };
+
+  return (
+    <Dialog
+      title="Settings"
+      subtitle="Kept in this browser. Each change applies straight away."
+      onClose={onClose}
+      wide
+      steady
+    >
+      <div className="flex flex-col gap-7 text-[14px] text-[var(--fl-text)]">
+        <Section title="Appearance">
+          <Choice
+            label="Theme"
+            value={theme}
+            options={[
+              { value: "light", label: "Light" },
+              { value: "dark", label: "Dark" },
+            ]}
+            onChange={(value) => setTheme(value as "light" | "dark")}
+          />
+          <Choice
+            label="Accent colour"
+            value={accents.palette}
+            options={[
+              ...PALETTES.map((palette) => ({ value: palette.id, label: palette.name })),
+              ...(accents.palette === "custom" ? [{ value: "custom", label: "Your own" }] : []),
+            ]}
+            onChange={(value) => accents.choose(value as typeof accents.palette)}
+          />
+          <Choice
+            label="Contrast"
+            value={contrast}
+            options={[
+              { value: "auto", label: "As my device asks" },
+              { value: "more", label: "High" },
+            ]}
+            onChange={(value) => writeContrast(value === "more" ? "more" : "auto")}
+          />
+          <Choice
+            label="Size of the writing"
+            value={textSize}
+            options={DISPLAY_SIZES}
+            onChange={(value) => writeDisplaySize("textSize", value as DisplaySize)}
+          />
+          <Choice
+            label="Size of buttons and menus"
+            value={uiSize}
+            options={DISPLAY_SIZES}
+            onChange={(value) => writeDisplaySize("uiSize", value as DisplaySize)}
+          />
+          <Toggle
+            label="Simple mode: keep GitHub, code and study tools out of the menus. Searching still finds them"
+            on={simple}
+            onChange={() => setSimpleMode(!simple)}
+          />
+        </Section>
+
+        <Section title="Writing">
+          <Toggle
+            label="Underline misspelt English words"
+            on={spelling.on}
+            onChange={spelling.toggle}
+          />
+          <Toggle
+            label="Underline terms my notes define"
+            on={glossary.on}
+            onChange={glossary.toggle}
+          />
+          <Choice
+            label="Bullets in a note's first list"
+            value={bullet}
+            options={[
+              { value: "-", label: "- dash" },
+              { value: "*", label: "* star" },
+              { value: "+", label: "+ plus" },
+            ]}
+            onChange={(value) => {
+              writeListMarker(value);
+              setBullet(value);
+            }}
+          />
+          <Folder
+            label="Folder for templates"
+            value={places.templates}
+            folders={folders}
+            onChange={(folder) => choosePlace("templates", folder)}
+          />
+          <Folder
+            label="Folder for daily notes and reviews"
+            value={places.journal}
+            folders={folders}
+            onChange={(folder) => choosePlace("journal", folder)}
+          />
+        </Section>
+
+        <Section title="Reading and study">
+          <Choice
+            label="Open PDFs"
+            value={pdf.placement}
+            options={pdf.options}
+            onChange={pdf.choose}
+          />
+          <Toggle
+            label="Turn the PDF's pages along with my note"
+            on={pdf.following}
+            onChange={() => pdf.setFollowing(!pdf.following)}
+          />
+          <Choice
+            label="When flashcards come back"
+            value={scheduler}
+            options={[
+              { value: "sm2", label: "Classic (SM-2)" },
+              { value: "fsrs", label: "Newer (FSRS)" },
+            ]}
+            onChange={(value) => {
+              writeScheduler(value as Scheduler);
+              setScheduler(value as Scheduler);
+            }}
+          />
+        </Section>
+
+        {kept && (
+          <Section title="On this device">
+            <Toggle
+              label="Keep every note here, so search, links, renaming and working offline cover the whole notebook"
+              on={keeping}
+              onChange={() => setKeepsNotebook(!keeping)}
+            />
+            <p role="status" className="text-[12.5px] text-[var(--fl-muted)]">
+              {!keeping
+                ? "Only notes you open are kept. The ones already here stay until you erase them."
+                : kept.total > 0 && kept.here >= kept.total
+                  ? `Ready for offline: all ${kept.total} notes are here.`
+                  : `${kept.here} of ${kept.total} notes are here so far.`}
+            </p>
+          </Section>
+        )}
+
+        <Section title="Privacy">
+          <Toggle
+            label="Private mode: no AI, no counting, no pictures from other sites, and unlocked notes lock after 3 minutes"
+            on={hushed}
+            onChange={() => setPrivateMode(!hushed)}
+          />
+          <Toggle
+            label="Always show pictures from other sites, which lets those sites see when I open a note"
+            on={remote.always}
+            onChange={() => writeRemoteChoice({ ...remote, always: !remote.always })}
+          />
+          {remote.hosts.length > 0 && (
+            <p className="text-[13px] text-[var(--fl-muted)]">
+              Pictures are shown from {remote.hosts.join(", ")}.{" "}
+              <button
+                type="button"
+                className="underline underline-offset-2 hover:text-[var(--fl-text)]"
+                onClick={() => writeRemoteChoice({ ...remote, hosts: [] })}
+              >
+                Ask again for these
+              </button>
+            </p>
+          )}
+          <AnalyticsSetting />
+          <button
+            type="button"
+            onClick={onErase}
+            className="fl-btn fl-btn-ghost self-start text-[var(--fl-danger)]"
+          >
+            Erase everything on this device…
+          </button>
+        </Section>
+      </div>
+    </Dialog>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section aria-label={title}>
+      <h3 className="mb-3 text-[15px] font-semibold">{title}</h3>
+      <div className="flex flex-col gap-3.5">{children}</div>
+    </section>
+  );
+}
+
+function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: () => void }) {
+  return (
+    <label className="flex items-start gap-2.5">
+      <input
+        type="checkbox"
+        checked={on}
+        onChange={onChange}
+        className="mt-1 accent-[var(--fl-accent)]"
+      />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+function Choice({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+      <span>{label}</span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-9 min-w-44 rounded-lg border border-[var(--fl-border-strong)] bg-[var(--fl-surface)] px-2.5 text-[14px]"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function Folder({
+  label,
+  value,
+  folders,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  folders: readonly string[];
+  onChange: (folder: string) => void;
+}) {
+  const names = [...new Set([value, ...folders.filter(Boolean)])].sort((a, b) =>
+    a.localeCompare(b),
+  );
+  return (
+    <Choice
+      label={label}
+      value={value}
+      options={names.map((name) => ({ value: name, label: name }))}
+      onChange={onChange}
+    />
+  );
+}

@@ -15,7 +15,7 @@ const base = EditorView.theme({
   "&": {
     color: "var(--fl-text)",
     backgroundColor: "transparent",
-    fontSize: "15px",
+    fontSize: "calc(15px * var(--fl-reading-scale, 1))",
     height: "100%",
   },
   ".cm-content": {

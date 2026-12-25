@@ -3,6 +3,7 @@ import { EncryptJWT, jwtDecrypt } from "jose";
 import { cookies } from "next/headers";
 import type { SessionUser } from "@forkleaf/types";
 import { refreshUserToken, TokenRefused } from "@/lib/github-oauth";
+import { ACTIVE_COOKIE, HOST_PREFIX } from "@/lib/session-cookies";
 
 /**
  * Server-side session handling.
@@ -67,10 +68,7 @@ import { refreshUserToken, TokenRefused } from "@/lib/github-oauth";
  * prefix.
  */
 const SECURE_COOKIES = process.env.NODE_ENV === "production";
-const HOST_PREFIX = SECURE_COOKIES ? "__Host-" : "";
-
 const ACCOUNT_PREFIX = `${HOST_PREFIX}forkleaf_acct_`;
-const ACTIVE_COOKIE = `${HOST_PREFIX}forkleaf_active`;
 
 /**
  * How many account cookies are opened before this stops counting.

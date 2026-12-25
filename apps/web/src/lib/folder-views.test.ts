@@ -1,3 +1,4 @@
+import { displayValue, isLate } from "./folder-views";
 import { describe, expect, it } from "vitest";
 import {
   boardFrom,
@@ -121,4 +122,25 @@ describe("tableFrom, sortRows, filterRows", () => {
     expect(filterRows(rows, "book guin").map((row) => row.title)).toEqual(["b"]);
     expect(filterRows(rows, "  ")).toHaveLength(3);
   });
+});
+
+it("puts To do, todo and to-do in one column", () => {
+  const note = (path: string, status: string) => ({ path, title: path, frontmatter: { status } });
+  const columns = boardFrom([note("a", "todo"), note("b", "To-Do"), note("c", "To do")], "status");
+  expect(columns.map((column) => [column.value, column.cards.length])).toEqual([
+    ["To do", 3],
+    ["Doing", 0],
+    ["Done", 0],
+  ]);
+});
+
+it("shows a moment as its day, marks late work, and leaves study files out", () => {
+  expect(displayValue("2026-09-14T12:30:00.000Z")).toMatch(/^2026-09-1[45]$/);
+  expect(displayValue("v1.2")).toBe("v1.2");
+  expect(isLate("due", { due: "2026-09-01", status: "Doing" }, "2026-09-02")).toBe(true);
+  expect(isLate("due", { due: "2026-09-01", status: "Done" }, "2026-09-02")).toBe(false);
+  expect(isLate("due", { due: "2026-09-02" }, "2026-09-02")).toBe(false);
+  const notes = [{ path: "exams/x.md" }, { path: "a.md" }];
+  expect(inFolder(notes, "").map((note) => note.path)).toEqual(["a.md"]);
+  expect(inFolder(notes, "exams")).toHaveLength(1);
 });

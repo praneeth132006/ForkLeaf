@@ -102,6 +102,30 @@ describe("useEncryptedNotes", () => {
     expect(hook.result.current.openedFor({ path: "n.md", content })).toBeUndefined();
   });
 
+  it("changes the passphrase without ever writing the words", async () => {
+    const { hook, files, writeDocument } = setup();
+    await act(() => hook.result.current.encrypt("n.md", "secret words", {}, PASS));
+    act(() => hook.result.current.save("n.md", "secret words, edited"));
+    await act(async () => {
+      expect(await hook.result.current.changePassphrase("n.md", "another long phrase")).toBe(true);
+    });
+    const content = files.get("n.md")!.content;
+    expect(await decryptNote(content, "another long phrase")).toBe("secret words, edited");
+    await expect(decryptNote(content, PASS)).rejects.toThrow();
+    expect(writeDocument.mock.calls.some((call) => call[1].includes("secret"))).toBe(false);
+    expect(hook.result.current.openedFor({ path: "n.md", content })?.body).toContain("edited");
+  });
+
+  it("locks every open note at once, writing what was waiting", async () => {
+    const { hook, files } = setup();
+    await act(() => hook.result.current.encrypt("a.md", "a", {}, PASS));
+    await act(() => hook.result.current.encrypt("b.md", "b", {}, PASS));
+    act(() => hook.result.current.save("b.md", "b2"));
+    await act(() => hook.result.current.lockAll());
+    expect(hook.result.current.anyOpen).toBe(false);
+    expect(await decryptNote(files.get("b.md")!.content, PASS)).toBe("b2");
+  });
+
   it("removes encryption, writing the words and properties back", async () => {
     const { hook, files } = setup();
     await act(() => hook.result.current.encrypt("n.md", "plain again", { tags: ["a"] }, PASS));

@@ -48,6 +48,21 @@ describe("the status bar", () => {
     expect(screen.queryByRole("button", { name: /Connect AI assistant/ })).toBeNull();
   });
 
+  it("never says saved while a note could not be stored", () => {
+    renderBar({ unsaved: 1 });
+    expect(screen.getByText(/1 note is not saved/)).toBeTruthy();
+    expect(screen.queryByText(/^Saved/)).toBeNull();
+  });
+
+  it("does not talk about pushing in a notebook that only lives here", () => {
+    renderBar({
+      workspace: { isLocal: true, repo: {} } as never,
+      sync: { status: "pending", pendingCount: 2, conflicts: [], mode: "auto" } as never,
+    });
+    expect(screen.getByText("Saved on this device, not backed up")).toBeTruthy();
+    expect(screen.queryByText(/push/)).toBeNull();
+  });
+
   it("stays one line tall however long the path is", () => {
     const { container } = renderBar({ notePath: DEEP, words: 22 });
     const footer = container.querySelector("footer")!;

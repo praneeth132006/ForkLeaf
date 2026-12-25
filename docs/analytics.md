@@ -5,6 +5,18 @@ It does not record sessions or capture note text, filenames, repository names,
 or editor clicks. URLs keep only the route and campaign parameters; document
 and note titles are stripped from PostHog events.
 
+## Consent
+
+Neither service is loaded until the visitor says yes to the question in the
+corner of the page. Do Not Track and Global Privacy Control count as a no, and
+no question is shown. The answer is kept in `localStorage` as
+`forkleaf:analytics` and can be changed on `/privacy#cookies`; changing it to no
+stops both services and removes their cookies. A copy with neither service
+configured shows no question. The code is in `src/lib/analytics-consent.ts`.
+
+The Firebase identity behind the account record is created on sign-in, not on
+the first visit.
+
 ## Configuration
 
 Copy the PostHog section of `.env.example` into `apps/web/.env.local`:
@@ -64,7 +76,7 @@ login identifies signed-in users; sign-out resets the analytics identity.
 ## Verify a deployment
 
 1. Open the correct PostHog project, then Activity / live events.
-2. Visit the deployed home page and navigate to Docs. Allow ingestion time.
+2. Visit the deployed home page, answer yes to the usage question, and navigate to Docs. Allow ingestion time.
 3. Confirm `$pageview` events with the deployment's `$host` and the expected
    `$pathname`. Confirm `$pageleave` after leaving the tab.
 4. Create a note and export it as Markdown. Confirm `note_created` and

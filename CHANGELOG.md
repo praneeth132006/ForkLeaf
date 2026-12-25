@@ -9,6 +9,482 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### A link anyone can read
+
+Send a note to somebody with no account: the note travels inside the link and nothing is uploaded.
+
+### Very long notes stay quick
+
+In a note over 200,000 characters the spelling and glossary underlines pause, and the status bar says so.
+
+### Swipe a note for its actions
+
+On a phone or tablet, swipe a note or folder to the left in the list to open its actions.
+
+### Lists keep their bullets
+
+A list written with * or + stays that way when you change it in Rich view. Settings has the bullet for a note's first list.
+
+### Hide parts of a picture
+
+Cover the labels on a picture, and each one becomes a flashcard that shows the picture with that part hidden. The boxes move with the note.
+
+### Your own shortcuts
+
+Put any command on the keys you choose, from ⌘K → Choose your own shortcuts.
+
+### References by DOI
+
+Look a paper up by its DOI and its reference is filled in. Only the DOI is sent, by our server, and only when asked.
+
+### A clearer import
+
+Before importing, see which lines will change and which links lead nowhere; an import can be paused; an Obsidian vault's own folders for templates and daily notes can be kept.
+
+### Each note has its own commits
+
+Quick saves are combined only when they are about the same note, so the history never files one note's changes under another's name.
+
+### Adding a block no longer erases selected words
+
+A table, diagram, card, picture or other block goes after the selected text. In Source, Code block fences the selection.
+
+### A renamed note keeps its conversation
+
+Renaming or moving a note takes its Chat and the threads on its passages along, once the rename reaches GitHub.
+
+### Reviews show the whole conversation
+
+Review & merge shows general remarks and a reviewer's overall message, and quotes the paragraph each comment is really about.
+
+### Changing branch keeps your place
+
+Proposing changes, trying a rewrite or switching branch brings back the same open notes, with your pins, locks and folder order.
+
+### Deleting keeps its promise
+
+Deleting, renaming or moving a note is always a commit of its own, so the last text of a note deleted minutes after writing it stays in the repository's history.
+
+### Links and notes that end in a card
+
+A [[link]] in Rich view no longer stays marked missing until you type, and opening a note that ends in a card no longer saves it.
+
+### Who wrote what shows only your writing
+
+The properties at the top of a note, which change with every save, are left out.
+
+### Names stay as typed when renaming
+
+Renaming keeps capitals and spaces, and typing the .md no longer adds a second one.
+
+### Every note on this device
+
+Search, links, tasks and the study tools now cover the whole GitHub notebook on a new device, not only the notes opened there. Settings says when a notebook is ready for offline and can turn this off.
+
+### Changes from other devices
+
+A note you had edited stopped receiving changes from GitHub until the page was reloaded, and its tab kept the unsaved dot.
+
+### Settling a conflict
+
+After Keep both, the original note shows GitHub's version instead of yours, and a second copy never replaces the first. Use GitHub's puts your version in Earlier versions.
+
+### Other languages
+
+Claims, Explain it back and Ask understand Spanish, French, German, Portuguese, Italian, Dutch, Hindi, Chinese and Japanese as well as English.
+
+### Very long tables
+
+Typing in a table of thousands of rows is about three times as fast, and the pause after you stop is shorter.
+
+### Word documents
+
+Import takes .docx files: headings, lists, checkboxes, tables, links, footnotes and pictures come across. Nothing is uploaded to convert them.
+
+### Publishing a book
+
+Changing notebook while the window is open no longer leaves the old notebook's pictures in the book.
+
+### What left this device
+
+The list of what an AI has read now also says where notes are saved, which sites pictures may be asked for from, and whether visits are counted.
+
+### Simple mode and lecture view
+
+Simple mode keeps GitHub, code and study tools out of the menus; searching still finds them. Lecture view shows just the note in very large type.
+
+### Live tables
+
+A `dataview` block with TABLE, LIST or TASK shows matching notes under it, with FROM, WHERE, SORT and LIMIT.
+
+### Boards
+
+Any canvas can be read as a list: each card, its group and where its lines lead.
+
+### References
+
+Add references from BibTeX: `[@key]` becomes a numbered note with the reference at the end.
+
+### Long notes and lists
+
+Split a note by its headings into linked notes. Untick a whole list to use it again, or remove what is ticked. There is a Shopping list template.
+
+### Private mode
+
+One switch, in Settings or ⌘K, that stops AI, visit counting and pictures from other sites, and locks unlocked notes after 3 minutes.
+
+### Notes in other languages
+
+A note with a `lang` property, such as `lang: fr`, is no longer underlined by the English dictionary, and its exports say what language they are in.
+
+### Exam planning
+
+Give the date of the real exam to see how many questions a day cover everything, and print them all with the answers on their own pages.
+
+### Next meeting
+
+In a meeting note, ⌘K → “Start the next meeting” makes one with the same name and moves over the to-dos still open.
+
+### To-dos
+
+Put a to-do off or give it to someone from the list. “Write a status note” sums up what is overdue, next and done, for a folder or a person.
+
+### Picture descriptions
+
+Click a picture to say what it shows. “What has gone stale” lists the pictures that have no description.
+
+### Word limit
+
+Set one under Stats in the side panel. The count turns red past it and says by how much.
+
+### High contrast
+
+Settings → Contrast makes words and lines darker, in light and dark. Left alone, it follows your device.
+
+### Chemistry
+
+Formulas draw chemistry: `$\ce{2H2 + O2 -> 2H2O}$`. Type / and “Chemical formula” to start one.
+
+### Storage and backup
+
+⌘K → “Storage and backup” saves every note and picture as one .zip, says when a copy is due, shows the space used and the largest notes, and can ask the browser not to clear them.
+
+### Earlier versions
+
+Every note keeps how it read before, in this browser, for 30 days and without GitHub. ⌘K → “Earlier versions of this note” shows what changed and puts one back. Erasing, encrypting or deleting a note for good removes them.
+
+### Sharing
+
+On a phone, Export has “Share as text…”, which sends a note to any other app.
+
+### Argument map
+
+A reply to an objection is drawn as its answer, beside it, instead of as one more reason for the claim. “Answer it” in the list adds one.
+
+### Linked notes
+
+The side panel lists each note once, with how many times it links. “Copy as Markdown” leaves out the times you wrote it.
+
+### New note shortcut
+
+⌘⌥N (Ctrl Alt N) makes a note in every browser. Chrome keeps ⌘⇧N for a private window. If the bookmarklet cannot be copied, it is shown for you to copy.
+
+### Tags and previews
+
+`#project/alpha` is also found under `#project`, and `#include` in code is not a tag. Note previews show words, not symbols.
+
+### Names
+
+A title made only of emoji keeps them as its file name. Renaming with a slash says it becomes a dash.
+
+### The / menu
+
+It keeps looking after a space, so /numbered list finds the numbered list. A sentence still closes it.
+
+### Bold, highlights and the rest
+
+Typing `**bold**`, `*italic*`, `~~struck~~` or `==highlight==` works on every line and inside brackets, not only on the first line of a paragraph.
+
+### The tour
+
+Somebody new gets an example note to look around in. On a phone the tour talks about tapping, and its card stays on screen when you turn it.
+
+### Is it backed up?
+
+The status bar, dashboard and profile say “Saved on this device, not backed up” or “Everything is on GitHub”, and count notes that live only on this device.
+
+### Faster public pages
+
+Every public page is made once and served from a cache. The home page is shorter: the full list of features is on its own page.
+
+### Comparisons on a phone
+
+Each question shows every answer under it, instead of a table with columns off the screen.
+
+### Website
+
+A missing page says so and offers a way on. /login, /signin, /signup and /register lead to sign-in.
+
+### Analytics
+
+Nothing used for counting is downloaded until you say yes.
+
+### PDFs
+
+Highlights work in a PDF opened from your computer without signing in, and follow it if you save it to the notebook. Quoting says which note the passage went to.
+
+### Slides
+
+Each slide is sized to the screen it is shown on, and footnotes appear on the slide that refers to them.
+
+### Courses
+
+With no folders yet, a course block lets you make one and add its first lesson.
+
+### Diagrams and code blocks
+
+Save a diagram as a PNG or SVG from its corner. Signed out, a code block says “Sign in to run” instead of failing after you press Run.
+
+### Diagrams
+
+A box written `B[[Clean]]` keeps its shape. Chains (`A --> B --> C`) and fans (`A & B --> C`) can be edited on the canvas, which now starts laid out in the direction the diagram is written. Two fingers zoom it, and it fills a phone's screen.
+
+### Spaced reading
+
+Highlights in your own notes come back too, not only those in PDFs and saved pages.
+
+### Exams
+
+Answers from your notes are shown formatted, you can change any mark yourself, and a term is asked once, as a question.
+
+### Explain it back
+
+A wrong figure is caught and set beside the one in your note. To-dos and formulas are no longer asked for.
+
+### Contradictions
+
+“Is” against “is not” is found even in short sentences, and log entries are compared without their dates.
+
+### Claim checker
+
+A bar counts the claims in a note, lists which are backed and by what, and goes to each one, in every view. Sentences are no longer cut at “10 a.m.” or “Dr.”
+
+### Calendar and decisions
+
+A month of every dated to-do and note, with a file your calendar app can open, and a list of everything that was decided, with open questions first.
+
+### Pasting a whole note
+
+The block of properties at its top becomes this note's properties, instead of a line and headings.
+
+### Boards in Source
+
+A board's data is folded to one line, so your writing is not lost in it.
+
+### Printing
+
+⌘P prints the open note, laid out as its PDF is, not the whole app around it.
+
+### A clearer table
+
+Late items are marked, times are shown as days, and exam results and review files stay out of the board and table unless you open their folder.
+
+### Exports that stand on their own
+
+Flashcards come out with their answers, formulas appear once, and plain text shows ☐ and ☑. Links work between pages in an archive and become words elsewhere. In Word, each numbered list starts at 1, picture widths are kept, and lists inside quotes survive. Copy with formatting pastes into an email or a document as it looks.
+
+### Callouts and private comments
+
+> [!warning] draws a coloured box with its title, folded if you ask, in Rich view, the preview and exports. Text between %% and %% is dimmed for you and left out of every export.
+
+### More comes across when you import
+
+Notion databases become notes with their columns as properties, so Table and Board show them. Canvas boards and .txt files are imported, embeds keep their heading, block or width, PDFs become links, and the preview is in order.
+
+### File names that work everywhere, and picture sizes
+
+Very long names are shortened and names Windows reserves, such as CON, are changed. ![Chart|400](chart.png) sets a picture's width, as in Obsidian.
+
+### Templates that start clean
+
+Saving a note as a template removes its title, ticks and due dates. New notebooks offer Meeting, Project, Launch plan, Essay, Lecture notes and Recipe. Saved exam results keep their title and tags as properties, and say where they went.
+
+### A fuller weekly review
+
+The review now lists what was finished, decided and is blocked.
+
+### Decisions keep your own lines
+
+Lines written by hand in a decision block are kept and shown. They used to vanish at the first edit.
+
+### One column for To do and todo
+
+A board treats “To do”, “todo” and “to-do” as the same status.
+
+### To-dos understand the dates people write
+
+“by Friday”, “28.12.2026” and “due 12/28” are read as dates, to-dos inside quotes and callouts are found, and each list starts with what is due first. There is a view by date, links show as names, and a long list from one note folds.
+
+### Easier to see, press and hear
+
+Fields have a clearer edge and the focus ring is thicker, buttons are finger-sized on touch screens, and saves, trouble with saving and search results are read out. Source view and Help say how to leave the text with the keyboard, and scrolling no longer glides if your device asks for less motion.
+
+### Typing Japanese, Chinese and Korean
+
+Pressing Enter to choose a word no longer also sends the message, opens the result or closes the window.
+
+### Right-to-left text, and checkboxes with names
+
+Arabic, Hebrew and other right-to-left text now runs from the right in the editor, the preview, web pages and Word files, paragraph by paragraph. Each checkbox in the preview is named after its task.
+
+### Diagrams say what they show
+
+A diagram now has a spoken name that says what kind it is and what is in it, and Show as text lists its arrows or messages. Exported pages carry the name too, and Enter opens a diagram in the preview.
+
+### Spelling in other languages and British English
+
+Words in other scripts, and paragraphs in another language, are no longer underlined. British spellings such as colour and organise are accepted, along with more science words, and so are the terms a note puts in bold or defines.
+
+### Phones and narrow windows
+
+The top bar no longer runs off the edge of a phone. Search and the document panel (export, history, properties) always have a button, and what does not fit is in a **More** menu. Below 1200px the side panel opens over the note instead of squeezing it. Open tabs keep a readable width, with a list of all open notes beside them. Passing messages float at the bottom instead of pushing the text down, and “Only on this device” takes one line. The page can be zoomed again. From the keyboard there is “Skip to the note”, the toolbar and every row of tabs is one Tab stop, and the arrow keys move inside them.
+
+### Move, rename and delete notes from the keyboard or by touch
+
+Every row in the notes list has a “…” button with the same menu as a right click, and that menu works with the arrow keys. “Move to folder…” is in the menu and in ⌘K, so moving a note no longer needs dragging. The list itself is one Tab stop: arrows move in it, F2 renames, Delete deletes. When a dialog closes, the keyboard goes back to where it was, and a card moved on a board keeps the focus and is announced.
+
+### Large notebooks: table, board, to-dos and graph
+
+Table, Board, To-dos and Flashcards draw a screenful and add more as you
+scroll. Table, Board, To-dos and the graph have a **Full window** button. The
+graph no longer piles names on top of each other, more of them appear as you
+zoom in, and it can show one tag at a time. To-dos can be narrowed to one
+person (`@sam`) or one folder.
+
+### Word counts for Japanese, Chinese and Thai
+
+Text written without spaces was counted as a few very long words. Its words
+are now counted properly, and reading time goes by characters.
+
+### Typing keeps up in long notes
+
+In a note of 20,000 words every key took about half a second, because the
+outline and the statistics read the whole note again each time. They now wait
+for a pause. Flashcards are counted again only in notes that changed.
+
+### Importing a large vault takes seconds
+
+1,500 notes used to take almost three minutes with nothing but "Importing…" on
+screen. The same import takes about ten seconds, counts along, and can be
+stopped.
+
+### Settings in one place, and a ⌘K that finds the right thing
+
+Settings gathers the theme, text size, spelling, folders for templates and daily
+notes, PDFs, study and privacy. The writing and the interface can each be made
+larger, and the smallest labels have grown. ⌘K puts the command you named first,
+can insert any block, and lists what needs GitHub instead of saying nothing
+matches. All tools is grouped by what you want to do.
+
+### A shorter / menu and a toolbar that fits
+
+A bare `/` now shows what you used last and the blocks for writing, and typing
+finds every other tool. In Source view the list follows what you type, `/check`
+makes a checklist, and a chosen command no longer leaves its name in the note.
+Toolbar buttons that do not fit move into More instead of sliding out of sight,
+and screen readers hear which menu row is chosen.
+
+### Opens without a connection
+
+After one visit, the editor and the dashboard open with no internet at all. The
+newest version is still used whenever there is a connection.
+
+### Pictures from other sites wait for a yes
+
+Opening a note no longer fetches pictures from other websites on its own, which
+told those sites who was reading. A bar above the note offers to show them, to
+always show them, or, when signed in, to save copies in the notebook. Exporting
+can leave them out.
+
+### Erase everything on this device
+
+⌘K has a command that removes every note, picture, setting and study record kept
+in the browser. Deleting a note also removes its name from the list of notes you
+read lately.
+
+### Safer encrypted notes
+
+A passphrase needs at least 12 characters. It can be changed without the note
+ever being saved unsealed. Open notes lock themselves after 15 minutes with
+nobody at the keyboard, and **Lock now** does it at once. Encrypting can also
+swap the filename for one that says nothing. Exporting asks whether the words or
+the sealed text should leave, and Ask, to-dos and contradictions say how many
+encrypted notes they left out.
+
+### Nothing is counted until you say so
+
+Usage statistics are off until you agree to them, Do Not Track counts as a no,
+and the choice can be changed on the privacy page. Opening ForkLeaf without
+signing in no longer creates an account record. The privacy page now lists every
+party that can receive something, and when.
+
+### Links that keep up, in every language
+
+Renaming or moving a note or a folder updates the links to it in your other
+notes and says how many changed. Links find a note by its `aliases` too, and by
+the end of its path, so `[[Archive/Index]]` survives an import into a folder.
+File names in Japanese, Hindi, Korean, Persian and other scripts keep their
+letters, and the word count reads them correctly.
+
+### Find things by what they say
+
+⌘K searches the text of every note on this device, opened or not, and shows the
+line it found. Titles, aliases and tags count, accents do not matter, and words
+inside Japanese, Chinese and Thai text are found. The sidebar filter matches
+titles as well as file names. Typing `[[` offers your notes, `[[Note#` their
+headings and `#` the tags you already use, in Rich view and in Source.
+
+### Rich view leaves the rest of the note alone
+
+Typing in Rich view used to rewrite the whole file: footnotes, callouts, HTML,
+table alignment and line continuations in code could all change in places you
+never touched. Now only the blocks you edit are written again and every other
+one keeps its exact text. Undo brings the original back. Formulas are drawn in
+Rich view, `$x$` becomes one as you type, and the `/` menu has **Equation**.
+A list with both bullets and tasks shows boxes only for the tasks.
+
+### Notes that cannot be lost by accident
+
+Deleting a note or a folder now offers **Undo**, and a copy waits in **Recently
+deleted** for 30 days, pictures included, even in a notebook that lives only in
+this browser. Renaming or dragging a note onto a name that is taken no longer
+replaces the other note. Two tabs on the same notebook show each other's edits,
+and if both type at the same instant both versions are kept. When the browser
+cannot store what you typed, ForkLeaf says so, keeps the text and tries again.
+Renaming a folder on a device-only notebook keeps its pictures.
+
+### Argument maps you can read
+
+An argument map now reads left to right, and several pieces of evidence share
+one frame and one arrow instead of drawing a line each through the other cards.
+**Full window** opens any canvas over the whole screen, **List** shows an
+argument as text you can edit, and **Tidy up** straightens an old map. Boards
+have Undo and Redo, zoom with two fingers, and open at a size that can be read.
+Pictures in the note are named on their cards rather than leaving them empty.
+
+In a note, a map too wide to read opens as the list; the full window draws it.
+Any card can be made a reason, evidence or an objection, cards can be reached
+with Tab, and Escape drops an edit instead of saving it. Mapping reads the
+thesis an essay states, keeps the bibliography out, and is in ⌘K as well as the
+`/` menu. Exports and the preview write a canvas out in words, where they used to
+print its JSON, and the word count leaves it out.
+
+### Renamed repositories are followed
+
+Renaming a repository on GitHub, or moving it to another owner, now updates its
+name in ForkLeaf by itself. Notes, unpushed changes, open tabs and settings stay
+where they were. Connecting it again no longer lists it twice.
+
 ### Large repositories open quickly
 
 The file list is now kept with the version it was read from, so opening a

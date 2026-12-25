@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Node, mergeAttributes } from "@tiptap/core";
 import { ReactNodeViewRenderer, NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { DiagramStudio } from "../mermaid/DiagramStudio";
 import { useDiagramSvg } from "../mermaid/useDiagramSvg";
 import { useDiagramPopoutHost, DIAGRAM_POPOUT_PATH } from "../mermaid/popout";
 import { Modal } from "../ui/Modal";
+import { describeDiagram } from "@forkleaf/diagrams";
 
 /**
  * A Mermaid diagram as a first-class block in the WYSIWYG editor.
@@ -23,6 +24,9 @@ declare module "@tiptap/core" {
     };
   }
 }
+
+/** Saves a diagram's drawing as a file. */
+export type SavePicture = (code: string, format: "svg" | "png") => Promise<void>;
 
 /** A short human label for the window list, so two open diagrams are tellable apart. */
 function labelFor(code: string): string {
@@ -49,6 +53,12 @@ function MermaidNodeView({
   const [editing, setEditing] = useState(code.trim() === "");
 
   const { svg, error } = useDiagramSvg(code);
+  const told = useMemo(() => describeDiagram(code), [code]);
+  const [asText, setAsText] = useState(false);
+  const savePicture = (
+    extension.options as { savePicture?: () => SavePicture | undefined }
+  ).savePicture?.();
+  const [saveProblem, setSaveProblem] = useState(false);
 
   const applyCode = useCallback(
     (next: string) => updateAttributes({ code: next }),
@@ -119,13 +129,14 @@ function MermaidNodeView({
         // rather than opening a second editor behind it.
         onClick={() => (popout.active ? popout.focus() : setEditing(true))}
         onKeyDown={(event) => {
-          if (event.key !== "Enter") return;
+          // Only on the figure itself: the buttons in its corner have their own.
+          if (event.key !== "Enter" || event.target !== event.currentTarget) return;
           if (popout.active) popout.focus();
           else setEditing(true);
         }}
         tabIndex={0}
         role="button"
-        aria-label={popout.active ? "Diagram open in another tab" : "Edit diagram"}
+        aria-label={popout.active ? "Diagram open in another tab" : `${told.summary}. Edit diagram`}
       >
         {/* A scrolling block, not a centred flex row. The renderer gives a
             diagram a minimum width so it stays readable, so a diagram wider
@@ -177,6 +188,37 @@ function MermaidNodeView({
         ) : (
           <figcaption className="absolute right-2 top-2 flex items-center gap-1 rounded-md border border-[var(--fl-border)] bg-[var(--fl-bg)] p-1 text-xs font-medium text-[var(--fl-text)] opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 group-focus:opacity-100">
             <span className="px-1.5 py-0.5 text-[var(--fl-muted)]">Click to edit</span>
+            {told.lines.length > 0 && (
+              <button
+                type="button"
+                aria-expanded={asText}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setAsText((shown) => !shown);
+                }}
+                className="rounded px-1.5 py-0.5 transition-colors hover:bg-[var(--fl-elevated)]"
+              >
+                {asText ? "Hide text" : "Show as text"}
+              </button>
+            )}
+            {svg &&
+              savePicture &&
+              (["png", "svg"] as const).map((format) => (
+                <button
+                  key={format}
+                  type="button"
+                  aria-label={`Save as ${format.toUpperCase()}`}
+                  title={`Save this diagram as ${format === "png" ? "a PNG picture" : "an SVG drawing"}`}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setSaveProblem(false);
+                    savePicture(code, format).catch(() => setSaveProblem(true));
+                  }}
+                  className="rounded px-1.5 py-0.5 transition-colors hover:bg-[var(--fl-elevated)]"
+                >
+                  {format.toUpperCase()} ↓
+                </button>
+              ))}
             {popout.supported && (
               <button
                 type="button"
@@ -195,6 +237,22 @@ function MermaidNodeView({
           </figcaption>
         )}
       </figure>
+      {saveProblem && (
+        <p role="alert" className="mt-1 text-[12.5px] text-[var(--fl-danger)]">
+          This diagram could not be saved as a picture.
+        </p>
+      )}
+      {asText && (
+        <ul
+          aria-label="Diagram as text"
+          className="mt-2 rounded-lg border border-[var(--fl-border)] px-6 py-2 text-[13px] text-[var(--fl-text)]"
+          contentEditable={false}
+        >
+          {told.lines.map((line, index) => (
+            <li key={index}>{line}</li>
+          ))}
+        </ul>
+      )}
 
       {/* The studio is a mode, not part of the document flow — opening it inline
           used to push the surrounding paragraphs hundreds of pixels down the
@@ -208,6 +266,7 @@ function MermaidNodeView({
           // edit one diagram loses the note you are writing it for — but wide,
           // because a canvas and a preview side by side need the room.
           widthClassName="max-w-[92rem]"
+          fillPhone
           actions={
             <>
               {popout.supported && (
@@ -267,6 +326,8 @@ export interface MermaidBlockOptions {
    * of how the app around it is mounted.
    */
   popoutPath: string;
+  /** Saves a drawing as a file; without it the buttons are not shown. */
+  savePicture: () => SavePicture | undefined;
 }
 
 export const MermaidBlock = Node.create<MermaidBlockOptions>({
@@ -277,7 +338,7 @@ export const MermaidBlock = Node.create<MermaidBlockOptions>({
   draggable: true,
 
   addOptions() {
-    return { popoutPath: DIAGRAM_POPOUT_PATH };
+    return { popoutPath: DIAGRAM_POPOUT_PATH, savePicture: () => undefined };
   },
 
   addAttributes() {

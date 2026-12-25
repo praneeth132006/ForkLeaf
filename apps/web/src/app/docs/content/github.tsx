@@ -289,7 +289,7 @@ export function Sync() {
             "Local and GitHub agree. Nothing is pending.",
           ],
           [
-            <strong key="b">Saved locally · 2 to push</strong>,
+            <strong key="b">Saved on this device · backing up 2</strong>,
             "Two notes are safely on this device but have not reached GitHub yet. Click to push now.",
           ],
           [<strong key="c">Saving to GitHub…</strong>, "A push is in flight."],
@@ -333,6 +333,11 @@ export function Sync() {
         <LI>Only if the head commit carries ForkLeaf&rsquo;s own marker in its message.</LI>
         <LI>Only within a short time window.</LI>
         <LI>Only if the author matches.</LI>
+        <LI>
+          Only edits to the same note, so a commit is never named after one note and holding
+          another. Deleting, renaming or moving a note is always a commit of its own, so what the
+          note last said stays in the history.
+        </LI>
         <LI>Never if anyone else has pushed in the meantime.</LI>
       </UL>
       <Note kind="danger">

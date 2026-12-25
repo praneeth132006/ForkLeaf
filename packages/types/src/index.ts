@@ -46,7 +46,10 @@ export interface RepoRef {
  * Users can have several and switch between them.
  */
 export interface Workspace {
-  /** Stable local id: `${owner}/${repo}@${branch}:${directory}`. */
+  /**
+   * Stable local id, spelled `${owner}/${repo}@${branch}:${directory}` when the
+   * repository was connected. It does not follow a rename; `repo` does.
+   */
   id: string;
   name: string;
   repo: RepoRef;
@@ -436,6 +439,8 @@ export interface ExportOptions {
    * link to a page the reader has no business seeing.
    */
   suggestUrl?: string | null;
+  /** On paper, start each `##` section on a page of its own. */
+  sectionPages?: boolean;
 }
 
 // ─── Errors ─────────────────────────────────────────────────────────────────

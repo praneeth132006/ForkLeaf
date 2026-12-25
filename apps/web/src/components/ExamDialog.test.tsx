@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { ExamDialog } from "./ExamDialog";
 
 afterEach(() => {
@@ -65,6 +65,19 @@ describe("ExamDialog", () => {
     expect(title).toMatch(/^\d{4}-\d{2}-\d{2} \d{4} geo exam$/);
     expect(content).toContain("# Exam: geo");
     expect(content).toContain("## To go over again");
+  });
+
+  it("lets you overrule a mark", async () => {
+    mount();
+    fireEvent.change(await screen.findByLabelText("On"), { target: { value: "geo" } });
+    fireEvent.click(screen.getByText("Start the exam"));
+    answer("no idea");
+    fireEvent.click(screen.getByText("Hand in now"));
+    expect(screen.getByTestId("exam-score").textContent).toBe("0%");
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Mark question 1 yourself" })).getByText("Right"),
+    );
+    expect(screen.getByTestId("exam-score").textContent).toBe("50%");
   });
 
   it("goes back to an earlier question with the answer still there", async () => {

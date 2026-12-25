@@ -1,4 +1,5 @@
 import { inboxNote, siteOf, type SaveKind, type SaveRequest } from "@/lib/inbox";
+import { foldAccents } from "@forkleaf/markdown-engine";
 import { plainText } from "@/lib/mind";
 import { dateStamp } from "@/lib/templates";
 
@@ -60,11 +61,9 @@ export interface SavedEntry {
 
 /** A filename-safe version of a title: lowercase words joined by hyphens. */
 export function slugify(title: string): string {
-  const slug = title
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
+  const slug = foldAccents(title)
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/[^\p{L}\p{M}\p{N}\u200c\u200d]+/gu, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 60)
     .replace(/-+$/g, "");

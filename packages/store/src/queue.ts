@@ -246,9 +246,13 @@ export function describeChanges(changes: PendingChange[]): string {
       case "delete":
         return `delete ${name}`;
       case "rename":
-        return `rename ${name} to ${fileName(change.toPath ?? "")}`;
-      case "move":
-        return `move ${name} to ${fileName(change.toPath ?? "")}`;
+      case "move": {
+        const to = change.toPath ?? "";
+        // The same name in another folder: say which folder.
+        return fileName(to) === name
+          ? `move ${name} to ${to.slice(0, -name.length - 1) || "the top folder"}`
+          : `${change.op} ${name} to ${fileName(to)}`;
+      }
     }
   }
 

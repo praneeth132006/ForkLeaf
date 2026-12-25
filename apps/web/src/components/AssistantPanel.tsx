@@ -427,6 +427,12 @@ export function AssistantPanel({
       {/* ── Setup ────────────────────────────────────────────────────────── */}
       {showSetup && (
         <div className="shrink-0 space-y-3 border-b border-[var(--fl-border)] px-3 py-3 text-[12.5px]">
+          {!ready && (
+            <p className="leading-snug text-[var(--fl-text)]">
+              The assistant is optional: everything else in ForkLeaf works without it. To use it,
+              choose an AI service and paste a key from your own account there.
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-1.5">
             {PROVIDERS.map((entry) => (
               <button
@@ -793,7 +799,9 @@ export function AssistantPanel({
             void send(draft);
           }}
           rows={2}
-          placeholder={ready ? "Ask about this note…" : "Add a key to start"}
+          placeholder={
+            ready ? "Ask about this note…" : "Optional: add a key above to ask questions"
+          }
           aria-label="Ask the assistant"
           className="fl-input max-h-40 w-full resize-y"
         />

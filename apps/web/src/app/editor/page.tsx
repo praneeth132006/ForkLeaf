@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { EditorWorkspace } from "@/components/editor/EditorWorkspace";
+import { OfflineReady } from "@/components/OfflineReady";
 import { BootScreen } from "@/components/BootScreen";
 
 export const metadata = {
@@ -20,17 +21,14 @@ export const metadata = {
 export const dynamic = "force-dynamic";
 
 /**
- * The editor is an app, not a page to read: it is never zoomed as a whole.
- *
- * Without this, a phone or tablet zooms the entire editor in the moment a
- * field with small text takes focus — and the Home Screen app, which has no
- * browser chrome to zoom back out with, comes back from a reload still
- * zoomed. The writing itself is already sized for reading.
+ * Zoom is left alone. It used to be switched off, to stop iOS from zooming in
+ * whenever a small field took focus, which also stopped anybody who needs
+ * larger letters. The fields are 16px on iOS instead (see `globals.css`), and
+ * then it does not zoom by itself.
  */
 export const viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#fcfcfa" },
     { media: "(prefers-color-scheme: dark)", color: "#000000" },
@@ -46,8 +44,11 @@ export const viewport = {
  */
 export default function EditorPage() {
   return (
-    <Suspense fallback={<BootScreen />}>
-      <EditorWorkspace />
-    </Suspense>
+    <>
+      <Suspense fallback={<BootScreen />}>
+        <EditorWorkspace />
+      </Suspense>
+      <OfflineReady />
+    </>
   );
 }

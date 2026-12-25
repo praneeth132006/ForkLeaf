@@ -1,5 +1,6 @@
 "use client";
 
+import { tabKeys, tabStop } from "@/lib/tab-keys";
 import { useEffect, useMemo, useState } from "react";
 import { Dialog } from "@/components/Dialog";
 import { DiffView } from "@/components/DiffView";
@@ -100,13 +101,19 @@ export function ThenAndNowDialog({
   return (
     <Dialog title="Then and now" subtitle={title} onClose={onClose} wide steady>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto text-[13px]">
-        <div role="tablist" aria-label="How far back" className="flex flex-wrap gap-1.5">
+        <div
+          role="tablist"
+          onKeyDown={tabKeys}
+          aria-label="How far back"
+          className="flex flex-wrap gap-1.5"
+        >
           {SPANS.map((entry) => (
             <button
               key={entry.span}
               type="button"
               role="tab"
               aria-selected={span === entry.span}
+              tabIndex={tabStop(span === entry.span)}
               onClick={() => {
                 setSpan(entry.span);
                 setThen({ kind: "reading" });

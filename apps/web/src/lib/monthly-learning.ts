@@ -1,7 +1,7 @@
 import { countWords, parseDecision, stripExtension } from "@forkleaf/markdown-engine";
 import { findCards, parseSchedule, type Card } from "@/lib/flashcards";
 import { extractMeeting } from "@/lib/meeting";
-import { dateStamp, isTemplatePath, JOURNAL_FOLDER } from "@/lib/templates";
+import { dateStamp, isTemplatePath, journalFolder } from "@/lib/templates";
 
 /**
  * What I learned this month: a page the notebook writes about itself.
@@ -66,14 +66,16 @@ const MAX_DECISIONS = 20;
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export function monthlyPagePath(now: Date): string {
-  return `${JOURNAL_FOLDER}/${now.getFullYear()}-${pad(now.getMonth() + 1)}-learned.md`;
+  return `${journalFolder()}/${now.getFullYear()}-${pad(now.getMonth() + 1)}-learned.md`;
 }
 
 /** Not the month's own business: templates, the journal's reviews, the schedule. */
 function counts(path: string): boolean {
   return (
     !isTemplatePath(path) &&
-    !/^journal\/\d{4}-(w\d{2}|\d{2}-learned)\.md$/i.test(path) &&
+    !(
+      path.startsWith(`${journalFolder()}/`) && /\/\d{4}-(w\d{2}|\d{2}-learned)\.md$/i.test(path)
+    ) &&
     !path.startsWith("reviews/")
   );
 }

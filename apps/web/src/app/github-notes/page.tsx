@@ -5,7 +5,7 @@ import type { PlainFaq } from "@/lib/comparisons";
 
 const TITLE = "Markdown notes stored in GitHub — a notes app for your own repository";
 const DESCRIPTION =
-  "Keep your notes as Markdown files in a GitHub repository you own. ForkLeaf is a free, open-source notes app that syncs to GitHub, works offline, and turns every save into a git commit.";
+  "Keep your notes as Markdown files in a GitHub repository you own. Free and open source, works offline, and every save is a git commit.";
 
 export const metadata = {
   title: { absolute: TITLE },

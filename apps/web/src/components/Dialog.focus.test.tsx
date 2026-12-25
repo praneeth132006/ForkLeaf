@@ -43,4 +43,21 @@ describe("Dialog focus", () => {
     expect(latest).toHaveBeenCalledTimes(1);
     expect(first).not.toHaveBeenCalled();
   });
+
+  it("gives focus back to what is still there when its opener has gone", () => {
+    const page = (menu: boolean, dialog: boolean) => (
+      <>
+        <button type="button">Row</button>
+        {menu && <button type="button">Menu item</button>}
+        {dialog && <Fields onClose={vi.fn()} />}
+      </>
+    );
+    const view = render(page(true, false));
+    screen.getByText("Row").focus();
+    screen.getByText("Menu item").focus();
+    view.rerender(page(true, true));
+    view.rerender(page(false, true));
+    view.rerender(page(false, false));
+    expect(document.activeElement).toBe(screen.getByText("Row"));
+  });
 });

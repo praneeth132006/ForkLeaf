@@ -256,6 +256,10 @@ The molecule that carries genetic instructions.`}</Pre>
           [<Code key="2">What is H2O?::Water</Code>, "The same, without spaces"],
           [<Code key="3">Hola ::: Hello</Code>, "Two cards, one each way"],
           [
+            <strong key="picture">⌘K → Hide parts of a picture</strong>,
+            "Cover the labels on a picture; each covered part is a card",
+          ],
+          [
             <Code key="4">Lisbon is the capital of ==Portugal==</Code>,
             "A fill-in-the-blank card, in notes tagged flashcards",
           ],
@@ -457,17 +461,23 @@ export function EncryptedNotes() {
           <strong>/ → Encrypt this note…</strong>
         </LI>
         <LI>
-          Choose a passphrase, type it twice, and tick that you understand it cannot be recovered.
+          Choose a passphrase of at least 12 characters, type it twice, and tick that you understand
+          it cannot be recovered.
         </LI>
       </OL>
       <UL>
         <LI>
           The words, title and tags are sealed with AES-256-GCM.{" "}
-          <strong>The filename is not</strong> — rename the note first if the name is private.
+          <strong>The filename is not</strong> — tick the box in the dialog to swap it for one that
+          says nothing.
         </LI>
         <LI>
-          Opening it asks for the passphrase; it then edits normally until you close the tab or
-          choose <strong>/ → Lock this encrypted note</strong>.
+          Opening it asks for the passphrase; it then edits normally until you close the tab, press{" "}
+          <strong>Lock now</strong>, or leave the computer alone for 15 minutes.
+        </LI>
+        <LI>
+          <strong>/ → Change passphrase…</strong> seals an open note again. Older versions in your
+          git history still open with the old one.
         </LI>
         <LI>
           <strong>/ → Remove encryption from this note</strong> writes it back as plain text.
@@ -500,8 +510,10 @@ export function Importing() {
         </LI>
         <LI>
           <strong>Choose files…</strong>, <strong>Choose a folder…</strong>, or drop them on the
-          dialog. Check where each note will land, then <strong>Import</strong>.
+          dialog. Check where each note will land and which lines will change, then{" "}
+          <strong>Import</strong>. A long import can be paused or stopped.
         </LI>
+        <LI>Links that lead to something that did not come along are listed, note by note.</LI>
       </OL>
       <H3>Markdown files</H3>
       <P>
@@ -509,17 +521,24 @@ export function Importing() {
         folder keeps its own sub-folders, and pictures beside the notes are copied too. A name that
         is already taken in that folder gets a number instead, and the dialog says which.
       </P>
+      <H3>Word documents</H3>
+      <P>
+        A <Code>.docx</Code> file becomes a note: headings, lists, tables, links and footnotes are
+        kept, and its pictures go into a folder beside it.
+      </P>
       <H3>Obsidian</H3>
       <P>
         Choose the vault folder. Folders and front matter come across as they are;{" "}
         <Code>![[picture.png]]</Code> becomes an ordinary image and <Code>![[Note]]</Code> a{" "}
         <Code>[[Note]]</Code> link. <Code>.obsidian</Code> and <Code>.trash</Code> are left behind.
+        If the vault has its own folders for templates and daily notes, ForkLeaf offers to keep
+        using them.
       </P>
       <H3>Notion</H3>
       <P>
         In Notion: <strong>Settings → Export all workspace content → Markdown &amp; CSV</strong>.
         Unzip it and choose the folder. The long ids Notion adds to names are removed and links are
-        rewritten to match. Database tables (CSV) are skipped, and the import says so.
+        rewritten to match. A database becomes a folder of notes, its columns their properties.
       </P>
       <P>
         Nothing already in the notebook is overwritten. Pictures, PDFs and recordings are copied;
@@ -706,8 +725,8 @@ export function Canvases() {
         <LI>
           Type <strong>/canvas</strong> on an empty line. The board appears right there in the note
           and stays there; the note stores it as a <Code>```canvas</Code> block. Scrolling over it
-          scrolls the page — Shift-scroll pans the board — and <strong>Taller</strong> gives it more
-          room.
+          scrolls the page — Shift-scroll pans the board — <strong>Taller</strong> gives it more
+          room, and <strong>Full window</strong> all of it.
         </LI>
         <LI>
           ⌘K → <strong>New canvas file</strong> makes <Code>canvases/Canvas 2026-09-13.canvas</Code>{" "}
@@ -734,7 +753,11 @@ export function Canvases() {
           ],
           ["Add a link", "Paste an address into Paste a link… and press Add link"],
           ["Group cards", "Add group, then drag cards inside it. Moving the group moves them."],
-          ["Colour", "Select cards, then pick one of the six colours, or No colour"],
+          [
+            "Colour",
+            "Select cards, then pick one of the six colours, or No colour, from the bar that appears",
+          ],
+          ["Undo", "Undo, or ⌘Z while the board is in use; ⇧⌘Z does it again"],
           ["Delete", "Select, then Delete or Backspace — its arrows go with it"],
         ]}
       />
@@ -748,8 +771,8 @@ export function Canvases() {
           Click an arrow to select it.
         </LI>
         <LI>
-          Drag the background to move the board. Scroll to pan; pinch, or ⌘/Ctrl-scroll, to zoom.{" "}
-          <strong>Fit</strong> shows everything.
+          Drag the background to move the board. Scroll or use the arrow keys to pan; pinch, or
+          ⌘/Ctrl-scroll, to zoom. <strong>Fit</strong> shows everything.
         </LI>
       </UL>
 

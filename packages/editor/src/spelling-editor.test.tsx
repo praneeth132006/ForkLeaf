@@ -278,3 +278,31 @@ describe("spelling in the Markdown source", () => {
     expect(underlined()).toEqual([]);
   });
 });
+
+describe("text the dictionary cannot read", () => {
+  it("underlines nothing in a paragraph of Spanish, and still helps in the English one", async () => {
+    const spanish = "la casa blanca tiene muchas ventanas";
+    const { value } = bridge({
+      ...Object.fromEntries(spanish.split(" ").map((word) => [word, []])),
+      recieve: ["receive"],
+    });
+    const { container } = render(
+      <WysiwygEditor
+        value={`${spanish}\n\nYou will recieve the parcel tomorrow`}
+        onChange={() => undefined}
+        spelling={value}
+      />,
+    );
+    await waitFor(() => expect(container.querySelector(".fl-misspelt")).not.toBeNull());
+    expect([...container.querySelectorAll(".fl-misspelt")].map((e) => e.textContent)).toEqual([
+      "recieve",
+    ]);
+  });
+
+  it("runs Hebrew from the right in the rich view", async () => {
+    const { container } = render(
+      <WysiwygEditor value={"Hello\n\nשלום"} onChange={() => undefined} />,
+    );
+    await waitFor(() => expect(container.querySelector('p[dir="rtl"]')?.textContent).toBe("שלום"));
+  });
+});

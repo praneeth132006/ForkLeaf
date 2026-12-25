@@ -52,6 +52,74 @@ export function isMarkdownPath(path: string): boolean {
 }
 
 /**
+ * Drops the accents from Latin letters, and only from those.
+ *
+ * "Café" and "Cafe" are one word to anybody typing a filename. In other scripts
+ * the same marks are part of the letter: without them プログラミング becomes
+ * フロクラミンク and हिन्दी loses its vowels, which are different words. The text is
+ * put back together (NFC) at the end, the form filesystems and git compare.
+ */
+export function foldAccents(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/(\p{Script=Latin})\p{M}+/gu, "$1")
+    .normalize("NFC");
+}
+
+/** For matching what somebody typed: case, accents and joiners make no difference. */
+export function foldForSearch(text: string): string {
+  return foldAccents(text).toLowerCase();
+}
+
+/** Names Windows keeps for itself, with or without an extension. */
+const RESERVED = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?=\.|$)/i;
+
+/** File systems stop at 255 bytes; this leaves room for `-2.md` and a sync suffix. */
+const LONGEST = 180;
+
+/**
+ * A file or folder name every computer accepts, changed only where it must be.
+ *
+ * One `con.md`, or one name of 300 letters, and the whole repository cannot be
+ * cloned on Windows. The limit is in bytes because that is what is counted: a
+ * Japanese or Hindi letter takes three.
+ */
+export function safeSegment(name: string): string {
+  const extension = extname(name);
+  const known = extension.length <= 10 ? extension : "";
+  let stem = known ? name.slice(0, -known.length) : name;
+  const bytes = new TextEncoder();
+  if (bytes.encode(stem).length > LONGEST) {
+    let kept = "";
+    let used = 0;
+    for (const letter of stem) {
+      used += bytes.encode(letter).length;
+      if (used > LONGEST) break;
+      kept += letter;
+    }
+    // Not in the middle of a word, when there is a break near the end.
+    stem = kept.replace(/([\s-])[^\s-]{0,30}$/u, "").trim() || kept;
+  }
+  stem = stem.replace(/[. ]+$/, "") || stem;
+  return `${RESERVED.test(stem) ? stem.replace(RESERVED, "$&-note") : stem}${known}`;
+}
+
+/**
+ * A file name kept the way somebody typed it, without its extension.
+ *
+ * For renaming, where the name is the thing being chosen. Only what no
+ * computer accepts, or what would end a `[[link]]` early, becomes a dash.
+ */
+export function nameAsTyped(typed: string): string {
+  const name = typed
+    .replace(/\.(?:mdx?|markdown)$/i, "")
+    .replace(/[\\/:*?"<>|#^[\]\u0000-\u001f]+/g, "-")
+    .replace(/\s+/g, " ")
+    .replace(/^[.\s-]+|[.\s-]+$/g, "");
+  return safeSegment(`${name || "untitled"}.md`).slice(0, -3);
+}
+
+/**
  * Turns a free-text note title into a safe filename segment.
  *
  * Uses an allowlist rather than a denylist: a denylist of "illegal on Windows"
@@ -59,32 +127,43 @@ export function isMarkdownPath(path: string): boolean {
  * thing in this app that has to survive being cloned onto any OS.
  */
 export function slugifyFilename(title: string): string {
-  const cleaned = title
-    // Decompose accents so "Café" becomes "Cafe" instead of being stripped.
-    .normalize("NFKD")
-    .replace(/\p{Diacritic}/gu, "")
-    .replace(/[^\p{L}\p{N}._-]+/gu, "-")
+  const cleaned = foldAccents(title)
+    // Vowel signs (\p{M}) and the two joiners spell words in Indic scripts,
+    // Arabic and Persian; they are not separators.
+    .replace(/[^\p{L}\p{M}\p{N}\u200c\u200d._-]+/gu, "-")
     .replace(/-{2,}/g, "-")
     .replace(/^[-._]+|[-._]+$/g, "")
     .toLowerCase();
+  // A title of nothing but pictures keeps them; every current system can.
+  const pictures = cleaned
+    ? ""
+    : (
+        title.match(
+          /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0f]+/gu,
+        ) ?? []
+      ).join("-");
 
-  return cleaned || "untitled";
+  // Whole, so a title with a dot in it does not lose what follows as an "extension".
+  return safeSegment(`${cleaned || pictures || "untitled"}.md`).slice(0, -3);
 }
 
 /**
  * Finds a path that does not collide with an existing one by appending `-2`,
  * `-3`, … before the extension.
+ *
+ * Case is ignored: `Plan.md` and `plan.md` are one file on a Mac or a Windows
+ * machine, so a repository holding both loses one of them on checkout.
  */
 export function uniquePath(desired: string, taken: Iterable<string>): string {
-  const existing = new Set(taken);
-  if (!existing.has(desired)) return desired;
+  const existing = new Set([...taken].map((path) => path.toLowerCase()));
+  if (!existing.has(desired.toLowerCase())) return desired;
 
   const ext = extname(desired);
   const stem = stripExtension(desired);
 
   for (let n = 2; n < 1000; n += 1) {
     const candidate = `${stem}-${n}${ext}`;
-    if (!existing.has(candidate)) return candidate;
+    if (!existing.has(candidate.toLowerCase())) return candidate;
   }
 
   return `${stem}-${Date.now()}${ext}`;

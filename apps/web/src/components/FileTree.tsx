@@ -1,7 +1,9 @@
 "use client";
 
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { foldForSearch } from "@forkleaf/markdown-engine";
 import type { TreeNode } from "@forkleaf/types";
+import { announce, resultsLine } from "@/lib/announce";
 import { useRowWindow } from "@/hooks/useRowWindow";
 import { ContextMenu, useContextMenu, type MenuItem } from "./ContextMenu";
 
@@ -47,6 +49,8 @@ export interface FileTreeProps {
    * across one at a time.
    */
   onMoveFolder?: (path: string, toFolder: string) => void;
+  /** Asks which folder to move something to, for whoever is not dragging. */
+  onMoveTo?: (path: string, kind: "file" | "folder") => void;
   /**
    * Moves a row one step up or down inside its own folder.
    *
@@ -71,6 +75,8 @@ export interface FileTreeProps {
    * reader's own preference sends it. Absent when nothing can show one.
    */
   onOpenBeside?: (path: string) => void;
+  /** A note's title, so the filter finds it by what it is called inside. */
+  titleOf?: (path: string) => string | undefined;
   /** Pins a note to the top of the sidebar, or unpins one already there. */
   onTogglePin?: (path: string) => void;
   /** Paths currently pinned, so the menu can say which way it will go. */
@@ -106,6 +112,7 @@ export function FileTree({
   activePath,
   onOpen,
   onOpenBeside,
+  titleOf,
   onDelete,
   onRename,
   onCreateIn,
@@ -115,6 +122,7 @@ export function FileTree({
   onPublishFolder,
   onMoveNote,
   onMoveFolder,
+  onMoveTo,
   onReorder,
   onReorderTo,
   onResetOrder,
@@ -251,8 +259,8 @@ export function FileTree({
   const { menu, open: openMenu, close: closeMenu } = useContextMenu<TreeNode>();
 
   const visible = useMemo(
-    () => (filter ? filterTree(nodes, filter.toLowerCase()) : nodes),
-    [nodes, filter],
+    () => (filter ? filterTree(nodes, foldForSearch(filter), titleOf ?? noTitle) : nodes),
+    [nodes, filter, titleOf],
   );
 
   const toggle = useCallback(
@@ -278,7 +286,7 @@ export function FileTree({
   /**
    * Opens every folder above whichever note is selected.
    *
-   * A note made from the "New note" button, the ⌘⇧N shortcut or the folder
+   * A note made from the "New note" button, the ⌘⌥N shortcut or the folder
    * menu became the selected note and was then invisible: it had landed inside
    * a folder that was shut, and nothing in the sidebar said so. People went
    * looking for a file they had just watched the app claim to create. Only the
@@ -388,6 +396,9 @@ export function FileTree({
               },
             ]
           : []),
+        ...(onMoveTo
+          ? [{ label: "Move to folder…", onSelect: () => onMoveTo(node.path, "folder") }]
+          : []),
         { label: "Rename folder…", onSelect: () => onRenameFolder(node.path) },
         {
           label: "Delete folder",
@@ -416,6 +427,9 @@ export function FileTree({
           ]
         : []),
       ...orderItems(node),
+      ...(onMoveTo
+        ? [{ label: "Move to folder…", onSelect: () => onMoveTo(node.path, "file") }]
+        : []),
       { label: "Rename…", onSelect: () => onRename(node.path) },
       { label: "Delete note", destructive: true, onSelect: () => onDelete(node.path) },
     ];
@@ -432,6 +446,7 @@ export function FileTree({
     onOpenBeside,
     onRename,
     onDelete,
+    onMoveTo,
     onTogglePin,
     pinnedPaths,
   ]);
@@ -463,6 +478,77 @@ export function FileTree({
     scrollToRow(index);
   }, [activePath, rows, scrollToRow]);
 
+  /**
+   * The row the keyboard is on.
+   *
+   * One Tab reaches the tree and the arrows move in it, as in any file
+   * manager; with every row a stop of its own, a hundred notes were a hundred
+   * presses of Tab on the way to the text.
+   */
+  const [cursor, setCursor] = useState<string | null>(null);
+  const solid = useMemo(() => rows.filter((row) => !row.empty), [rows]);
+  const at = Math.max(
+    0,
+    solid.findIndex((row) => row.node.path === (cursor ?? activePath)),
+  );
+  const current = solid[at]?.node.path ?? null;
+
+  // Focus follows once the row is drawn: in a long tree it may not be yet.
+  const wanted = useRef<string | null>(null);
+  useEffect(() => {
+    if (!wanted.current) return;
+    const row = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-tree-row]") ?? [])].find(
+      (element) => element.dataset.treeRow === wanted.current,
+    );
+    if (!row) return;
+    wanted.current = null;
+    row.focus({ preventScroll: true });
+  });
+
+  const goTo = (path: string | undefined) => {
+    if (path === undefined) return;
+    wanted.current = path;
+    setCursor(path);
+    scrollToRow(rows.findIndex((row) => row.node.path === path && !row.empty));
+  };
+
+  const onTreeKey = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (!(event.target instanceof HTMLElement)) return;
+    // The focused row itself, not the remembered one, which can be a step late.
+    const focused = event.target.dataset.treeRow;
+    const here = solid.findIndex((one) => one.node.path === focused);
+    const row = solid[here];
+    if (!row) return;
+    const { path, kind } = row.node;
+    const isFolder = kind === "folder";
+
+    if (event.key === "ArrowDown") goTo(solid[here + 1]?.node.path);
+    else if (event.key === "ArrowUp") goTo(solid[here - 1]?.node.path);
+    else if (event.key === "Home") goTo(solid[0]?.node.path);
+    else if (event.key === "End") goTo(solid.at(-1)?.node.path);
+    else if (event.key === "ArrowRight" && isFolder) {
+      if (!row.open) toggle(path);
+      else if (solid[here + 1]?.depth === row.depth + 1) goTo(solid[here + 1]?.node.path);
+    } else if (event.key === "ArrowLeft") {
+      if (isFolder && row.open) toggle(path);
+      else if (row.depth > 0) goTo(dirnameOf(path));
+    } else if (event.key === "F2") (isFolder ? onRenameFolder : onRename)(path);
+    else if (event.key === "Delete") (isFolder ? onDeleteFolder : onDelete)(path);
+    else if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
+      const box = event.target.getBoundingClientRect();
+      openMenu(
+        { clientX: box.left + 24, clientY: box.bottom, preventDefault: () => undefined },
+        row.node,
+      );
+    } else return;
+    event.preventDefault();
+  };
+
+  useEffect(() => {
+    if (filter) announce(resultsLine(visible.length, filter), 700);
+  }, [visible.length, filter]);
+
   if (visible.length === 0) {
     return (
       <p className="px-3 py-6 text-center text-xs text-[var(--fl-muted)]">
@@ -477,6 +563,7 @@ export function FileTree({
         ref={listRef}
         role="tree"
         aria-label="Notes"
+        onKeyDown={onTreeKey}
         style={range ? { height: rows.length * ROW + EDGE * 2 } : undefined}
         // Dropping on the empty space below the tree moves the dragged thing
         // to the root, which is otherwise only reachable by dragging onto a
@@ -527,6 +614,8 @@ export function FileTree({
               empty={row.empty}
               top={range ? index * ROW + EDGE : null}
               active={!isFolder && node.path === activePath}
+              tabbable={!row.empty && node.path === current}
+              onFocused={setCursor}
               dropping={isFolder && dropTarget === node.path && canDropOn(node.path)}
               // Dimmed while it is the thing in flight, so a drag over a deep
               // tree still says which row left. A folder dims along with
@@ -551,7 +640,14 @@ export function FileTree({
         })}
       </ul>
 
-      {menu && <ContextMenu position={menu.position} items={menuItems} onClose={closeMenu} />}
+      {menu && (
+        <ContextMenu
+          position={menu.position}
+          items={menuItems}
+          onClose={closeMenu}
+          label={`Actions for ${nameOf(menu.target.path)}`}
+        />
+      )}
     </>
   );
 }
@@ -570,6 +666,9 @@ interface TreeRowProps {
   /** Where a windowed tree puts it; null when rows simply follow each other. */
   top: number | null;
   active: boolean;
+  /** The one row Tab stops at. */
+  tabbable: boolean;
+  onFocused: (path: string) => void;
   dropping: boolean;
   lifted: boolean;
   /** Which side of this row a drop would land on, while one is hovering. */
@@ -590,6 +689,9 @@ interface TreeRowProps {
   onDropBeside: (target: string, position: "before" | "after") => void;
 }
 
+/** How far a finger goes sideways, in pixels, for it to be a swipe. */
+const SWIPE = 60;
+
 /**
  * Memoised, and told only about itself.
  *
@@ -605,6 +707,8 @@ const TreeRow = memo(function TreeRow({
   empty,
   top,
   active,
+  tabbable,
+  onFocused,
   dropping,
   lifted,
   insertion,
@@ -620,6 +724,8 @@ const TreeRow = memo(function TreeRow({
   onDropBeside,
 }: TreeRowProps) {
   const isFolder = node.kind === "folder";
+  /** Where a finger came down, to tell a swipe from a scroll. */
+  const touch = useRef<{ x: number; y: number } | null>(null);
   const dropFolder = isFolder ? node.path : dirnameOf(node.path);
 
   /**
@@ -691,7 +797,7 @@ const TreeRow = memo(function TreeRow({
       style={place}
     >
       <div
-        className={`relative flex items-center rounded-md pr-1.5 transition-colors ${
+        className={`group relative flex items-center rounded-md pr-1.5 transition-colors ${
           lifted ? "opacity-40" : ""
         } ${
           dropping
@@ -701,6 +807,26 @@ const TreeRow = memo(function TreeRow({
               : "hover:bg-[var(--fl-elevated)]"
         }`}
         style={{ paddingLeft: `${indent}rem` }}
+        // A swipe to the left opens what the three dots open.
+        onTouchStart={(event) => {
+          const finger = event.touches[0];
+          touch.current =
+            finger && event.touches.length === 1 ? { x: finger.clientX, y: finger.clientY } : null;
+        }}
+        onTouchEnd={(event) => {
+          const from = touch.current;
+          const finger = event.changedTouches[0];
+          touch.current = null;
+          if (!from || !finger) return;
+          const across = from.x - finger.clientX;
+          if (across < SWIPE || Math.abs(finger.clientY - from.y) > across / 2) return;
+          // Otherwise the lifted finger also counts as a tap on the row.
+          event.preventDefault();
+          onContextMenu(
+            { clientX: finger.clientX, clientY: finger.clientY, preventDefault: () => undefined },
+            node,
+          );
+        }}
         // Both kinds drag. `dataTransfer` still carries the path, because a
         // drag that sets nothing is refused outright by some browsers and
         // because it makes the payload legible to anything else listening.
@@ -789,7 +915,7 @@ const TreeRow = memo(function TreeRow({
         <button
           type="button"
           tabIndex={-1}
-          aria-hidden={!isFolder}
+          aria-hidden="true"
           onClick={(event) => {
             event.stopPropagation();
             if (isFolder) onToggle(node.path);
@@ -820,6 +946,9 @@ const TreeRow = memo(function TreeRow({
           type="button"
           onClick={() => (isFolder ? onToggle(node.path) : onOpen(node.path))}
           onContextMenu={(event) => onContextMenu(event, node)}
+          data-tree-row={node.path}
+          tabIndex={tabbable ? 0 : -1}
+          onFocus={() => onFocused(node.path)}
           title={node.path}
           className="flex min-w-0 flex-1 items-center gap-2 py-[5px] pl-0.5 text-left"
         >
@@ -845,6 +974,28 @@ const TreeRow = memo(function TreeRow({
           >
             {isFolder ? node.name : node.name.replace(/\.mdx?$/i, "")}
           </span>
+        </button>
+
+        {/* The right-click menu, for a finger or a keyboard. */}
+        <button
+          type="button"
+          tabIndex={tabbable ? 0 : -1}
+          aria-label={`Actions for ${node.name}`}
+          aria-haspopup="menu"
+          onClick={(event) => {
+            const box = event.currentTarget.getBoundingClientRect();
+            onContextMenu(
+              { clientX: box.left, clientY: box.bottom, preventDefault: () => undefined },
+              node,
+            );
+          }}
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-[var(--fl-muted)] opacity-0 hover:bg-[var(--fl-border)] hover:text-[var(--fl-text)] focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:h-[30px] pointer-coarse:w-9 pointer-coarse:opacity-100"
+        >
+          <svg viewBox="0 0 16 16" className="h-4 w-4" fill="currentColor" aria-hidden="true">
+            <circle cx="3.5" cy="8" r="1.3" />
+            <circle cx="8" cy="8" r="1.3" />
+            <circle cx="12.5" cy="8" r="1.3" />
+          </svg>
         </button>
       </div>
     </li>
@@ -1012,18 +1163,29 @@ function rootFolders(nodes: TreeNode[]): string[] {
   return nodes.filter((node) => node.kind === "folder").map((node) => node.path);
 }
 
-/** Keeps folders that contain a match, and files whose name matches. */
-function filterTree(nodes: TreeNode[], needle: string): TreeNode[] {
+const noTitle = () => undefined;
+
+/** Keeps folders that contain a match, and files whose name or title matches. */
+function filterTree(
+  nodes: TreeNode[],
+  needle: string,
+  titleOf: (path: string) => string | undefined,
+): TreeNode[] {
   const result: TreeNode[] = [];
 
   for (const node of nodes) {
     if (node.kind === "file") {
-      if (node.path.toLowerCase().includes(needle)) result.push(node);
+      if (
+        foldForSearch(node.path).includes(needle) ||
+        foldForSearch(titleOf(node.path) ?? "").includes(needle)
+      ) {
+        result.push(node);
+      }
       continue;
     }
 
-    const children = filterTree(node.children ?? [], needle);
-    if (children.length > 0 || node.name.toLowerCase().includes(needle)) {
+    const children = filterTree(node.children ?? [], needle, titleOf);
+    if (children.length > 0 || foldForSearch(node.name).includes(needle)) {
       result.push({ ...node, children });
     }
   }

@@ -16,6 +16,7 @@ function click(html: string, type = "click", button = 0) {
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  window.localStorage.setItem("forkleaf:analytics", "yes");
   window.history.replaceState(null, "", "/");
   document.addEventListener("click", trackFunnelClick, true);
   document.addEventListener("auxclick", trackFunnelClick, true);
@@ -29,6 +30,13 @@ afterEach(() => {
 });
 
 describe("links that sign in", () => {
+  it("leaves nothing behind for somebody who has not agreed to be counted", () => {
+    window.localStorage.removeItem("forkleaf:analytics");
+    trackSignInStarted("editor");
+    expect(track).not.toHaveBeenCalled();
+    expect(window.sessionStorage.length).toBe(0);
+  });
+
   it("counts a press on anything inside the button, and says which button", () => {
     click(`<a href="/api/auth/github" data-place="hero"><i data-press></i>Continue</a>`);
     expect(track.mock.calls).toEqual([["github_sign_in_started", { place: "hero" }]]);

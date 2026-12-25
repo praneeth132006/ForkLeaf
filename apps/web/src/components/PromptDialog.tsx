@@ -30,6 +30,10 @@ export interface PromptRequest {
   destructive?: boolean;
   body?: string;
   parent?: PromptParentChoice;
+  /** Asks only for the folder: there is nothing to name. */
+  parentOnly?: boolean;
+  /** A name and not a path: a slash is said to become a dash. */
+  nameOnly?: boolean;
   onConfirm: (value: string, parent: string) => void | Promise<void>;
   /** Called when the dialog is closed without confirming. */
   onCancel?: () => void;
@@ -51,12 +55,14 @@ export function PromptDialog({ request, onClose }: PromptDialogProps) {
   const [value, setValue] = useState(request.initialValue ?? "");
   const [parent, setParent] = useState(request.parent?.initial ?? "");
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   // A ref, not `busy`, because `setBusy(true)` does not take effect until the
   // next render — two submits dispatched in the same tick would both read
   // `busy === false` and both run, which on a connected repository is two
   // commits for one folder.
   const running = useRef(false);
+  const asksName = !request.destructive && !request.parentOnly;
 
   const cancel = () => {
     request.onCancel?.();
@@ -84,10 +90,11 @@ export function PromptDialog({ request, onClose }: PromptDialogProps) {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (running.current) return;
-    if (!request.destructive && !value.trim()) return;
+    if (asksName && !value.trim()) return;
 
     running.current = true;
     setBusy(true);
+    setProblem(null);
     try {
       // Execute the confirmation callback with the trimmed input value
       await request.onConfirm(value.trim(), parent);
@@ -96,6 +103,7 @@ export function PromptDialog({ request, onClose }: PromptDialogProps) {
     } catch (error: unknown) {
       // Surface the error so the user knows the action failed
       console.error("[forkleaf] Prompt action failed:", error);
+      setProblem(error instanceof Error ? error.message : "That did not work. Try again.");
     } finally {
       // Always re-enable the form regardless of success or failure
       running.current = false;
@@ -131,7 +139,7 @@ export function PromptDialog({ request, onClose }: PromptDialogProps) {
           </label>
         )}
 
-        {!request.destructive && (
+        {asksName && (
           <label className="mb-4 block">
             <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
               {request.label}
@@ -156,7 +164,19 @@ export function PromptDialog({ request, onClose }: PromptDialogProps) {
                 , one folder per slash.
               </span>
             )}
+            {request.nameOnly && value.includes("/") && (
+              <span className="mt-1.5 block text-[12px] text-[var(--fl-muted)]">
+                A slash becomes a dash in a name. To put the note in a folder, use “Move to
+                folder…”.
+              </span>
+            )}
           </label>
+        )}
+
+        {problem && (
+          <p role="alert" className="mb-3 text-[13px] text-[var(--fl-danger)]">
+            {problem}
+          </p>
         )}
 
         <div className="flex justify-end gap-2">
@@ -170,7 +190,7 @@ export function PromptDialog({ request, onClose }: PromptDialogProps) {
           <button
             type="submit"
             data-autofocus={request.destructive ? "" : undefined}
-            disabled={busy || (!request.destructive && !value.trim())}
+            disabled={busy || (asksName && !value.trim())}
             className={`rounded-md px-4 py-2 text-sm font-semibold disabled:opacity-40 ${
               request.destructive
                 ? "bg-[var(--fl-danger)] text-white hover:opacity-90"

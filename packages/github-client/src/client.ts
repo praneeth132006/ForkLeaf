@@ -9,6 +9,7 @@ import {
   findNoteConversation,
   findPassageThreads,
   listDiscussions,
+  moveConversations,
   readDiscussion,
   setDiscussionAnswer,
   updateDiscussionComment,
@@ -59,6 +60,7 @@ interface ApiRepo {
 }
 
 interface ApiRef {
+  url?: string;
   object: { sha: string };
 }
 
@@ -156,6 +158,7 @@ interface ApiTreeEntry {
 
 interface ApiTree {
   sha: string;
+  url?: string;
   tree: ApiTreeEntry[];
   truncated: boolean;
 }
@@ -380,6 +383,29 @@ const COMMIT_MARKER = "forkleaf:";
 /** Regular non-executable file mode. */
 const FILE_MODE = "100644";
 
+/** What we call a commit that did nothing but write notes. */
+const ONLY_EDITS = /^\S+ (create|update) ([^,\n]+)$/;
+
+/**
+ * What the last commit and the next are called as one, or null when they are
+ * about different notes: a commit named after one must not hold another.
+ */
+function asOne(last: string, next: string): string | null {
+  const [before, after] = [last, `${COMMIT_MARKER} ${next}`].map((each) => ONLY_EDITS.exec(each));
+  if (!before || !after || before[2] !== after[2]) return null;
+  // A note written a moment ago and then added to is still a new note.
+  return `${before[1]} ${after[2]}`;
+}
+
+/** The most blobs `readBlobs` reads at once. */
+export const MAX_BLOBS = 50;
+
+interface BlobText {
+  text?: string | null;
+  isBinary?: boolean | null;
+  isTruncated?: boolean;
+}
+
 export class GitHubClient {
   private readonly transport: Transport;
   /** ETags keyed by request path, so unchanged trees cost no rate-limit quota. */
@@ -496,6 +522,16 @@ export class GitHubClient {
     path: string;
   }): Promise<ThreadSummaryDto[]> {
     return findPassageThreads(this.graphql, options);
+  }
+
+  /** Keeps conversations with notes that were given another name. */
+  moveConversations(options: {
+    owner: string;
+    repo: string;
+    branch: string;
+    moves: readonly { from: string; to: string }[];
+  }): Promise<number> {
+    return moveConversations(this.graphql, options);
   }
 
   // ─── Identity ─────────────────────────────────────────────────────────────
@@ -1048,11 +1084,15 @@ export class GitHubClient {
 
   /** Resolves a branch name to its head commit SHA. */
   async getBranchHead(repo: RepoRef): Promise<string> {
+    return (await this.branchRef(repo)).object.sha;
+  }
+
+  private async branchRef(repo: RepoRef): Promise<ApiRef> {
     const { data } = await this.transport.request<ApiRef>(
       `/repos/${repo.owner}/${repo.repo}/git/ref/heads/${encodeURIComponent(repo.branch)}`,
     );
     if (!data) throw new GitHubError("not-found", `Branch ${repo.branch} not found`);
-    return data.object.sha;
+    return data;
   }
 
   /**
@@ -1096,22 +1136,36 @@ export class GitHubClient {
    *
    * With nothing known, the branch is read by name, and GitHub reports which
    * commit it answered for, so a first visit costs one request rather than two.
+   *
+   * `renamed` is the repository's name now, present only when it is not the
+   * one that was asked for. GitHub redirects old names without a word, and
+   * this is the only sign of it the caller gets.
    */
   async listTreeSince(
     repo: RepoRef,
     known: string | null,
     options: { include?: "notes" | "all" } = {},
-  ): Promise<{ version: string; tree: TreeNode[] } | { version: string; unchanged: true }> {
+  ): Promise<
+    ({ version: string; tree: TreeNode[] } | { version: string; unchanged: true }) & {
+      renamed?: { owner: string; repo: string };
+    }
+  > {
     if (known) {
-      const head = await this.getBranchHead(repo);
-      if (head === known) return { version: head, unchanged: true };
+      const ref = await this.branchRef(repo);
+      const head = ref.object.sha;
+      const renamed = renamedFrom(repo, ref.url);
+      if (head === known) return { version: head, unchanged: true, ...renamed };
       const tree = await this.recursiveTree(repo, head);
-      return { version: head, tree: this.nodesIn(repo, tree, options.include) };
+      return { version: head, tree: this.nodesIn(repo, tree, options.include), ...renamed };
     }
 
     // `heads/`, so a tag with the branch's name cannot be read instead.
     const tree = await this.recursiveTree(repo, encodeURIComponent(`heads/${repo.branch}`));
-    return { version: tree.sha, tree: this.nodesIn(repo, tree, options.include) };
+    return {
+      version: tree.sha,
+      tree: this.nodesIn(repo, tree, options.include),
+      ...renamedFrom(repo, tree.url),
+    };
   }
 
   /** One recursive listing, by commit or by encoded branch name. */
@@ -1503,6 +1557,41 @@ export class GitHubClient {
     return data.encoding === "base64" ? decodeBase64(data.content) : data.content;
   }
 
+  /**
+   * The text of many blobs in one request, by SHA.
+   *
+   * A file that is not text, or that GitHub cuts short, is left out rather
+   * than returned incomplete.
+   */
+  async readBlobs(repo: RepoRef, shas: readonly string[]): Promise<Record<string, string>> {
+    const wanted = [...new Set(shas)].slice(0, MAX_BLOBS);
+    if (wanted.length === 0) return {};
+    const names = wanted.map((_, index) => `$s${index}: GitObjectID!`).join(", ");
+    const objects = wanted
+      .map((_, index) => `b${index}: object(oid: $s${index}) { ...Text }`)
+      .join("\n");
+    const data = await this.graphql<{ repository: Record<string, BlobText | null> | null }>(
+      `query Notes($owner: String!, $name: String!, ${names}) {
+        repository(owner: $owner, name: $name) { ${objects} }
+      }
+      fragment Text on Blob { text isBinary isTruncated }`,
+      {
+        owner: repo.owner,
+        name: repo.repo,
+        ...Object.fromEntries(wanted.map((sha, index) => [`s${index}`, sha])),
+      },
+      { allowPartial: true },
+    );
+    const texts: Record<string, string> = {};
+    wanted.forEach((sha, index) => {
+      const blob = data.repository?.[`b${index}`];
+      if (typeof blob?.text === "string" && !blob.isBinary && !blob.isTruncated) {
+        texts[sha] = blob.text;
+      }
+    });
+    return texts;
+  }
+
   // ─── Writing ──────────────────────────────────────────────────────────────
 
   /**
@@ -1526,7 +1615,14 @@ export class GitHubClient {
     const headCommit = await this.getCommit(repo, headSha);
 
     // Decide whether to rewrite the previous commit or add a new one.
-    const squash = this.canSquash(headCommit, options.squashWindowMs);
+    // Only an edit on top of edits. Folding a removal into the commit that
+    // wrote the note would take its last text out of the history, which is
+    // where we say it is kept, and folding into a removal or a rename would
+    // take away the only record of it.
+    const together = changes.every((change) => change.op === "upsert")
+      ? asOne(headCommit.message, options.message)
+      : null;
+    const squash = together !== null && this.canSquash(headCommit, options.squashWindowMs);
 
     // When squashing we keep HEAD's tree as the base (so nothing HEAD added is
     // lost) but adopt HEAD's parent, which collapses the two into one commit.
@@ -1596,7 +1692,7 @@ export class GitHubClient {
     const newTreeSha = await this.createTree(repo, baseTreeSha, entries);
 
     const commitSha = await this.createCommit(repo, {
-      message: `${COMMIT_MARKER} ${options.message}`,
+      message: `${COMMIT_MARKER} ${squash ? together : options.message}`,
       tree: newTreeSha,
       parents,
     });
@@ -1928,4 +2024,15 @@ function sortTree(nodes: TreeNode[]): void {
   for (const node of nodes) {
     if (node.children) sortTree(node.children);
   }
+}
+
+/** The name in one of GitHub's own URLs, when it is not the name that was asked for. */
+function renamedFrom(
+  asked: RepoRef,
+  url: string | undefined,
+): { renamed?: { owner: string; repo: string } } {
+  const match = /\/repos\/([\w.-]+)\/([\w.-]+)\/git\//.exec(url ?? "");
+  if (!match) return {};
+  const [, owner, repo] = match as unknown as [string, string, string];
+  return owner === asked.owner && repo === asked.repo ? {} : { renamed: { owner, repo } };
 }

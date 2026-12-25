@@ -1,5 +1,6 @@
 "use client";
 
+import { tabKeys, tabStop } from "@/lib/tab-keys";
 import React, { useState } from "react";
 import Link from "next/link";
 import type { SessionUser, Workspace } from "@forkleaf/types";
@@ -62,6 +63,7 @@ export function HelpDialog({
     <Dialog title="Help" subtitle="How ForkLeaf works, in about two minutes" onClose={onClose} wide>
       <div
         role="tablist"
+        onKeyDown={tabKeys}
         aria-label="Help topics"
         className="mb-5 flex flex-wrap gap-1 border-b border-[var(--fl-border)] pb-3"
       >
@@ -71,6 +73,7 @@ export function HelpDialog({
             type="button"
             role="tab"
             aria-selected={tab === item.id}
+            tabIndex={tabStop(tab === item.id)}
             onClick={() => setTab(item.id)}
             className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
               tab === item.id
@@ -557,14 +560,16 @@ export function HelpDialog({
           />
           <Feature
             title="I deleted a note I needed"
-            what="Git still has it. It was only ever missing a list of what had gone, and a button."
+            what="It is still here. A copy of everything you delete waits on this device for 30 days."
             doThis={
               <>
-                <Mono>⌘K</Mono> → <strong>Bring back a deleted note</strong>, choose how far back to
-                look, and press <strong>Bring it back</strong>.
+                Press <strong>Undo</strong> right after deleting, or later <Mono>⌘K</Mono> →{" "}
+                <strong>Recently deleted</strong>. Deleted longer ago, or on another device:{" "}
+                <Mono>⌘K</Mono> → <strong>Bring back a deleted note</strong> looks through the
+                repository’s history.
               </>
             }
-            then="The note returns at the path it had, with its properties, as a new change — so it is in the history and can be deleted again. A note that was only moved says where it went, so you do not restore a duplicate."
+            then="The note returns at the path it had, with its properties and pictures, as a new change. A note that was only moved says where it went, so you do not restore a duplicate."
           />
           <Feature
             title="Where did this paragraph come from?"
@@ -585,8 +590,9 @@ export function HelpDialog({
           <Item title="How saving actually works">
             Every keystroke goes to this browser first, which is why the editor works with no
             network. A background queue then pushes the changes to GitHub as commits. The status bar
-            names both halves — “Saved locally · 2 to push” means nothing is lost, it just has not
-            landed in the repo yet. <Mono>⌘S</Mono> pushes immediately instead of waiting.
+            names both halves — “Saved on this device · 2 not backed up” means nothing is lost, it
+            just has not landed in the repo yet. <Mono>⌘S</Mono> pushes immediately instead of
+            waiting.
           </Item>
           <Item title="Where your notes live on GitHub">
             {workspace && !workspace.isLocal ? (
@@ -609,9 +615,9 @@ export function HelpDialog({
                   Publishing commits a page to <Mono>docs/</Mono> in this repository by default. If
                   these notes are private, point publishing at a second public repository from the
                   publish dialog — the page becomes public, the notes do not.{" "}
-                  <strong>Capture a web page as a source</strong> in the command palette writes an
-                  address, the time you read it, and an archived copy into the note, so a source
-                  that vanishes is still readable.
+                  <strong>Capture a web page as a source</strong> in ⌘K writes an address, the time
+                  you read it, and an archived copy into the note, so a source that vanishes is
+                  still readable.
                 </span>
                 <span className="mt-3 block">
                   Write <Mono>[[repo:scripts/scan.sh]]</Mono> to link a note to a file in a
@@ -688,7 +694,7 @@ export function HelpDialog({
             ["⌘K / Ctrl+K", "Search every note, or run any command"],
             ["/", "Open the insert menu"],
             ["⌘S / Ctrl+S", "Push to GitHub now"],
-            ["⌘⇧N", "New note"],
+            ["⌘⌥N", "New note"],
             ["⌘⇧D", "Go to the dashboard"],
             ["⌘⇧E", "Export the current note"],
             ["⌘⇧Y", "Study the flashcards that are due"],
@@ -699,6 +705,7 @@ export function HelpDialog({
             ["⌘B / ⌘I", "Bold / italic (rich text)"],
             ["⌘Z / ⌘⇧Z", "Undo / redo"],
             ["Tab", "Indent (source view)"],
+            ["Esc, then Tab", "Leave the text (source view)"],
             ["⌘⇧?", "This dialog"],
             ["Esc", "Close a dialog or the diagram editor"],
           ].map(([keys, what]) => (
@@ -857,12 +864,12 @@ function Feature({
       <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--fl-muted)]">{what}</p>
 
       <dl className="mt-2 grid grid-cols-[3.75rem_1fr] gap-x-3 gap-y-1">
-        <dt className="pt-[3px] text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--fl-muted)]">
+        <dt className="pt-[3px] text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--fl-muted)]">
           Do
         </dt>
         <dd className="text-[13px] leading-relaxed text-[var(--fl-text)]">{doThis}</dd>
 
-        <dt className="pt-[3px] text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--fl-muted)]">
+        <dt className="pt-[3px] text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--fl-muted)]">
           You get
         </dt>
         <dd className="text-[13px] leading-relaxed text-[var(--fl-muted)]">{then}</dd>

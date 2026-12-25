@@ -347,3 +347,72 @@ describe("publishing a folder as a book", () => {
     expect(screen.queryByText("Publish as book…")).toBeNull();
   });
 });
+
+describe("FileTree — from the keyboard", () => {
+  const button = (label: string) => screen.getByText(label).closest("button")!;
+  const press = (key: string, init = {}) =>
+    fireEvent.keyDown(document.activeElement!, { key, ...init });
+
+  it("is one stop for Tab, and the arrows move inside it", () => {
+    draw({ openFolders: ["OSINT"] });
+    const stops = () =>
+      [...document.querySelectorAll<HTMLElement>("[data-tree-row]")].filter(
+        (row) => row.tabIndex === 0,
+      );
+    expect(stops().map((row) => row.dataset.treeRow)).toEqual(["Fieldwork"]);
+    button("Fieldwork").focus();
+    press("ArrowDown");
+    expect(document.activeElement).toBe(button("OSINT"));
+    press("ArrowRight");
+    expect(document.activeElement).toBe(button("osint"));
+    press("ArrowLeft");
+    expect(document.activeElement).toBe(button("OSINT"));
+    press("ArrowLeft");
+    expect(screen.queryByText("osint")).toBeNull();
+    press("Home");
+    expect(document.activeElement).toBe(button("Fieldwork"));
+    expect(stops()).toHaveLength(1);
+  });
+
+  it("opens the menu, moves in it, and comes back", () => {
+    const onMoveTo = vi.fn();
+    draw({ onMoveTo, openFolders: ["Fieldwork"] });
+    button("notes").focus();
+    press("F10", { shiftKey: true });
+    expect(document.activeElement?.textContent).toBe("Open");
+    press("ArrowUp");
+    expect(document.activeElement?.textContent).toBe("Delete note");
+    press("m");
+    expect(document.activeElement?.textContent).toBe("Move to folder…");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(document.activeElement).toBe(button("notes"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Actions for notes" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move to folder…" }));
+    expect(onMoveTo).toHaveBeenCalledWith("Fieldwork/notes.md", "file");
+  });
+
+  it("opens a row's actions on a swipe to the left, and not on a scroll", () => {
+    draw({ openFolders: ["Fieldwork"] });
+    const swipe = (x: number, y: number) => {
+      fireEvent.touchStart(button("notes"), { touches: [{ clientX: 200, clientY: 50 }] });
+      fireEvent.touchEnd(button("notes"), { changedTouches: [{ clientX: x, clientY: y }] });
+    };
+    swipe(170, 140);
+    swipe(290, 50);
+    expect(screen.queryByRole("menu")).toBeNull();
+    swipe(110, 58);
+    expect(screen.getByRole("menuitem", { name: "Delete note" })).toBeTruthy();
+  });
+
+  it("renames and deletes with the usual keys", () => {
+    const props = { onRename: vi.fn(), onDeleteFolder: vi.fn() };
+    draw({ ...props, openFolders: ["Fieldwork"] });
+    button("notes").focus();
+    press("F2");
+    expect(props.onRename).toHaveBeenCalledWith("Fieldwork/notes.md");
+    button("OSINT").focus();
+    press("Delete");
+    expect(props.onDeleteFolder).toHaveBeenCalledWith("OSINT");
+  });
+});

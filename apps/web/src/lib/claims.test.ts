@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSupportIndex, checkClaim, isClaim, sentencesIn } from "./claims";
+import { buildSupportIndex, checkClaim, claimsInNote, isClaim, sentencesIn } from "./claims";
 
 describe("isClaim", () => {
   it.each([
@@ -99,4 +99,31 @@ describe("sentencesIn", () => {
       "Done",
     ]);
   });
+});
+
+it("lists a note's claims with their lines, and what backs each", () => {
+  const index = buildSupportIndex([
+    {
+      path: "water.md",
+      title: "Water",
+      content: "Water boils at 100 degrees Celsius at sea level.",
+    },
+  ]);
+  const claims = claimsInNote(
+    index,
+    [
+      "# Water boils at 100 degrees Celsius at sea level",
+      "",
+      "- Water boils at 100 degrees Celsius at sea level.",
+      "The first train always leaves at 10 a.m. from platform four. Is it late?",
+      "```",
+      "The code has 3 bugs and is never run by anybody.",
+      "```",
+    ].join("\n"),
+    "me.md",
+  );
+  expect(claims.map((claim) => [claim.line, claim.text, claim.source?.path ?? null])).toEqual([
+    [3, "Water boils at 100 degrees Celsius at sea level.", "water.md"],
+    [4, "The first train always leaves at 10 a.m. from platform four.", null],
+  ]);
 });

@@ -1,17 +1,22 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { forgetVisits } from "@/lib/note-memory";
+import { isEncrypted } from "@/lib/encryption";
+import { keepsNotebook, onKeepsNotebook, savingData } from "@/lib/keep-notebook";
+import { forgetVersions, keepVersion, moveVersions } from "@/lib/versions";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { track } from "@/lib/firebase/analytics";
 import {
   SyncEngine,
   NoteRepository,
+  acrossTabs,
   openLocalDatabase,
+  tabChannel,
   type LocalDatabase,
   type LocalDatabaseStatus,
   type RemoteGateway,
 } from "@forkleaf/store";
 import {
-  workspaceId,
   compareTreeEntries,
   DEFAULT_SYNC_PREFERENCE,
   type LocalAsset,
@@ -48,6 +53,11 @@ import {
   ownedBy,
   visibleWorkspaces,
 } from "@/lib/workspaces";
+import {
+  idForRepository,
+  saveRepositoryRename,
+  withRepositoryRenamed,
+} from "@/lib/repository-rename";
 import { forgetLock, isPathLocked, lockedKey, renameLock, toggleLock } from "@/lib/locks";
 import { assetBlob, assetFrom, assetObjectUrl, blobAsBase64, isImagePath } from "@/lib/assets";
 import { entryFrom, pdfTextId } from "@/lib/pdf-index";
@@ -67,7 +77,7 @@ import {
   type TreeOrder,
   type TreeSortMode,
 } from "@/lib/tree-order";
-import { withFreshCopy, withRestoredTab, withTab } from "@/lib/open-notes";
+import { withFreshCopy, withOtherTabCopy, withRestoredTab, withTab } from "@/lib/open-notes";
 
 /**
  * The application's single source of truth.
@@ -102,6 +112,8 @@ export interface NotebookState {
    * apart.
    */
   treeFor: string | null;
+  /** Bumped to read the open workspace again from the start. See the load effect. */
+  loads: number;
   /**
    * Every note the user currently has open, in tab order. Notes stay loaded
    * when you switch between them, so moving between two files you are editing
@@ -209,6 +221,14 @@ export interface NotebookState {
    * alarming even when it is exactly what was asked for.
    */
   remoteChange: { paths: string[]; at: number } | null;
+  /**
+   * Notes whose latest text this browser refused to store, and why.
+   *
+   * What was typed is still on screen and is tried again every few seconds,
+   * but until it lands it exists nowhere else, so everything that says "saved"
+   * has to stop saying it.
+   */
+  unsaved: { path: string; reason: string }[];
 }
 
 /** Keys the open set is remembered under, so a reload reopens the same tabs. */
@@ -241,6 +261,18 @@ const treeOrderKey = (workspace: string) => `treeOrder:${workspace}`;
 /** When each note and folder ForkLeaf made was made. See `createdAt`. */
 const createdKey = (workspace: string) => `created:${workspace}`;
 
+/** What a notebook looks like, which stays when it moves to another branch. */
+const KEPT_ACROSS_BRANCHES = [
+  openTabsKey,
+  activeTabKey,
+  emptyFoldersKey,
+  pinnedKey,
+  lockedKey,
+  expandedKey,
+  treeOrderKey,
+  createdKey,
+];
+
 /**
  * Shown when the browser will not give ForkLeaf durable local storage at all.
  *
@@ -264,11 +296,31 @@ const MAX_OPEN_NOTES = 12;
  */
 const REMOTE_POLL_MS = 60_000;
 
+/** How often to try again to store text the browser refused. */
+const UNSAVED_RETRY_MS = 5_000;
+
+interface UnsavedText {
+  note: Note;
+  content: string;
+  frontmatter?: Note["frontmatter"];
+}
+
+/** Why the browser would not store something, in words that suggest what to do. */
+function whyNotStored(error: unknown): string {
+  const name = error instanceof Error ? error.name : "";
+  return name === "QuotaExceededError"
+    ? "this browser has run out of storage. Free some disk space, or remove large files from the notebook"
+    : "this browser refused to store it";
+}
+
 /** What the URL asked for: a specific workspace, and a note inside it. */
 export interface NotebookRequest {
   workspaceId?: string | null;
   path?: string | null;
 }
+
+/** Long enough for the note somebody came for to load first. */
+const KEEP_AFTER_MS = 2500;
 
 export function useNotebook(request: NotebookRequest = {}) {
   // Frozen at mount: this is where the session starts from, and re-reading it
@@ -291,6 +343,7 @@ export function useNotebook(request: NotebookRequest = {}) {
     activeWorkspace: null,
     tree: [],
     treeFor: null,
+    loads: 0,
     openNotes: [],
     activePath: null,
     opening: null,
@@ -321,6 +374,7 @@ export function useNotebook(request: NotebookRequest = {}) {
     createdAt: {},
     needsRepoChoice: false,
     remoteChange: null,
+    unsaved: [],
   });
 
   // Long-lived singletons. Refs rather than state: replacing the sync engine
@@ -340,6 +394,8 @@ export function useNotebook(request: NotebookRequest = {}) {
    * that is replaced every second never fires.
    */
   const pullRef = useRef<(() => Promise<void>) | null>(null);
+  /** The current `refreshTree`, for messages from other tabs to call. */
+  const refreshTreeRef = useRef<(() => Promise<void>) | null>(null);
 
   /** The latest state, for work that outlives the render that started it. */
   const stateRef = useRef(state);
@@ -358,6 +414,105 @@ export function useNotebook(request: NotebookRequest = {}) {
   const patch = useCallback((updates: Partial<NotebookState>) => {
     setState((current) => ({ ...current, ...updates }));
   }, []);
+
+  /** Text that could not be stored, waiting to be tried again. */
+  const unsavedRef = useRef(new Map<string, UnsavedText>());
+
+  /**
+   * Stores a note, and never lets a failure pass for a save.
+   *
+   * A full disk or a browser clearing its storage makes the write reject. That
+   * used to go nowhere at all, under a status bar still reading "Saved
+   * locally". Now the text is held and retried, and the failure is on screen.
+   */
+  const persist = useCallback(
+    async (
+      notes: NoteRepository,
+      note: Note,
+      content: string,
+      frontmatter?: Note["frontmatter"],
+    ): Promise<Note> => {
+      const waiting = unsavedRef.current;
+      const entry: UnsavedText = { note, content, ...(frontmatter ? { frontmatter } : {}) };
+      const report = (path: string, reason: string | null) =>
+        setState((current) => {
+          const others = current.unsaved.filter((item) => item.path !== path);
+          if (!reason && others.length === current.unsaved.length) return current;
+          return { ...current, unsaved: reason ? [...others, { path, reason }] : others };
+        });
+
+      // Newer text for the same note replaces whatever was waiting.
+      waiting.delete(note.id);
+      try {
+        const saved = await notes.saveNote(note, content, frontmatter);
+        if (!waiting.has(note.id)) report(note.path, null);
+        return saved;
+      } catch (error) {
+        console.error("[forkleaf] A note could not be stored:", error);
+        waiting.set(note.id, entry);
+        report(note.path, whyNotStored(error));
+        return { ...note, content, frontmatter: frontmatter ?? note.frontmatter, dirty: true };
+      }
+    },
+    [],
+  );
+
+  const retryUnsaved = useCallback(async () => {
+    const notes = repoRef.current;
+    if (!notes) return;
+    for (const { note, content, frontmatter } of [...unsavedRef.current.values()]) {
+      await persist(notes, note, content, frontmatter);
+    }
+  }, [persist]);
+
+  useEffect(() => {
+    if (state.unsaved.length === 0) return;
+    const timer = setInterval(() => void retryUnsaved(), UNSAVED_RETRY_MS);
+    return () => clearInterval(timer);
+  }, [state.unsaved.length, retryUnsaved]);
+
+  // ── Other tabs ──────────────────────────────────────────────────────────
+  useEffect(
+    () =>
+      tabChannel().on((message) => {
+        if (message.type !== "notes-changed") return;
+        const notes = repoRef.current;
+        const { activeWorkspace, openNotes } = stateRef.current;
+        if (!notes || activeWorkspace?.id !== message.workspaceId) return;
+
+        void (async () => {
+          const changed = new Set(message.paths);
+          for (const shown of openNotes.filter((note) => changed.has(note.path))) {
+            const stored = await notes.cachedNote(shown.workspaceId, shown.path);
+            // A save of our own is on its way and is newer than this answer.
+            if (notes.isSaving(shown.id) || unsavedRef.current.has(shown.id)) continue;
+            setState((previous) => ({
+              ...previous,
+              ...(stored
+                ? { openNotes: withOtherTabCopy(previous.openNotes, shown, stored) }
+                : {
+                    // Deleted or moved over there. Left open, the next key
+                    // pressed here would bring the old file back.
+                    openNotes: previous.openNotes.filter((note) => note.path !== shown.path),
+                    activePath:
+                      previous.activePath === shown.path
+                        ? (previous.openNotes.find((note) => note.path !== shown.path)?.path ??
+                          null)
+                        : previous.activePath,
+                    error: `“${shown.path}” was deleted or moved in another tab.`,
+                  }),
+            }));
+          }
+          if (message.structure) {
+            await syncRef.current?.reloadQueue();
+            await refreshTreeRef.current?.();
+          }
+        })().catch(() => {
+          // The next message, or the next refresh, brings it up to date.
+        });
+      }),
+    [],
+  );
 
   /** Remembers the tab set so a reload comes back to the same desks. */
   const rememberTabs = useCallback((workspace: string, notes: Note[], active: string | null) => {
@@ -387,7 +542,7 @@ export function useNotebook(request: NotebookRequest = {}) {
         let sessionKnown = true;
         const session = await fetchSession().catch((): SessionResponse => {
           sessionKnown = false;
-          return { mode: "local", user: null, githubAvailable: false };
+          return { mode: "local", user: null, githubAvailable: true };
         });
         if (cancelled) return;
         sessionRef.current = session;
@@ -404,7 +559,31 @@ export function useNotebook(request: NotebookRequest = {}) {
         const gateway: RemoteGateway =
           session.mode === "github" ? new GitHubGateway() : new LocalGateway();
 
-        const sync = new SyncEngine({ db, gateway });
+        // Renamed on GitHub: the new name goes on screen and into storage, and
+        // whatever is open stays open.
+        if (gateway instanceof GitHubGateway) {
+          gateway.onRenamed = (from, to) => {
+            void saveRepositoryRename(db, from, to)
+              .catch(() => {})
+              .then(() => {
+                if (cancelled) return;
+                setState((current) => ({
+                  ...current,
+                  workspaces: current.workspaces.map((w) => withRepositoryRenamed(w, from, to)),
+                  activeWorkspace:
+                    current.activeWorkspace &&
+                    withRepositoryRenamed(current.activeWorkspace, from, to),
+                }));
+              });
+          };
+        }
+
+        const sync = new SyncEngine({
+          db,
+          gateway,
+          channel: tabChannel(),
+          exclusively: acrossTabs,
+        });
         // Read through a ref rather than captured: signing in or out mid-
         // session must change who the next save is credited to, and a login
         // captured here would keep naming whoever opened the tab.
@@ -413,6 +592,14 @@ export function useNotebook(request: NotebookRequest = {}) {
           gateway,
           sync,
           author: () => sessionRef.current?.user?.login ?? null,
+          onKeptCopy: (path, copyPath) => {
+            if (cancelled) return;
+            setState((current) => ({
+              ...current,
+              tree: insertIntoTree(current.tree, copyPath),
+              error: `“${path}” was also changed in another tab. That version is kept as “${copyPath}”.`,
+            }));
+          },
         });
 
         dbRef.current = db;
@@ -528,6 +715,20 @@ export function useNotebook(request: NotebookRequest = {}) {
 
         if (cancelled) return;
 
+        // Opened without a connection by somebody who syncs with GitHub: the
+        // sign-in could not be checked, so nothing can push until it is.
+        if (!sessionKnown && claimedAt != null) {
+          window.addEventListener(
+            "online",
+            () => {
+              if (!cancelled) {
+                patch({ error: "You are back online. Reload the page to sync with GitHub again." });
+              }
+            },
+            { once: true },
+          );
+        }
+
         patch({
           session,
           workspaces: listed,
@@ -597,8 +798,12 @@ export function useNotebook(request: NotebookRequest = {}) {
   );
 
   // ── Load the tree whenever the workspace changes ────────────────────────
+  // Keyed on which workspace is open rather than on the object describing it:
+  // a repository renamed on GitHub is the same workspace, and starting over
+  // would replace the note being typed in with the copy last saved.
+  const activeId = state.activeWorkspace?.id;
   useEffect(() => {
-    const workspace = state.activeWorkspace;
+    const workspace = stateRef.current.activeWorkspace;
     const notes = repoRef.current;
     if (!workspace || !notes) return;
 
@@ -791,7 +996,7 @@ export function useNotebook(request: NotebookRequest = {}) {
     return () => {
       cancelled = true;
     };
-  }, [state.activeWorkspace, requested.path, requested.workspaceId, patch, rememberTabs]);
+  }, [activeId, state.loads, requested.path, requested.workspaceId, patch, rememberTabs]);
 
   // ── Flush pending changes when the connection returns ───────────────────
   useEffect(() => {
@@ -843,15 +1048,17 @@ export function useNotebook(request: NotebookRequest = {}) {
   // ── Warn before closing with unsaved work ───────────────────────────────
   useEffect(() => {
     const handler = (event: BeforeUnloadEvent) => {
-      if (state.sync.pendingCount === 0) return;
-      // Changes are safe in IndexedDB either way; this just tells the user
-      // their latest edits have not reached GitHub yet.
-      event.preventDefault();
+      // Not stored anywhere: closing now really does lose it.
+      const unstored = state.unsaved.length > 0;
+      // Safe on this device, but not on GitHub yet. A notebook that only lives
+      // here has nowhere else to go, so there is nothing to warn about.
+      const unpushed = state.sync.pendingCount > 0 && !state.activeWorkspace?.isLocal;
+      if (unstored || unpushed) event.preventDefault();
     };
 
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [state.sync.pendingCount]);
+  }, [state.sync.pendingCount, state.unsaved.length, state.activeWorkspace?.isLocal]);
 
   // ── Actions ─────────────────────────────────────────────────────────────
 
@@ -1032,9 +1239,9 @@ export function useNotebook(request: NotebookRequest = {}) {
 
       // Optimistic: show the new content immediately, persist in the background.
       patchOpenNote(activeNote.path, { content, dirty: true });
-      await notes.saveNote(activeNote, content);
+      await persist(notes, activeNote, content);
     },
-    [activeNote, patchOpenNote, isLocked],
+    [activeNote, patchOpenNote, persist, isLocked],
   );
 
   /**
@@ -1053,9 +1260,9 @@ export function useNotebook(request: NotebookRequest = {}) {
       if (isLocked(path)) return;
 
       patchOpenNote(path, { content, dirty: true });
-      await notes.saveNote(target, content);
+      await persist(notes, target, content);
     },
-    [state.openNotes, patchOpenNote, isLocked],
+    [state.openNotes, patchOpenNote, persist, isLocked],
   );
 
   const updateFrontmatter = useCallback(
@@ -1067,9 +1274,9 @@ export function useNotebook(request: NotebookRequest = {}) {
       if (isLocked(activeNote.path)) return;
 
       patchOpenNote(activeNote.path, { frontmatter, dirty: true });
-      await notes.saveNote(activeNote, activeNote.content, frontmatter);
+      await persist(notes, activeNote, activeNote.content, frontmatter);
     },
-    [activeNote, patchOpenNote, isLocked],
+    [activeNote, patchOpenNote, persist, isLocked],
   );
 
   /**
@@ -1178,9 +1385,10 @@ export function useNotebook(request: NotebookRequest = {}) {
     async (path: string) => {
       const notes = repoRef.current;
       const workspace = state.activeWorkspace;
-      if (!notes || !workspace) return;
+      if (!notes || !workspace) return [];
 
-      await notes.deletePath(workspace.id, path, shaFor(state.tree, path));
+      const kept = await notes.deletePath(workspace.id, path, shaFor(state.tree, path));
+      forgetVisits([`${workspace.id}::${path}`]);
 
       // A path left in the locked list would lock the next note created at it,
       // which is a haunting rather than a feature.
@@ -1195,6 +1403,7 @@ export function useNotebook(request: NotebookRequest = {}) {
       // whenever the deleted one was written.
       putCreated(withoutCreated(state.createdAt, path));
       rememberTabs(workspace.id, open, activePath);
+      return kept ? [kept] : [];
     },
     [
       state.tree,
@@ -1210,14 +1419,87 @@ export function useNotebook(request: NotebookRequest = {}) {
     ],
   );
 
+  /** What was deleted from this notebook lately, newest first. */
+  const recentlyDeleted = useCallback(async () => {
+    const workspace = state.activeWorkspace;
+    if (!workspace) return [];
+    return (await repoRef.current?.bin.list(workspace.id)) ?? [];
+  }, [state.activeWorkspace]);
+
+  const readDeleted = useCallback(async (id: string) => repoRef.current?.bin.read(id), []);
+
+  /** Puts deleted items back, and returns where each one landed. */
+  const restoreDeleted = useCallback(
+    async (ids: readonly string[]): Promise<string[]> => {
+      const notes = repoRef.current;
+      const workspace = state.activeWorkspace;
+      if (!notes || !workspace) return [];
+
+      let tree = stateRef.current.tree;
+      const landed: string[] = [];
+      for (const id of ids) {
+        const path = await notes.restoreDeleted(workspace.id, id, collectPaths(tree));
+        if (!path) continue;
+        landed.push(path);
+        if (/\.(md|markdown|mdx|pdf)$/i.test(path)) tree = insertIntoTree(tree, path);
+      }
+      patch({ tree });
+      return landed;
+    },
+    [state.activeWorkspace, patch],
+  );
+
+  const forgetDeleted = useCallback(
+    async (ids: readonly string[]) => {
+      const workspace = state.activeWorkspace;
+      if (!workspace) return;
+      const gone = (await repoRef.current?.bin.list(workspace.id)) ?? [];
+      await repoRef.current?.bin.forget(workspace.id, ids);
+      // Gone for good means its earlier versions too, unless a new note has
+      // the name by now.
+      const here = new Set(collectPaths(state.tree));
+      for (const { id, path } of gone) {
+        if (ids.includes(id) && !here.has(path)) {
+          await forgetVersions(workspace.id, path).catch(() => undefined);
+        }
+      }
+    },
+    [state.activeWorkspace, state.tree],
+  );
+
   const deleteNote = useCallback(async (note: Note) => deleteNoteAt(note.path), [deleteNoteAt]);
 
-  const renameNote = useCallback(
-    async (note: Note, toPath: string) => {
+  /**
+   * Points the notebook's links at where things are now, and answers with how
+   * many notes that changed. A failure leaves links to mend by hand, which is
+   * no reason to say the rename itself failed.
+   */
+  const followMove = useCallback(
+    async (moved: ReadonlyMap<string, string>, paths: string[]): Promise<number> => {
       const notes = repoRef.current;
-      if (!notes) return;
+      const workspace = stateRef.current.activeWorkspace;
+      if (!notes || !workspace) return 0;
+      for (const [from, to] of moved) {
+        void moveVersions(workspace.id, from, to).catch(() => undefined);
+      }
+      const open = stateRef.current.openNotes;
+      const changed = await notes
+        .retargetLinks(workspace.id, moved, paths, open)
+        .catch(() => [] as Note[]);
+      for (const note of changed) patchOpenNote(note.path, note);
+      return changed.length;
+    },
+    [patchOpenNote],
+  );
 
-      const renamed = await notes.renameNote(note, toPath);
+  /** Resolves to how many other notes had a link brought up to date. */
+  const renameNote = useCallback(
+    async (note: Note, toPath: string): Promise<number> => {
+      const notes = repoRef.current;
+      if (!notes) return 0;
+
+      // Throws when another note has that name, which the caller says out loud.
+      const renamed = await notes.renameNote(note, toPath, { taken: collectPaths(state.tree) });
 
       // Renaming a note is not unlocking it. Without this the lock falls off
       // silently, and the reader finds out by typing into a note they had
@@ -1230,8 +1512,9 @@ export function useNotebook(request: NotebookRequest = {}) {
       );
       const activePath = state.activePath === note.path ? renamed.path : state.activePath;
 
+      const tree = insertIntoTree(removeFromTree(state.tree, note.path), toPath);
       patch({
-        tree: insertIntoTree(removeFromTree(state.tree, note.path), toPath),
+        tree,
         openNotes: open,
         activePath,
       });
@@ -1243,9 +1526,10 @@ export function useNotebook(request: NotebookRequest = {}) {
       putTreeOrder(withPathRenamed(state.treeOrder, note.path, renamed.path));
 
       if (state.activeWorkspace) rememberTabs(state.activeWorkspace.id, open, activePath);
-      return renamed;
+      return followMove(new Map([[note.path, renamed.path]]), collectPaths(tree));
     },
     [
+      followMove,
       state.tree,
       state.openNotes,
       state.activePath,
@@ -1280,6 +1564,10 @@ export function useNotebook(request: NotebookRequest = {}) {
 
     patch({ tree: await notes.getTree(workspace.id) });
   }, [state.activeWorkspace, patch]);
+
+  useEffect(() => {
+    refreshTreeRef.current = refreshTree;
+  }, [refreshTree]);
 
   /** Persists the pinned list and reflects it in state in one step. */
   const putPinned = useCallback(
@@ -1422,12 +1710,12 @@ export function useNotebook(request: NotebookRequest = {}) {
    * because nothing is left in it.
    */
   const renameFolder = useCallback(
-    async (from: string, to: string) => {
+    async (from: string, to: string): Promise<number> => {
       const source = normaliseFolder(from);
       const target = normaliseFolder(to);
       const notes = repoRef.current;
       const workspace = state.activeWorkspace;
-      if (!notes || !workspace || !source || !target || source === target) return;
+      if (!notes || !workspace || !source || !target || source === target) return 0;
 
       patch({ busy: "Renaming folder…" });
       try {
@@ -1436,7 +1724,8 @@ export function useNotebook(request: NotebookRequest = {}) {
         // and left their `assets` directory behind at the old path — a folder
         // that had been "moved" was still half there on github.com, and the
         // images every note in it used were in the half that stayed.
-        await notes.moveFolderContents(workspace.id, source, target, collectPaths(state.tree));
+        const paths = collectPaths(state.tree);
+        const everything = await notes.moveFolderContents(workspace.id, source, target, paths);
 
         putEmptyFolders(
           state.emptyFolders.map((folder) =>
@@ -1490,6 +1779,10 @@ export function useNotebook(request: NotebookRequest = {}) {
         }
 
         await refreshTree();
+        return await followMove(
+          everything,
+          paths.map((path) => everything.get(path) ?? path),
+        );
       } finally {
         patch({ busy: null });
       }
@@ -1512,6 +1805,7 @@ export function useNotebook(request: NotebookRequest = {}) {
       putLocked,
       rememberTabs,
       refreshTree,
+      followMove,
       patch,
     ],
   );
@@ -1522,7 +1816,7 @@ export function useNotebook(request: NotebookRequest = {}) {
       const folder = normaliseFolder(path);
       const notes = repoRef.current;
       const workspace = state.activeWorkspace;
-      if (!notes || !workspace || !folder) return;
+      if (!notes || !workspace || !folder) return [];
 
       patch({ busy: "Deleting folder…" });
       try {
@@ -1531,7 +1825,11 @@ export function useNotebook(request: NotebookRequest = {}) {
         // beside them, so a folder deleted here was still on github.com
         // holding files — and, with no note left in it, no longer reachable
         // from the app that made it.
-        await notes.deleteFolderContents(workspace.id, folder, collectPaths(state.tree));
+        const kept = await notes.deleteFolderContents(
+          workspace.id,
+          folder,
+          collectPaths(state.tree),
+        );
 
         putEmptyFolders(
           state.emptyFolders.filter(
@@ -1551,6 +1849,7 @@ export function useNotebook(request: NotebookRequest = {}) {
         putTreeOrder(withoutManual(state.treeOrder, folder));
         rememberTabs(workspace.id, open, activePath);
         await refreshTree();
+        return kept;
       } finally {
         patch({ busy: null });
       }
@@ -1589,6 +1888,7 @@ export function useNotebook(request: NotebookRequest = {}) {
     setState((previous) => ({
       ...previous,
       activeWorkspace: workspace,
+      loads: previous.loads + 1,
       openNotes: [],
       activePath: null,
       opening: null,
@@ -1611,8 +1911,9 @@ export function useNotebook(request: NotebookRequest = {}) {
    * the same repository for every branch ever opened.
    *
    * A branch left with unpushed edits is kept; see `collapseBranchDuplicates`.
-   * Open notes are cleared because their content and base SHAs belong to the
-   * old branch.
+   * Open notes are read again from the new branch, because their content and
+   * base SHAs belong to the old one. The same tabs come back: somebody who
+   * proposed a change, or tried a rewrite, is still in the middle of it.
    */
   const switchBranch = useCallback(
     async (branch: string, repo?: { owner: string; repo: string }) => {
@@ -1628,7 +1929,7 @@ export function useNotebook(request: NotebookRequest = {}) {
 
       const next: Workspace = {
         ...current,
-        id: workspaceId(nextRepo),
+        id: idForRepository(nextRepo, await notes.listWorkspaces()),
         name: repo ? repo.repo : current.name,
         repo: nextRepo,
         lastOpenedAt: new Date().toISOString(),
@@ -1645,6 +1946,13 @@ export function useNotebook(request: NotebookRequest = {}) {
 
       const listed = [...state.workspaces.filter((w) => w.id !== next.id), next];
       const db = dbRef.current;
+
+      // Everything arranged here is about the notes and not about the branch.
+      // Left behind, a locked note came back unlocked. Before the old row goes.
+      for (const keyFor of db ? KEPT_ACROSS_BRANCHES : []) {
+        const value = await db!.getMeta(keyFor(current.id));
+        if (value !== undefined) await db!.putMeta(keyFor(next.id), value);
+      }
 
       const workspaces = db
         ? await collapseBranchDuplicates({
@@ -1700,7 +2008,10 @@ export function useNotebook(request: NotebookRequest = {}) {
       const notes = repoRef.current;
       if (!notes) return;
 
-      const owned = ownedBy(workspace, sessionRef.current?.user?.id ?? null);
+      const id = workspace.isLocal
+        ? workspace.id
+        : idForRepository(workspace.repo, await notes.listWorkspaces());
+      const owned = ownedBy({ ...workspace, id }, sessionRef.current?.user?.id ?? null);
 
       await notes.addWorkspace(owned);
       if (gatewayRef.current instanceof GitHubGateway) {
@@ -1710,6 +2021,7 @@ export function useNotebook(request: NotebookRequest = {}) {
       patch({
         workspaces: [...state.workspaces.filter((w) => w.id !== owned.id), owned],
         activeWorkspace: owned,
+        loads: stateRef.current.loads + 1,
         openNotes: [],
         activePath: null,
         tree: [],
@@ -1726,6 +2038,7 @@ export function useNotebook(request: NotebookRequest = {}) {
       if (!notes) return;
 
       await notes.removeWorkspace(id);
+      void forgetVersions(id).catch(() => undefined);
       if (gatewayRef.current instanceof GitHubGateway) gatewayRef.current.unregister(id);
 
       const remaining = state.workspaces.filter((w) => w.id !== id);
@@ -1794,6 +2107,72 @@ export function useNotebook(request: NotebookRequest = {}) {
     }
   }, [state.activeWorkspace, state.openNotes, patch]);
 
+  /**
+   * Takes the "unsaved" mark off open notes once their edits reach GitHub.
+   *
+   * The stored copy was marked, and the one on screen never was. Its tab kept
+   * the dot, and `pullRemote` above leaves unsaved notes alone, so after one
+   * edit a note stopped receiving changes made anywhere else.
+   */
+  const lastSyncedAt = state.sync.lastSyncedAt;
+  useEffect(() => {
+    if (!lastSyncedAt) return;
+    void (async () => {
+      const notes = repoRef.current;
+      if (!notes) return;
+      for (const shown of stateRef.current.openNotes.filter((note) => note.dirty)) {
+        const stored = await notes.cachedNote(shown.workspaceId, shown.path);
+        if (!stored || stored.dirty || notes.isSaving(shown.id)) continue;
+        setState((previous) => ({
+          ...previous,
+          openNotes: previous.openNotes.map((note) =>
+            // Typed in since: that edit is still on its way.
+            note.id === shown.id && note.content === stored.content
+              ? { ...note, dirty: false, baseSha: stored.baseSha }
+              : note,
+          ),
+        }));
+      }
+    })().catch(() => {
+      // Storage did not answer. The next save asks again.
+    });
+  }, [lastSyncedAt]);
+
+  /**
+   * The rest of the notebook, brought here once the open note is on screen.
+   *
+   * `version` moves on whenever notes were stored, so what reads the whole
+   * notebook knows to look again.
+   */
+  const keeping = useSyncExternalStore(onKeepsNotebook, keepsNotebook, () => false);
+  const [kept, setKept] = useState({ here: 0, total: 0, version: 0 });
+  const keepFor = state.activeWorkspace;
+  useEffect(() => {
+    if (!keeping || !keepFor || keepFor.isLocal || state.treeFor !== keepFor.id) return;
+    if (savingData()) return;
+    const abort = new AbortController();
+    const timer = window.setTimeout(() => {
+      void repoRef.current
+        ?.keepNotebook(keepFor.id, state.tree, {
+          signal: abort.signal,
+          busy: (path) => stateRef.current.openNotes.some((note) => note.path === path),
+          onProgress: (here, total) => {
+            if (!abort.signal.aborted) setKept((now) => ({ ...now, here, total }));
+          },
+        })
+        .then((changed) => {
+          if (changed > 0) setKept((now) => ({ ...now, version: now.version + 1 }));
+        })
+        // Offline, or GitHub asked for a pause. The next look at the tree
+        // carries on with whatever is still missing.
+        .catch(() => undefined);
+    }, KEEP_AFTER_MS);
+    return () => {
+      window.clearTimeout(timer);
+      abort.abort();
+    };
+  }, [keeping, keepFor, state.treeFor, state.tree]);
+
   // Written in an effect rather than during render: a ref is an external
   // system as far as React is concerned, and touching one mid-render is how
   // you get two different answers out of the same pass.
@@ -1844,11 +2223,11 @@ export function useNotebook(request: NotebookRequest = {}) {
         const next = removeReferencesTo(note.path, note.content, path);
         if (next === note.content) continue;
 
-        await notes.saveNote(note, next);
+        await persist(notes, note, next);
         patchOpenNote(note.path, { content: next, dirty: true });
       }
     },
-    [patchOpenNote],
+    [patchOpenNote, persist],
   );
 
   /**
@@ -1872,11 +2251,11 @@ export function useNotebook(request: NotebookRequest = {}) {
       const next = change(note.content);
       if (next === note.content) return false;
 
-      await notes.saveNote(note, next);
+      await persist(notes, note, next);
       patchOpenNote(path, { content: next, dirty: true });
       return true;
     },
-    [state.activeWorkspace, state.openNotes, patchOpenNote],
+    [state.activeWorkspace, state.openNotes, patchOpenNote, persist],
   );
 
   /**
@@ -1910,7 +2289,7 @@ export function useNotebook(request: NotebookRequest = {}) {
       const next = change(note.content);
       if (next === note.content) return note.content;
 
-      await notes.saveNote(note, next);
+      await persist(notes, note, next);
       patchOpenNote(path, { content: next, dirty: true });
 
       // A file made this way is a file in the notebook, so the sidebar has to
@@ -1920,7 +2299,7 @@ export function useNotebook(request: NotebookRequest = {}) {
 
       return next;
     },
-    [state.activeWorkspace, state.tree, patch, patchOpenNote],
+    [state.activeWorkspace, state.tree, patch, patchOpenNote, persist],
   );
 
   /**
@@ -1987,11 +2366,11 @@ export function useNotebook(request: NotebookRequest = {}) {
       if (!note) return false;
 
       const frontmatter = mergeFrontmatter(note.frontmatter, changes);
-      await notes.saveNote(note, note.content, frontmatter);
+      await persist(notes, note, note.content, frontmatter);
       patchOpenNote(path, { frontmatter, dirty: true });
       return true;
     },
-    [state.activeWorkspace, state.openNotes, patchOpenNote, isLocked],
+    [state.activeWorkspace, state.openNotes, patchOpenNote, persist, isLocked],
   );
 
   /**
@@ -2013,11 +2392,12 @@ export function useNotebook(request: NotebookRequest = {}) {
       const note = open ?? (await notes.openNote(workspace.id, path).catch(() => null));
       if (!note) return false;
 
-      const saved = await notes.saveNote(note, content, frontmatter);
+      const saved = await persist(notes, note, content, frontmatter);
+      if (isEncrypted(content)) await forgetVersions(workspace.id, path).catch(() => undefined);
       patchOpenNote(path, { content, frontmatter: saved.frontmatter, dirty: true });
       return true;
     },
-    [state.activeWorkspace, state.openNotes, patchOpenNote, isLocked],
+    [state.activeWorkspace, state.openNotes, patchOpenNote, persist, isLocked],
   );
 
   /**
@@ -2046,11 +2426,11 @@ export function useNotebook(request: NotebookRequest = {}) {
         dirty: true,
       };
 
-      await notes.saveNote(blank, parsed.content, parsed.frontmatter);
+      await persist(notes, blank, parsed.content, parsed.frontmatter);
       patch({ tree: insertIntoTree(state.tree, target) });
       return target;
     },
-    [state.activeWorkspace, state.tree, patch],
+    [state.activeWorkspace, state.tree, patch, persist],
   );
 
   /**
@@ -2104,6 +2484,15 @@ export function useNotebook(request: NotebookRequest = {}) {
     async (path: string, resolution: "keep-local" | "keep-remote" | "keep-both") => {
       const workspace = state.activeWorkspace;
       if (!workspace) return;
+
+      // What is about to be replaced was never sent, so GitHub's history does
+      // not have it. It goes to the note's earlier versions first.
+      const mine = syncRef.current?.state.conflicts.find((each) => each.path === path);
+      if (resolution === "keep-remote" && mine) {
+        await keepVersion(workspace.id, path, parseDocument(mine.localContent).content).catch(
+          () => undefined,
+        );
+      }
 
       await syncRef.current?.resolveConflict(workspace.id, path, resolution);
 
@@ -2232,6 +2621,12 @@ export function useNotebook(request: NotebookRequest = {}) {
     async (
       documents: readonly { path: string; raw: string }[],
       files: readonly { path: string; file: File }[],
+      watch: {
+        onProgress?: (done: number) => void;
+        signal?: AbortSignal;
+        /** Waited for before each file, so that an import can be paused. */
+        ready?: () => Promise<void>;
+      } = {},
     ): Promise<{ notes: number; assets: number; failed: { path: string; reason: string }[] }> => {
       const notes = repoRef.current;
       const workspace = state.activeWorkspace;
@@ -2245,36 +2640,49 @@ export function useNotebook(request: NotebookRequest = {}) {
       let saved = 0;
       let stored = 0;
 
-      for (const document of documents) {
-        try {
-          const parsed = parseDocument(document.raw);
-          const blank: Note = {
-            id: `${workspace.id}::${document.path}`,
-            workspaceId: workspace.id,
-            path: document.path,
-            content: "",
-            frontmatter: {},
-            baseSha: null,
-            updatedAt: null,
-            dirty: true,
-          };
-          await notes.saveNote(blank, parsed.content, parsed.frontmatter);
-          tree = insertIntoTree(tree, document.path);
-          saved += 1;
-        } catch (error) {
-          failed.push({ path: document.path, reason: reason(error) });
+      let done = 0;
+      const bring = async () => {
+        for (const document of documents) {
+          await watch.ready?.();
+          if (watch.signal?.aborted) return;
+          try {
+            const parsed = parseDocument(document.raw);
+            const blank: Note = {
+              id: `${workspace.id}::${document.path}`,
+              workspaceId: workspace.id,
+              path: document.path,
+              content: "",
+              frontmatter: {},
+              baseSha: null,
+              updatedAt: null,
+              dirty: true,
+            };
+            await notes.saveNote(blank, parsed.content, parsed.frontmatter);
+            tree = insertIntoTree(tree, document.path);
+            saved += 1;
+          } catch (error) {
+            failed.push({ path: document.path, reason: reason(error) });
+          }
+          done += 1;
+          watch.onProgress?.(done);
         }
-      }
 
-      for (const item of files) {
-        try {
-          await putAsset(item.path, item.file, false);
-          if (/\.pdf$/i.test(item.path)) tree = insertIntoTree(tree, item.path);
-          stored += 1;
-        } catch (error) {
-          failed.push({ path: item.path, reason: reason(error) });
+        for (const item of files) {
+          await watch.ready?.();
+          if (watch.signal?.aborted) return;
+          try {
+            await putAsset(item.path, item.file, false);
+            if (/\.pdf$/i.test(item.path)) tree = insertIntoTree(tree, item.path);
+            stored += 1;
+          } catch (error) {
+            failed.push({ path: item.path, reason: reason(error) });
+          }
+          done += 1;
+          watch.onProgress?.(done);
         }
-      }
+      };
+      // Stopping keeps what has already come across; nothing is half written.
+      await (syncRef.current ? syncRef.current.quietly(bring) : bring());
 
       patch({ tree });
       return { notes: saved, assets: stored, failed };
@@ -2412,6 +2820,10 @@ export function useNotebook(request: NotebookRequest = {}) {
       createNote,
       deleteNote,
       deleteNoteAt,
+      recentlyDeleted,
+      readDeleted,
+      restoreDeleted,
+      forgetDeleted,
       renameNote,
       createFolder,
       togglePinned,
@@ -2451,6 +2863,8 @@ export function useNotebook(request: NotebookRequest = {}) {
       allDocumentText,
       setSyncMode,
       resolveConflict,
+      /** How much of the notebook is on this device. */
+      kept,
       allNotes,
       assetUrls,
       putAsset,
@@ -2463,11 +2877,14 @@ export function useNotebook(request: NotebookRequest = {}) {
        * saved on this device but never reaches GitHub has to say so, or
        * somebody closes the tab believing it was committed.
        */
+      retryUnsaved,
       reportError: (message: string) => patch({ error: message }),
       /** The tree as the sidebar should draw it. See `displayTree`. */
       tree: displayTree,
     }),
     [
+      retryUnsaved,
+      kept,
       state,
       activeNote,
       assetUrls,
@@ -2482,6 +2899,10 @@ export function useNotebook(request: NotebookRequest = {}) {
       createNote,
       deleteNote,
       deleteNoteAt,
+      recentlyDeleted,
+      readDeleted,
+      restoreDeleted,
+      forgetDeleted,
       renameNote,
       createFolder,
       togglePinned,

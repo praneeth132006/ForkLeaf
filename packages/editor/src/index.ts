@@ -31,7 +31,13 @@ export { Modal, type ModalProps } from "./ui/Modal";
 export { ImageDialog, type ImageDialogProps } from "./ui/ImageDialog";
 export { LinkDialog, type LinkDialogProps } from "./ui/LinkDialog";
 export { type ImageBridge, imagesFrom, isEditableImage, IMAGE_ACCEPT } from "./images";
-export { type LinkBridge, wikilinkResolver, handleLinkClick, handleWikilinkClick } from "./links";
+export {
+  type LinkBridge,
+  type LinkTarget,
+  wikilinkResolver,
+  handleLinkClick,
+  handleWikilinkClick,
+} from "./links";
 export { Wikilink, type WikilinkOptions } from "./extensions/Wikilink";
 export { EnterIsALineBreak } from "./extensions/EnterIsALineBreak";
 export { ResolvedImage, type ResolvedImageOptions } from "./extensions/ResolvedImage";
@@ -93,7 +99,11 @@ export { Cheatsheet, type CheatsheetProps } from "./mermaid/Cheatsheet";
 export { useDiagramSvg } from "./mermaid/useDiagramSvg";
 export { useDocumentTheme, type DocumentTheme } from "./useDocumentTheme";
 
-export { MermaidBlock, type MermaidBlockOptions } from "./extensions/MermaidBlock";
+export {
+  MermaidBlock,
+  type MermaidBlockOptions,
+  type SavePicture,
+} from "./extensions/MermaidBlock";
 export { markdownSlashCommands, markdownSlashSource } from "./codemirror/slash-markdown";
 export { readSlashState, type SlashState } from "./extensions/SlashCommands";
 export {
@@ -113,6 +123,8 @@ export {
   type GlossaryBridge,
   type GlossaryDefinition,
 } from "./extensions/Glossary";
+export type { RunBridge } from "./extensions/CodeBlock";
+export type { QueryBridge } from "./extensions/QueryResult";
 export { LiveCodeBlock, type LiveCodeBridge } from "./extensions/LiveCodeBlock";
 export {
   parseLiveCode,

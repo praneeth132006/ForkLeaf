@@ -1,3 +1,4 @@
+import { privateMode } from "@/lib/private-mode";
 import { recordReceipt, shortQuestion, type Receipt } from "@/lib/ai-receipts";
 
 /**
@@ -688,6 +689,7 @@ export interface ListOptions {
  */
 export async function listModels(options: ListOptions): Promise<string[]> {
   const { settings, key } = options;
+  if (privateMode()) return [];
   const call = options.fetchImpl ?? fetch;
   const plan = buildModelsRequest(settings, key);
 
@@ -728,6 +730,15 @@ export interface StreamOptions {
  */
 export async function streamChat(options: StreamOptions): Promise<void> {
   const { settings, key, note, messages, onDelta, signal } = options;
+  if (privateMode()) {
+    throw new AssistantError(
+      result(
+        "request",
+        "Private mode is on, so nothing is sent to an AI service. Turn it off in Settings to ask.",
+        "",
+      ),
+    );
+  }
   const call = options.fetchImpl ?? fetch;
   const sentNote = settings.sendNote ? note : null;
   const plan = buildRequest(settings, key, systemPrompt(sentNote), messages);

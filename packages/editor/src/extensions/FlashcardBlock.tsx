@@ -279,7 +279,7 @@ function FlashcardNodeView({
               >
                 {entry.label}
                 {previews[entry.grade] && (
-                  <span className="block text-[10.5px] font-normal text-[var(--fl-muted)]">
+                  <span className="block text-[11px] font-normal text-[var(--fl-muted)]">
                     {previews[entry.grade]}
                   </span>
                 )}

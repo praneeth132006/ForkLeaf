@@ -239,6 +239,59 @@ describe("conflicts under adversarial conditions", () => {
     expect(ctx.gateway.files.get("a (local copy).md")!.content).toBe("mine");
   });
 
+  it("keep-both leaves the original as GitHub has it, so editing it again is no conflict", async () => {
+    ctx.gateway.files.set("a.md", {
+      content: "---\ntitle: A\n---\n\ntheirs\n",
+      sha: "sha-theirs",
+    });
+    await ctx.engine.recordUpsert(makeNote(), "mine");
+    await ctx.db.putNote(makeNote({ content: "mine", dirty: true }));
+    await ctx.timers.tick();
+    await ctx.engine.resolveConflict("ws", "a.md", "keep-both");
+
+    const original = await ctx.db.getNote("ws::a.md");
+    expect(original).toMatchObject({
+      content: expect.stringMatching(/^\s*theirs\s*$/),
+      frontmatter: { title: "A" },
+      baseSha: "sha-theirs",
+      dirty: false,
+    });
+    expect(await ctx.db.getNote("ws::a (local copy).md")).toMatchObject({ content: "mine" });
+    await ctx.timers.tick();
+
+    await ctx.engine.recordUpsert(original!, "theirs, edited here");
+    await ctx.timers.tick();
+    expect(ctx.engine.state.conflicts).toHaveLength(0);
+    expect(ctx.gateway.files.get("a.md")!.content).toBe("theirs, edited here");
+  });
+
+  it("a second copy does not land on the first", async () => {
+    ctx.gateway.files.set("a.md", { content: "theirs", sha: "sha-theirs" });
+    ctx.gateway.files.set("a (local copy).md", { content: "kept earlier", sha: "sha-copy" });
+    await ctx.engine.recordUpsert(makeNote(), "mine");
+    await ctx.timers.tick();
+    await ctx.engine.resolveConflict("ws", "a.md", "keep-both");
+    await ctx.timers.tick();
+
+    expect(ctx.gateway.files.get("a (local copy).md")!.content).toBe("kept earlier");
+    expect(ctx.gateway.files.get("a (local copy 2).md")!.content).toBe("mine");
+  });
+
+  it("keep-remote reads the front matter instead of putting it in the text", async () => {
+    ctx.gateway.files.set("a.md", {
+      content: "---\ntitle: Theirs\n---\n\ntheirs\n",
+      sha: "sha-theirs",
+    });
+    await ctx.engine.recordUpsert(makeNote(), "mine");
+    await ctx.db.putNote(makeNote({ content: "mine", dirty: true }));
+    await ctx.timers.tick();
+    await ctx.engine.resolveConflict("ws", "a.md", "keep-remote");
+
+    const stored = await ctx.db.getNote("ws::a.md");
+    expect(stored!.content.trim()).toBe("theirs");
+    expect(stored!.frontmatter).toEqual({ title: "Theirs" });
+  });
+
   it("resolving the same conflict twice is harmless", async () => {
     ctx.gateway.files.set("a.md", { content: "theirs", sha: "sha-theirs" });
     await ctx.engine.recordUpsert(makeNote(), "mine");

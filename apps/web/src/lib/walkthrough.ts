@@ -19,12 +19,19 @@ export interface WalkthroughStep {
  * Short on purpose: each step is one control that is hard to guess at, and the
  * rest is found from "All tools" and Help, which are both on it.
  */
-export function walkthroughSteps({ local }: { local: boolean }): WalkthroughStep[] {
+export function walkthroughSteps({
+  local,
+  touch = false,
+}: {
+  local: boolean;
+  /** A phone or tablet, with no right button and no ⌘ key. */
+  touch?: boolean;
+}): WalkthroughStep[] {
   return [
     {
       title: "Welcome to ForkLeaf",
       body: local
-        ? "Your notes are plain Markdown files. They are saved on this device now, and in your own GitHub repository once you sign in. Here is a one-minute look around."
+        ? "Write notes, free, with no account. They are saved on this device as you type, and you can back them up to GitHub later. Here is a one-minute look around."
         : "Your notes are plain Markdown files in your own GitHub repository. Here is a one-minute look around.",
     },
     {
@@ -35,7 +42,9 @@ export function walkthroughSteps({ local }: { local: boolean }): WalkthroughStep
     {
       target: "files",
       title: "Your notes and folders",
-      body: "Drag to move things. Right-click a note or folder to rename, pin, publish or delete it.",
+      body: touch
+        ? "Tap a note to open it. The ⋯ beside a note or folder renames, moves, pins or deletes it."
+        : "Drag to move things. Right-click a note or folder to rename, pin, publish or delete it.",
     },
     {
       target: "writing",
@@ -53,7 +62,9 @@ export function walkthroughSteps({ local }: { local: boolean }): WalkthroughStep
       target: "search",
       always: true,
       title: "Find anything",
-      body: "Press ⌘K, or Ctrl K, to open any note or run any command by typing part of its name.",
+      body: touch
+        ? "Tap here to open any note or run any command by typing part of its name."
+        : "Press ⌘K, or Ctrl K, to open any note or run any command by typing part of its name.",
     },
     {
       target: "tools",

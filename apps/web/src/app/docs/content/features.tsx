@@ -47,9 +47,8 @@ export function Features() {
         </LI>
       </UL>
       <P>
-        In the command palette (<Code>⌘K</Code> / <Code>Ctrl-K</Code>) each tab has its own entry —
-        type <Code>replay</Code>, <Code>blame</Code> or <Code>history</Code> to open straight onto
-        it.
+        In search (<Code>⌘K</Code> / <Code>Ctrl-K</Code>) each tab has its own entry — type{" "}
+        <Code>replay</Code>, <Code>blame</Code> or <Code>history</Code> to open straight onto it.
       </P>
 
       <H2 id="run">4. Running a code block</H2>

@@ -154,7 +154,8 @@ describe("activityStream", () => {
         since: null,
         signal: new AbortController().signal,
         pollMs: 1,
-        durationMs: 30,
+        // Room for a busy machine: it reads twice, however slowly.
+        durationMs: 300,
       }),
     );
 

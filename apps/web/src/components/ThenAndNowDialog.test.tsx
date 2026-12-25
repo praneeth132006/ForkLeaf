@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ThenAndNowDialog } from "./ThenAndNowDialog";
 
 afterEach(cleanup);
@@ -36,8 +36,8 @@ describe("ThenAndNowDialog", () => {
   it("compares today's note with the version from a year ago", async () => {
     const readAt = open();
     expect(await screen.findByText(/As it was 1 year ago/)).toBeTruthy();
-    expect(readAt).toHaveBeenCalledWith("old");
     expect(await screen.findByTestId("then-and-now-stats")).toBeTruthy();
+    expect(readAt).toHaveBeenCalledWith("old");
     expect(screen.getByText("First draft")).toBeTruthy();
   });
 
@@ -46,6 +46,6 @@ describe("ThenAndNowDialog", () => {
     await screen.findByText(/As it was 1 year ago/);
     fireEvent.click(screen.getByRole("tab", { name: "Six months ago" }));
     expect(await screen.findByText("Spring rewrite")).toBeTruthy();
-    expect(readAt).toHaveBeenCalledWith("mid");
+    await waitFor(() => expect(readAt).toHaveBeenCalledWith("mid"));
   });
 });

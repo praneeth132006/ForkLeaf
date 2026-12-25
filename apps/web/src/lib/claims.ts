@@ -1,5 +1,7 @@
+import { splitSentences } from "@forkleaf/markdown-engine";
 import { terms } from "@/lib/ask";
 import { plainText } from "@/lib/mind";
+import { ASSERTS_ELSEWHERE, HEDGED_ELSEWHERE, isShortWord, wordsOf } from "@/lib/words";
 
 /**
  * The claim checker: which sentences in a note nothing else in the notebook backs.
@@ -52,24 +54,20 @@ const MIN_MATCHED = 3;
 
 const numbersIn = (text: string) =>
   new Set((text.match(NUMBER) ?? []).map((number) => number.replace(/,/g, "")));
-const keyTerms = (text: string) => [...new Set(terms(text).filter((term) => term.length >= 3))];
+const keyTerms = (text: string) => [...new Set(terms(text).filter((term) => !isShortWord(term)))];
 
 /** Sentences of prose, split where one ends and the next begins. */
-export function sentencesIn(text: string): string[] {
-  return text
-    .split(/(?<=[.!?])\s+(?=["“(\p{Lu}\p{N}])/u)
-    .map((sentence) => sentence.trim())
-    .filter(Boolean);
-}
+export const sentencesIn = splitSentences;
 
 export function isClaim(sentence: string): boolean {
   const text = sentence.trim();
-  if (!text || text.endsWith("?") || text.endsWith(":")) return false;
+  if (!text || /[?？]$/.test(text) || text.endsWith(":")) return false;
   // Already cites something: a link, a wikilink, a footnote.
   if (/https?:\/\/|\]\(|\[\[|\[\^/.test(text)) return false;
-  if (text.split(/\s+/).length < MIN_WORDS) return false;
+  if (wordsOf(text).length < MIN_WORDS) return false;
   if (/^(i|we|you|let's|todo|note to self)\b/i.test(text) || HEDGED.test(text)) return false;
-  return /\d/.test(text) || ASSERTS.test(text);
+  if (HEDGED_ELSEWHERE.test(text)) return false;
+  return /\d/.test(text) || ASSERTS.test(text) || ASSERTS_ELSEWHERE.test(text);
 }
 
 /** Every passage in the notebook that could back a claim, indexed by word. */
@@ -136,4 +134,37 @@ export function checkClaim(index: SupportIndex, sentence: string, path: string |
   if (!best) return { status: "unsupported" };
   const { path: found, title, line, text } = best.passage;
   return { status: "supported", source: { path: found, title, line, text } };
+}
+
+export interface NoteClaim {
+  /** 1-based line of the sentence. */
+  line: number;
+  text: string;
+  /** What backs it, or null when nothing does yet. */
+  source: Support | null;
+}
+
+/** Every claim a note makes, in order, each with what backs it. */
+export function claimsInNote(index: SupportIndex, content: string, path: string): NoteClaim[] {
+  const claims: NoteClaim[] = [];
+  let fence = false;
+  content.split("\n").forEach((raw, at) => {
+    if (FENCE.test(raw)) {
+      fence = !fence;
+      return;
+    }
+    if (fence || !raw.trim() || /^\s{0,3}#{1,6}\s/.test(raw)) return;
+    // Judged as written, so a sentence that cites a link is known to.
+    const line = raw.replace(/^\s*(?:>\s*)*(?:(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?/, "");
+    for (const sentence of splitSentences(line)) {
+      const result = checkClaim(index, sentence, path);
+      if (result.status === "not-a-claim") continue;
+      claims.push({
+        line: at + 1,
+        text: plainText(sentence),
+        source: result.status === "supported" ? result.source : null,
+      });
+    }
+  });
+  return claims;
 }

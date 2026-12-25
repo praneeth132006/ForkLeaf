@@ -2,17 +2,22 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "@/components/Dialog";
+import { ShowMore, useShown } from "@/components/ShowMore";
 import {
   NO_VALUE,
   boardFrom,
+  displayValue,
   filterRows,
+  isLate,
   formatValue,
+  statusKey,
   inFolder,
   parseValue,
   sortRows,
   tableFrom,
   type ViewSource,
 } from "@/lib/folder-views";
+import { dateStamp } from "@/lib/templates";
 
 /**
  * A folder as a board you drag cards across, or a table you sort and edit.
@@ -131,8 +136,9 @@ export function FolderViewsDialog({
       onClose={onClose}
       wide
       steady
+      expandable
     >
-      <div className="flex min-h-0 flex-col gap-3 text-[13px]">
+      <div className="flex h-full min-h-[22rem] flex-col gap-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
@@ -240,12 +246,29 @@ function Board({
   const choices = useMemo(() => [...new Set(["status", ...properties])], [properties]);
   const byPath = useMemo(() => new Map(notes.map((note) => [note.path, note])), [notes]);
 
+  const [count, more] = useShown(`${notes.length}\n${property}`, 50);
+  const [said, setSaid] = useState("");
+  // A moved card is drawn anew in its other column, and the keyboard with it.
+  const boardRef = useRef<HTMLDivElement>(null);
+  const follow = useRef<string | null>(null);
+  useEffect(() => {
+    if (!follow.current) return;
+    const select = [
+      ...(boardRef.current?.querySelectorAll<HTMLSelectElement>("select[data-card]") ?? []),
+    ].find((element) => element.dataset.card === follow.current);
+    if (!select || document.activeElement === select) return;
+    follow.current = null;
+    select.focus();
+  }, [columns]);
+
   const move = (path: string, value: string) => {
     const note = byPath.get(path);
     if (!note) return;
-    if (formatValue(note.frontmatter[property]).trim().toLowerCase() === value.toLowerCase())
-      return;
-    void onChange(path, { [property]: value === NO_VALUE ? undefined : value });
+    if (statusKey(formatValue(note.frontmatter[property])) === statusKey(value)) return;
+    follow.current = path;
+    void onChange(path, { [property]: value === NO_VALUE ? undefined : value }).then(() =>
+      setSaid(`${note.title} moved to ${value === NO_VALUE ? `no ${property}` : value}`),
+    );
   };
 
   const addColumn = () => {
@@ -256,7 +279,7 @@ function Board({
   };
 
   return (
-    <div className="flex min-h-0 flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-1.5 text-[12px] text-[var(--fl-muted)]">
           Columns from
@@ -296,7 +319,10 @@ function Board({
         </form>
       </div>
 
-      <div className="flex min-h-0 flex-1 gap-2 overflow-x-auto pb-1">
+      <p role="status" className="sr-only">
+        {said}
+      </p>
+      <div ref={boardRef} className="flex min-h-0 flex-1 gap-2 overflow-x-auto pb-1">
         {columns.map((column) => {
           const label = column.value === NO_VALUE ? `No ${property}` : column.value;
           return (
@@ -327,7 +353,7 @@ function Board({
                 </span>
               </h3>
               <ul className="min-h-[3rem] space-y-1.5 overflow-y-auto">
-                {column.cards.map((card) => (
+                {column.cards.slice(0, count).map((card) => (
                   <li
                     key={card.path}
                     draggable
@@ -347,6 +373,7 @@ function Board({
                     <select
                       value={column.value}
                       aria-label={`Move ${card.title}`}
+                      data-card={card.path}
                       onChange={(event) => move(card.path, event.target.value)}
                       className="mt-1 w-full rounded border border-transparent bg-transparent text-[11px] text-[var(--fl-muted)] hover:border-[var(--fl-border)]"
                     >
@@ -358,6 +385,14 @@ function Board({
                     </select>
                   </li>
                 ))}
+                <li>
+                  <ShowMore
+                    shown={count}
+                    total={column.cards.length}
+                    onMore={more}
+                    what={`in ${label}`}
+                  />
+                </li>
               </ul>
             </section>
           );
@@ -385,6 +420,7 @@ function Table({
     direction: "asc",
   });
   const [query, setQuery] = useState("");
+  const [today] = useState(() => dateStamp(new Date()));
   const [extra, setExtra] = useState<string[]>([]);
   const [newColumn, setNewColumn] = useState("");
   const [editing, setEditing] = useState<{ path: string; column: string; text: string } | null>(
@@ -399,6 +435,8 @@ function Table({
     () => sortRows(filterRows(rows, query), sort.column, sort.direction),
     [rows, query, sort],
   );
+
+  const [count, more] = useShown(`${query}\n${sort.column}\n${sort.direction}`);
 
   const toggleSort = (column: string) =>
     setSort((current) => ({
@@ -438,7 +476,7 @@ function Table({
   );
 
   return (
-    <div className="flex min-h-0 flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <input
           type="search"
@@ -482,7 +520,7 @@ function Table({
             </tr>
           </thead>
           <tbody>
-            {shown.map((row) => (
+            {shown.slice(0, count).map((row) => (
               <tr key={row.path} className="border-b border-[var(--fl-border)] last:border-0">
                 <td className="max-w-[16rem] px-2 py-1">
                   <button
@@ -497,6 +535,7 @@ function Table({
                 {allColumns.map((column) => {
                   const active = editing?.path === row.path && editing.column === column;
                   const text = formatValue(row.values[column]);
+                  const late = isLate(column, row.values, today);
                   return (
                     <td key={column} className="max-w-[14rem] px-2 py-1 text-[var(--fl-text)]">
                       {active ? (
@@ -522,7 +561,17 @@ function Table({
                           onClick={() => setEditing({ path: row.path, column, text })}
                           className="block min-h-[1.5rem] w-full truncate rounded px-1 text-left hover:bg-[var(--fl-elevated)]"
                         >
-                          {text || <span className="text-[var(--fl-muted)]">—</span>}
+                          {text ? (
+                            <span
+                              className={late ? "font-medium text-[var(--fl-danger)]" : ""}
+                              title={text}
+                            >
+                              {displayValue(row.values[column])}
+                              {late && " · late"}
+                            </span>
+                          ) : (
+                            <span className="text-[var(--fl-muted)]">—</span>
+                          )}
                         </button>
                       )}
                     </td>
@@ -532,6 +581,7 @@ function Table({
             ))}
           </tbody>
         </table>
+        <ShowMore shown={count} total={shown.length} onMore={more} />
         {shown.length === 0 && (
           <p className="p-3 text-[var(--fl-muted)]">No note matches “{query}”.</p>
         )}

@@ -18,6 +18,7 @@ export {
   type PullRequestFile,
   type CommitFile,
   type BranchComparison,
+  MAX_BLOBS,
 } from "./client";
 
 export { Transport, type RateLimit, type TransportConfig, type HttpResponse } from "./http";

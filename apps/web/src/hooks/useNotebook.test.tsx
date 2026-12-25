@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryDatabase } from "@forkleaf/store";
+import { MemoryDatabase, TabChannel } from "@forkleaf/store";
 import type { Note, Workspace } from "@forkleaf/types";
 
 /** GitHub, answering only when a test says so. */
@@ -15,7 +15,7 @@ vi.mock("@/lib/gateway", async (original) => {
     unregister() {}
     listTree = async () => [];
     listAllPaths = async () => [];
-    commit = async () => ({ sha: "c", blobShas: {}, squashed: false });
+    commit = async () => ({ sha: "c", blobShas: { "a.md": "sent" }, squashed: false });
     readFile = (_id: string, path: string) =>
       new Promise((done) => {
         files.set(path, { resolve: (content) => done({ content, sha: `new-${path}` }) });
@@ -125,6 +125,139 @@ describe("opening a note", () => {
     await act(() => notebook.current.openNote("a.md"));
 
     expect(notebook.current.showRequests).toBe(before + 1);
+  });
+});
+
+describe("a save that reached GitHub", () => {
+  it("is no longer marked unsaved, so later changes from elsewhere come in", async () => {
+    await db.putNote(saved("a.md"));
+    const notebook = await start();
+    await act(() => notebook.current.openNote("a.md"));
+    await answer("a.md", "saved a.md");
+    await act(() => notebook.current.saveNote("typed"));
+    expect(notebook.current.note?.dirty).toBe(true);
+
+    files.clear();
+    act(() => void notebook.current.syncNow());
+    await answer("a.md", "saved a.md");
+    await waitFor(() => expect(notebook.current.note?.dirty).toBe(false));
+    expect(notebook.current.note).toMatchObject({ content: "typed", baseSha: "sent" });
+  });
+});
+
+describe("a save the browser refuses", () => {
+  it("says so, keeps the text, and clears once it lands", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await db.putNote(saved("a.md"));
+    const notebook = await start();
+    await act(() => notebook.current.openNote("a.md"));
+
+    const put = vi
+      .spyOn(db, "putNote")
+      .mockRejectedValue(Object.assign(new Error("full"), { name: "QuotaExceededError" }));
+    await act(() => notebook.current.saveNote("typed"));
+
+    expect(notebook.current.unsaved).toEqual([
+      { path: "a.md", reason: expect.stringContaining("run out of storage") },
+    ]);
+    expect(notebook.current.note?.content).toBe("typed");
+
+    // Closing now would lose it, so the browser is asked to check first.
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(true);
+
+    put.mockRestore();
+    await act(() => notebook.current.retryUnsaved());
+    expect(notebook.current.unsaved).toEqual([]);
+    expect((await db.getNote(`${WS}::a.md`))?.content).toBe("typed");
+    // Its own earlier text is not mistaken for another tab's.
+    expect(await db.listNotes(WS)).toHaveLength(1);
+  });
+});
+
+describe("the same notebook in another tab", () => {
+  const other = () => new TabChannel();
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shows what was saved over there", async () => {
+    await db.putNote(saved("a.md"));
+    const notebook = await start();
+    await act(() => notebook.current.openNote("a.md"));
+
+    await db.putNote({ ...saved("a.md"), content: "from the other tab", dirty: true });
+    const tab = other();
+    tab.post({ type: "notes-changed", workspaceId: WS, paths: ["a.md"] });
+    await waitFor(() => expect(notebook.current.note?.content).toBe("from the other tab"));
+    tab.close();
+  });
+
+  it("closes a note that was deleted over there, so typing cannot bring it back", async () => {
+    await db.putNote(saved("a.md"));
+    const notebook = await start();
+    await act(() => notebook.current.openNote("a.md"));
+
+    await db.deleteNote(`${WS}::a.md`);
+    const tab = other();
+    tab.post({ type: "notes-changed", workspaceId: WS, paths: ["a.md"], structure: true });
+    await waitFor(() => expect(notebook.current.note).toBeNull());
+    expect(notebook.current.error).toContain("another tab");
+    tab.close();
+  });
+
+  it("keeps both versions when they were typed at the same moment", async () => {
+    await db.putNote(saved("a.md"));
+    const notebook = await start();
+    await act(() => notebook.current.openNote("a.md"));
+
+    // Stored by the other tab, whose message has not arrived.
+    await db.putNote({ ...saved("a.md"), content: "theirs", dirty: true });
+    await act(() => notebook.current.saveNote("mine"));
+
+    expect((await db.getNote(`${WS}::a.md`))?.content).toBe("mine");
+    expect((await db.getNote(`${WS}::a (other tab).md`))?.content).toBe("theirs");
+
+    // Once is enough: the next keystroke makes no further copy.
+    await act(() => notebook.current.saveNote("mine too"));
+    expect(await db.listNotes(WS)).toHaveLength(2);
+  });
+});
+
+describe("switching branches", () => {
+  it("comes back to the same note, as it is on the other branch", async () => {
+    await db.putNote(saved("a.md"));
+    const notebook = await start();
+    await act(() => notebook.current.openNote("a.md"));
+    await answer("a.md", "on main");
+    act(() => notebook.current.togglePinned("a.md"));
+    act(() => notebook.current.toggleLocked("a.md"));
+    files.clear();
+
+    await act(() => notebook.current.switchBranch("draft"));
+    await answer("a.md", "on the draft");
+    await waitFor(() => expect(notebook.current.note?.content).toBe("on the draft"));
+    expect(notebook.current.activeWorkspace?.repo.branch).toBe("draft");
+    expect(notebook.current.pinnedPaths).toEqual(["a.md"]);
+    expect(notebook.current.lockedPaths).toEqual(["a.md"]);
+  });
+});
+
+describe("renaming a note", () => {
+  it("brings links in other notes along, on screen and in storage", async () => {
+    await db.putNote(saved("old-name.md"));
+    await db.putNote({ ...saved("a.md"), content: "See [[old name]]." });
+    const notebook = await start();
+    await act(() => notebook.current.openNote("a.md"));
+
+    let changed = 0;
+    await act(async () => {
+      const note = (await db.getNote(`${WS}::old-name.md`))!;
+      changed = await notebook.current.renameNote(note, "new-name.md");
+    });
+
+    expect(changed).toBe(1);
+    expect(notebook.current.note?.content).toBe("See [[new-name]].");
+    expect((await db.getNote(`${WS}::a.md`))?.content).toBe("See [[new-name]].");
   });
 });
 

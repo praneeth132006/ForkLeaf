@@ -1,8 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import type { SearchSnippet } from "@forkleaf/store";
 import type { Note, PdfTextEntry, TreeNode, Workspace } from "@forkleaf/types";
-import { entryFromNote, entryFromPath, queryIndex } from "@/lib/library";
+import { announce, resultsLine } from "@/lib/announce";
+import { rankCommands } from "@/lib/command-list";
+import { entryForSearch, entryFromPath, queryIndex } from "@/lib/library";
+import { searchNotes } from "@/lib/note-search";
 import { searchDocuments } from "@/lib/pdf-index";
 
 /**
@@ -27,6 +39,10 @@ export interface Command {
   hint?: string;
   /** Extra words to match on, for commands whose label is not what you'd type. */
   keywords?: string;
+  /** What is missing for it to work, such as a GitHub notebook. */
+  needs?: string;
+  /** Left out while browsing; only a search finds it. */
+  searchOnly?: boolean;
   run: () => void | Promise<void>;
 }
 
@@ -37,6 +53,8 @@ export interface CommandPaletteProps {
   /** Open notes, which have real titles because their content is loaded. */
   openNotes: Note[];
   workspace: Workspace | null;
+  /** Every note stored on this device, so their titles and text can be searched. */
+  loadNotes?: () => Promise<Note[]>;
   onOpenNote: (path: string) => void;
   /**
    * The documents whose text this notebook has kept, for searching inside.
@@ -66,6 +84,7 @@ export function CommandPalette({
   tree,
   openNotes,
   workspace,
+  loadNotes,
   onOpenNote,
   documents = [],
   onOpenDocument,
@@ -76,32 +95,70 @@ export function CommandPalette({
   const [active, setActive] = useState(0);
   const listRef = useRef<HTMLUListElement>(null);
 
+  // Read once, as the palette opens; it is not open long enough to go stale.
+  const [stored, setStored] = useState<Note[]>([]);
+  const loadRef = useRef(loadNotes);
+  useEffect(() => {
+    let cancelled = false;
+    void loadRef
+      .current?.()
+      .then((notes) => {
+        if (!cancelled) setStored(notes);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Open notes last: they hold what was typed a moment ago.
+  const loaded = useMemo(
+    () => new Map([...stored, ...openNotes].map((note) => [note.path, note] as const)),
+    [stored, openNotes],
+  );
+
   // Notes as index entries: the loaded ones carry their real title and tags,
-  // the rest fall back to the filename until they are opened.
+  // the rest fall back to the filename until they are read.
   const noteEntries = useMemo(() => {
     if (!workspace) return [];
 
-    const loaded = new Map(openNotes.map((note) => [note.path, note] as const));
     const paths = filePaths(tree);
     const seen = new Set(paths);
 
     const entries = paths.map((path) => {
       const note = loaded.get(path);
-      return note ? entryFromNote(workspace, note) : entryFromPath(workspace, path);
+      return note ? entryForSearch(workspace, note) : entryFromPath(workspace, path);
     });
 
     // Notes created here but not yet in the tree are still reachable.
     for (const note of openNotes) {
-      if (!seen.has(note.path)) entries.push(entryFromNote(workspace, note));
+      if (!seen.has(note.path)) entries.push(entryForSearch(workspace, note));
     }
 
     return entries;
-  }, [tree, openNotes, workspace]);
+  }, [tree, openNotes, loaded, workspace]);
+
+  // Typing stays quick in a large notebook: the letters appear first, and the
+  // results for them as soon as they are ready.
+  const settled = useDeferredValue(query);
+  const textHits = useMemo(
+    () => (settled.trim() ? searchNotes([...loaded.values()], settled) : []),
+    [loaded, settled],
+  );
+  const snippets = useMemo(
+    () => new Map(textHits.map((hit) => [hit.id, hit.snippet] as const)),
+    [textHits],
+  );
 
   const noteResults = useMemo(
     () =>
-      queryIndex(noteEntries, { query, sort: "recent", ...(nearby ? { nearby } : {}) }).slice(0, 8),
-    [noteEntries, query, nearby],
+      queryIndex(noteEntries, {
+        query: settled,
+        sort: "recent",
+        textScores: new Map(textHits.map((hit) => [hit.id, hit.score] as const)),
+        ...(nearby ? { nearby } : {}),
+      }).slice(0, 8),
+    [noteEntries, settled, textHits, nearby],
   );
 
   /**
@@ -116,28 +173,35 @@ export function CommandPalette({
     [documents, query, onOpenDocument],
   );
 
-  const commandResults = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return commands;
+  const commandResults = useMemo(() => rankCommands(commands, query), [commands, query]);
 
-    return commands.filter((command) =>
-      `${command.label} ${command.group} ${command.keywords ?? ""}`.toLowerCase().includes(needle),
-    );
-  }, [commands, query]);
+  // A command typed out in full is what was meant, even with a note of a
+  // similar name.
+  const named =
+    query.trim() !== "" &&
+    commandResults[0]?.label.toLowerCase() === query.trim().toLowerCase() &&
+    commandResults[0];
 
   // One flat list, because that is what the arrow keys move through.
   const rows = useMemo(
     () => [
+      ...(named ? [{ kind: "command" as const, command: named }] : []),
       ...noteResults.map((entry) => ({ kind: "note" as const, entry })),
       ...documentResults.map((hit) => ({ kind: "document" as const, hit })),
-      ...commandResults.map((command) => ({ kind: "command" as const, command })),
+      ...commandResults
+        .filter((command) => command !== named)
+        .map((command) => ({ kind: "command" as const, command })),
     ],
-    [noteResults, documentResults, commandResults],
+    [named, noteResults, documentResults, commandResults],
   );
 
   // Clamped rather than reset: typing narrows the list, and snapping the
   // selection back to the top on every keystroke fights the user's aim.
   const selected = Math.min(active, Math.max(0, rows.length - 1));
+
+  useEffect(() => {
+    if (query.trim()) announce(resultsLine(rows.length, query.trim()), 700);
+  }, [rows.length, query]);
 
   const choose = useCallback(
     async (index: number) => {
@@ -162,6 +226,8 @@ export function CommandPalette({
   }, [selected]);
 
   const onKeyDown = (event: React.KeyboardEvent) => {
+    // Enter while composing Japanese, Chinese or Korean picks the word, not the row.
+    if (event.nativeEvent.isComposing) return;
     switch (event.key) {
       case "ArrowDown":
         event.preventDefault();
@@ -192,7 +258,7 @@ export function CommandPalette({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Command palette"
+        aria-label="Search notes and commands"
         className="w-full max-w-xl overflow-hidden rounded-2xl border border-[var(--fl-border)] bg-[var(--fl-surface)] shadow-[var(--fl-shadow-lg)]"
       >
         <input
@@ -209,7 +275,7 @@ export function CommandPalette({
           aria-activedescendant={rows[selected] ? `palette-row-${selected}` : undefined}
           placeholder={
             documents.length > 0
-              ? "Search notes and documents, or type a command…"
+              ? "Search notes, documents and commands…"
               : "Search notes, or type a command…"
           }
           aria-label="Search notes, documents and commands"
@@ -231,13 +297,14 @@ export function CommandPalette({
           {rows.map((row, index) => {
             const isActive = index === selected;
             const previous = rows[index - 1];
-            const group = groupOf(row);
-            const previousGroup = previous == null ? null : groupOf(previous);
+            const searching = query.trim() !== "";
+            const group = groupOf(row, searching);
+            const previousGroup = previous == null ? null : groupOf(previous, searching);
 
             return (
               <li key={keyOf(row, index)}>
                 {group !== previousGroup && (
-                  <p className="px-2.5 pb-1 pt-2.5 text-[10.5px] font-semibold uppercase tracking-[0.13em] text-[var(--fl-muted)]">
+                  <p className="px-2.5 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-[0.13em] text-[var(--fl-muted)]">
                     {group}
                   </p>
                 )}
@@ -266,7 +333,7 @@ export function CommandPalette({
                     </span>
                     <span className="block truncate text-[11.5px] text-[var(--fl-muted)]">
                       {row.kind === "note"
-                        ? row.entry.path
+                        ? noteLine(row.entry, snippets.get(row.entry.id) ?? null)
                         : row.kind === "document"
                           ? // The sentence it was found in, not the path: the
                             // path is in the line above and the words are what
@@ -275,6 +342,11 @@ export function CommandPalette({
                           : (row.command.hint ?? "")}
                     </span>
                   </span>
+                  {row.kind === "command" && (row.command.needs || query.trim()) && (
+                    <span className="shrink-0 text-[11.5px] text-[var(--fl-muted)]">
+                      {row.command.needs ?? row.command.group}
+                    </span>
+                  )}
                 </button>
               </li>
             );
@@ -296,10 +368,11 @@ type Row =
   | { kind: "document"; hit: { path: string; page: number; snippet: string } }
   | { kind: "command"; command: Command };
 
-function groupOf(row: Row): string {
+/** Best match first cuts across the groups, so a search has one heading for them all. */
+function groupOf(row: Row, searching: boolean): string {
   if (row.kind === "note") return "Notes";
   if (row.kind === "document") return "Documents";
-  return row.command.group;
+  return searching ? "Commands" : row.command.group;
 }
 
 function keyOf(row: Row, index: number): string {
@@ -308,12 +381,34 @@ function keyOf(row: Row, index: number): string {
   return row.command.id;
 }
 
+/** Where the note is, or the line that was found in it, with the words marked. */
+function noteLine(entry: { path: string; title: string }, snippet: SearchSnippet | null) {
+  if (!snippet || snippet.ranges.length === 0) return entry.path;
+  const parts: ReactNode[] = [];
+  let at = 0;
+  for (const [start, end] of snippet.ranges) {
+    parts.push(
+      snippet.text.slice(at, start),
+      <mark key={start} className="rounded-sm bg-[var(--fl-accent-soft)] text-[var(--fl-text)]">
+        {snippet.text.slice(start, end)}
+      </mark>,
+    );
+    at = end;
+  }
+  return (
+    <span title={entry.path}>
+      {parts}
+      {snippet.text.slice(at)}
+    </span>
+  );
+}
+
 const filename = (path: string) => path.split("/").pop() ?? path;
 
 function Key({ children }: { children: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-1">
-      <kbd className="rounded border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-1.5 py-0.5 font-sans text-[10.5px]">
+      <kbd className="rounded border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-1.5 py-0.5 font-sans text-[11px]">
         {children}
       </kbd>
     </span>

@@ -94,26 +94,28 @@ export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
           </h1>
 
           <p className="mx-auto mt-5 max-w-xl text-[16px] leading-[1.6] text-[var(--fl-muted)] sm:text-[17px] lg:mx-0 lg:max-w-md">
-            Write, link, study and publish in Markdown. Every note is a file in a{" "}
-            <em className="not-italic text-[var(--fl-text)]">GitHub repository you already own</em>,
-            and nothing is stored on our servers.
+            Write notes, free, with no account. Connect GitHub when you want them backed up:{" "}
+            <em className="not-italic text-[var(--fl-text)]">
+              every note is a plain file in a repository you own
+            </em>
+            , and never stored on our servers.
           </p>
 
           {/* ── Call to action ──────────────────────────────────────────── */}
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
             {githubAvailable ? (
               <>
+                <Link href="/editor" className="fl-btn fl-btn-primary !rounded-full !px-6 !py-3.5">
+                  Start writing
+                </Link>
                 <a
                   href={GITHUB_SIGN_IN_URL}
                   data-place="hero"
-                  className="fl-btn fl-btn-primary !rounded-full !px-6 !py-3.5"
+                  className="fl-btn fl-btn-ghost !rounded-full !px-6 !py-3.5"
                 >
                   <GitHubGlyph />
                   Continue with GitHub
                 </a>
-                <Link href="/editor" className="fl-btn fl-btn-ghost !rounded-full !px-6 !py-3.5">
-                  Try it without an account
-                </Link>
               </>
             ) : (
               <Link href="/editor" className="fl-btn fl-btn-primary !rounded-full !px-6 !py-3.5">

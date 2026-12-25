@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+import { announce } from "@/lib/announce";
 import type { CursorPosition } from "@forkleaf/editor";
 import type { SyncMode, SyncPreference, SyncState, Workspace } from "@forkleaf/types";
 import { BranchMenu } from "./BranchMenu";
@@ -18,6 +20,8 @@ export interface EditorStatusBarProps {
    * second was the thing worth knowing.
    */
   sessionExpired?: boolean;
+  /** How many notes this browser has refused to store. Nothing may say "saved". */
+  unsaved?: number;
   workspace: Workspace | null;
   notePath: string | null;
   /**
@@ -33,6 +37,8 @@ export interface EditorStatusBarProps {
   cursor: CursorPosition | null;
   /** Word count of the open note. */
   words: number;
+  /** True while a very long note goes without spelling and glossary underlines. */
+  checksPaused?: boolean;
   /**
    * True when the open note is locked against editing.
    *
@@ -93,6 +99,7 @@ export function EditorStatusBar({
   localFile,
   cursor,
   words,
+  checksPaused = false,
   locked = false,
   syncPreference,
   onSyncModeChange,
@@ -105,6 +112,7 @@ export function EditorStatusBar({
   onShrinkChange,
   onLocateChange,
   sessionExpired = false,
+  unsaved = 0,
   dueCards = null,
   onStudy,
 }: EditorStatusBarProps) {
@@ -127,7 +135,30 @@ export function EditorStatusBar({
     sync.status === "error" ||
     sync.status === "blocked" ||
     (expired && sync.pendingCount > 0);
-  const status = describe(sync, expired, failing);
+  const status =
+    unsaved > 0
+      ? {
+          label: `${unsaved === 1 ? "1 note is" : `${unsaved} notes are`} not saved — trying again`,
+          className: "text-[var(--fl-danger)] font-medium",
+          dot: "bg-[var(--fl-danger)] animate-pulse",
+        }
+      : workspace?.isLocal && !failing
+        ? // Nothing here is ever pushed, so no word about pushing.
+          {
+            label: "Saved on this device, not backed up",
+            className: "",
+            dot: "bg-[var(--fl-ok,#2f9e6e)]",
+          }
+        : describe(sync, expired, failing);
+
+  // Every autosave would be a constant murmur. Trouble is worth interrupting
+  // for, and so is hearing that it is over.
+  const trouble = unsaved > 0 || failing;
+  const wasTrouble = useRef(false);
+  useEffect(() => {
+    if (trouble || wasTrouble.current) announce(status.label);
+    wasTrouble.current = trouble;
+  }, [trouble, status.label]);
 
   // A fixed height and nothing allowed to wrap: a long path used to push the
   // bar onto two lines and squeeze every label beside it into a column. Clipped
@@ -158,7 +189,7 @@ export function EditorStatusBar({
         <button
           type="button"
           onClick={onSyncNow}
-          title="Sync now"
+          title={workspace?.isLocal ? "Kept in this browser, on this device" : "Sync now"}
           className="flex shrink-0 items-center gap-1.5 rounded px-1.5 py-0.5 hover:bg-[var(--fl-elevated)]"
         >
           <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
@@ -296,6 +327,14 @@ export function EditorStatusBar({
           <span className="shrink-0 tabular-nums">
             {words.toLocaleString()} {words === 1 ? "word" : "words"}
           </span>
+          {checksPaused && (
+            <span
+              className="shrink-0"
+              title="Spelling and glossary underlines are paused in a note this long, to keep typing quick"
+            >
+              Long note: underlines paused
+            </span>
+          )}
         </div>
       )}
     </footer>
@@ -330,8 +369,8 @@ function describe(
         // working, so the wording stops implying something is running late.
         label:
           sync.mode === "manual"
-            ? `Saved locally · ${sync.pendingCount} waiting for you`
-            : `Saved locally · ${sync.pendingCount} to push`,
+            ? `Saved on this device · ${sync.pendingCount} not backed up`
+            : `Saved on this device · backing up ${sync.pendingCount}`,
         className: "",
         dot: "bg-[var(--fl-warn)]",
       };
@@ -370,7 +409,11 @@ function describe(
       };
 
     case "local":
-      return { label: "Saved on this device", className: "", dot: "bg-[var(--fl-muted)]" };
+      return {
+        label: "Saved on this device, not backed up",
+        className: "",
+        dot: "bg-[var(--fl-muted)]",
+      };
 
     case "conflict":
       return {

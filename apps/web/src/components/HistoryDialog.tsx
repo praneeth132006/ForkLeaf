@@ -1,5 +1,6 @@
 "use client";
 
+import { tabKeys, tabStop } from "@/lib/tab-keys";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Note, Workspace } from "@forkleaf/types";
 import { Dialog } from "./Dialog";
@@ -192,6 +193,7 @@ export function HistoryDialog({
       {commits && commits.length > 0 && (
         <div
           role="tablist"
+          onKeyDown={tabKeys}
           aria-label="History view"
           className="mb-4 flex rounded-lg border border-[var(--fl-border)] p-0.5"
         >
@@ -207,6 +209,7 @@ export function HistoryDialog({
               type="button"
               role="tab"
               aria-selected={tab === value}
+              tabIndex={tabStop(tab === value)}
               title={hint}
               onClick={() => setTab(value)}
               className={`flex-1 rounded-[6px] px-3 py-1.5 text-[12.5px] font-medium transition-colors ${
@@ -277,6 +280,7 @@ export function HistoryDialog({
 
               <div
                 role="tablist"
+                onKeyDown={tabKeys}
                 aria-label="Diff layout"
                 className="flex rounded-lg border border-[var(--fl-border)] p-0.5"
               >
@@ -286,6 +290,7 @@ export function HistoryDialog({
                     type="button"
                     role="tab"
                     aria-selected={mode === value}
+                    tabIndex={tabStop(mode === value)}
                     onClick={() => setMode(value)}
                     className={`rounded-[6px] px-2.5 py-1 text-[12px] font-medium capitalize transition-colors ${
                       mode === value
@@ -396,7 +401,7 @@ function CommitRow({
             {commit.byForkLeaf && !commit.message ? "Autosaved" : commit.message || "(no message)"}
           </span>
           {isNewest && (
-            <span className="shrink-0 rounded bg-[var(--fl-accent)]/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--fl-accent)]">
+            <span className="shrink-0 rounded bg-[var(--fl-accent)]/15 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--fl-accent)]">
               Latest
             </span>
           )}
@@ -418,7 +423,7 @@ function CommitRow({
             {relativeTime(commit.date)}
           </time>
           <span aria-hidden="true">·</span>
-          <span className="font-mono text-[10.5px]">{commit.sha.slice(0, 7)}</span>
+          <span className="font-mono text-[11px]">{commit.sha.slice(0, 7)}</span>
           {commit.byForkLeaf && (
             <>
               <span aria-hidden="true">·</span>

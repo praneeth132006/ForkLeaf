@@ -53,8 +53,11 @@ export function readSlashState(editor: Editor): SlashState {
   if (charBefore && !/\s/.test(charBefore)) return { active: false, query: "", from: 0 };
 
   const query = textBefore.slice(slashIndex + 1);
-  // A space ends the query — the user moved on to writing prose.
-  if (/\s/.test(query)) return { active: false, query: "", from: 0 };
+  // "/numbered list" is still a query. A space not followed by a word is not
+  // yet, and past three words it is prose; the menu closes itself as soon as
+  // nothing matches.
+  if (query !== "" && !/^\S+(?: \S+){0,2}$/.test(query))
+    return { active: false, query: "", from: 0 };
 
   return {
     active: true,

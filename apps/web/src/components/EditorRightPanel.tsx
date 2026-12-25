@@ -1,9 +1,11 @@
 "use client";
 
+import { markdownToCopy } from "@/lib/copy-markdown";
 import React, { useCallback, useMemo, useState } from "react";
 import type { Note, NoteFrontmatter, SyncMode, Workspace } from "@forkleaf/types";
 import type { LinkRef, RepoTarget } from "@forkleaf/markdown-engine";
-import { extractOutline, documentStats, serializeDocument } from "@forkleaf/markdown-engine";
+import { useSettled } from "@/hooks/useSettled";
+import { extractOutline, documentStats } from "@forkleaf/markdown-engine";
 import { exportNote, printToPdf, downloadResult } from "@forkleaf/exporter";
 import { exportImageResolver } from "@/lib/export-images";
 import { NoteFreshness, hasFreshnessToReport } from "@/components/NoteFreshness";
@@ -103,7 +105,16 @@ export interface NoteLinks {
  * Showing a machine-written field as an editable box invites someone to change
  * it and then watch it revert on the next keystroke.
  */
-const RESERVED = new Set(["title", "tags", "created", "updated", "editedBy", "generator"]);
+const RESERVED = new Set([
+  "title",
+  "tags",
+  "created",
+  "updated",
+  "editedBy",
+  "generator",
+  // Set beside the word count.
+  "word-limit",
+]);
 
 /**
  * Right panel: everything true about the document that is not the document.
@@ -147,13 +158,16 @@ export function EditorRightPanel({
   const [busy, setBusy] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const outline = useMemo(() => (note ? extractOutline(note.content) : []), [note]);
-  const stats = useMemo(() => (note ? documentStats(note.content) : null), [note]);
+  const settled = useSettled(note);
+  const outline = useMemo(() => (settled ? extractOutline(settled.content) : []), [settled]);
+  const stats = useMemo(() => (settled ? documentStats(settled.content) : null), [settled]);
 
   // Memoised because `update` closes over it: a fresh `{}` each render would
   // rebuild that callback on every keystroke.
   const frontmatter = useMemo(() => note?.frontmatter ?? {}, [note?.frontmatter]);
   const tags = Array.isArray(frontmatter.tags) ? (frontmatter.tags as string[]) : [];
+  const wordLimit =
+    Number(frontmatter["word-limit"]) > 0 ? Number(frontmatter["word-limit"]) : null;
   const custom = Object.entries(frontmatter).filter(([key]) => !RESERVED.has(key));
 
   const update = useCallback(
@@ -172,7 +186,8 @@ export function EditorRightPanel({
     // The frontmatter goes with it: what is copied is the file, not a view of
     // the file, which is what "Copy Markdown" has to mean in an app whose
     // whole premise is that the file is the real thing.
-    await navigator.clipboard.writeText(serializeDocument(note.content, note.frontmatter));
+    // Only the times it was written are left behind.
+    await navigator.clipboard.writeText(markdownToCopy(note));
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
   }, [note]);
@@ -447,23 +462,33 @@ export function EditorRightPanel({
             {/* ── Actions ───────────────────────────────────────────────── */}
             <Section title="Actions">
               <div className="space-y-1.5">
-                <PanelButton onClick={() => void copyMarkdown()} icon={<CopyGlyph />}>
-                  {copied ? "Copied" : "Copy Markdown"}
-                </PanelButton>
-                <PanelButton
-                  onClick={() => void runExport("html")}
-                  icon={<FileGlyph />}
-                  busy={busy === "html"}
-                >
-                  Export HTML
-                </PanelButton>
-                <PanelButton
-                  onClick={() => void runExport("pdf")}
-                  icon={<FileGlyph />}
-                  busy={busy === "pdf"}
-                >
-                  Export PDF
-                </PanelButton>
+                {/* Encrypted: the dialog asks whether the words or the sealed
+                    text should leave, which a single click here could not. */}
+                {encrypted ? (
+                  <PanelButton onClick={onExport} icon={<FileGlyph />}>
+                    Copy or export…
+                  </PanelButton>
+                ) : (
+                  <>
+                    <PanelButton onClick={() => void copyMarkdown()} icon={<CopyGlyph />}>
+                      {copied ? "Copied" : "Copy Markdown"}
+                    </PanelButton>
+                    <PanelButton
+                      onClick={() => void runExport("html")}
+                      icon={<FileGlyph />}
+                      busy={busy === "html"}
+                    >
+                      Export HTML
+                    </PanelButton>
+                    <PanelButton
+                      onClick={() => void runExport("pdf")}
+                      icon={<FileGlyph />}
+                      busy={busy === "pdf"}
+                    >
+                      Export PDF
+                    </PanelButton>
+                  </>
+                )}
                 {hasHistory && onPublish && (
                   <PanelButton onClick={onPublish} icon={<ShareGlyph />}>
                     {published ? "Published as a page" : "Publish as a page"}
@@ -528,7 +553,15 @@ export function EditorRightPanel({
             {stats && (
               <Section title="Stats">
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[12.5px]">
-                  <Stat label="Words" value={stats.words.toLocaleString()} />
+                  <Stat
+                    label="Words"
+                    value={
+                      wordLimit
+                        ? `${stats.words.toLocaleString()} of ${wordLimit.toLocaleString()}`
+                        : stats.words.toLocaleString()
+                    }
+                    over={wordLimit !== null && stats.words > wordLimit}
+                  />
                   <Stat label="Read time" value={`${stats.readingMinutes} min`} />
                   <Stat label="Characters" value={stats.characters.toLocaleString()} />
                   <Stat label="Headings" value={String(stats.headings)} />
@@ -544,6 +577,32 @@ export function EditorRightPanel({
                     <Stat label="Tasks" value={`${stats.tasks.done}/${stats.tasks.total}`} />
                   )}
                 </dl>
+                <label className="mt-2.5 flex items-center justify-between gap-3 text-[12.5px] text-[var(--fl-muted)]">
+                  Word limit
+                  <input
+                    key={note.id}
+                    type="number"
+                    min={1}
+                    step={50}
+                    inputMode="numeric"
+                    placeholder="None"
+                    defaultValue={wordLimit ?? ""}
+                    onBlur={(event) => {
+                      const limit = Math.floor(Number(event.target.value));
+                      if ((limit > 0 ? limit : null) !== wordLimit)
+                        update({ "word-limit": limit > 0 ? limit : undefined });
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") event.currentTarget.blur();
+                    }}
+                    className="w-24 rounded-lg border border-[var(--fl-border)] bg-transparent px-2 py-1 text-right text-[var(--fl-text)]"
+                  />
+                </label>
+                {wordLimit !== null && stats.words > wordLimit && (
+                  <p role="status" className="mt-1.5 text-[12px] text-[var(--fl-danger)]">
+                    {(stats.words - wordLimit).toLocaleString()} over the limit
+                  </p>
+                )}
               </Section>
             )}
 
@@ -623,7 +682,7 @@ export function EditorRightPanel({
                         >
                           <span
                             aria-hidden="true"
-                            className="shrink-0 text-[9px] text-[var(--fl-muted)]"
+                            className="shrink-0 text-[11px] text-[var(--fl-muted)]"
                           >
                             {heading.depth === 1 ? "▾" : "•"}
                           </span>
@@ -635,7 +694,7 @@ export function EditorRightPanel({
                 </nav>
               )}
 
-              <p className="mt-3 truncate font-mono text-[10.5px] text-[var(--fl-muted)]">
+              <p className="mt-3 truncate font-mono text-[11px] text-[var(--fl-muted)]">
                 {note.path}
               </p>
             </Section>
@@ -657,8 +716,15 @@ export function EditorRightPanel({
  * see from the document, and are the only reason to look at this section.
  */
 function LinksSection({ note, links }: { note: Note; links: NoteLinks }) {
-  const outgoing = links.outgoing;
-  const backlinks = links.backlinks;
+  // One row a note, however many times it is linked.
+  const outgoing = links.outgoing.filter(
+    (ref, index, all) =>
+      all.findIndex((other) => (other.to ?? other.target) === (ref.to ?? ref.target)) === index,
+  );
+  const backlinks = links.backlinks.filter(
+    (ref, index, all) => all.findIndex((other) => other.from === ref.from) === index,
+  );
+  const timesFrom = (from: string) => links.backlinks.filter((ref) => ref.from === from).length;
 
   if (!links.ready) {
     return <p className="text-[12.5px] text-[var(--fl-muted)]">Reading your notes…</p>;
@@ -690,6 +756,9 @@ function LinksSection({ note, links }: { note: Note; links: NoteLinks }) {
                 >
                   <span className="block truncate text-[12.5px] text-[var(--fl-text)]">
                     {links.titleFor(ref.from)}
+                    {timesFrom(ref.from) > 1 && (
+                      <span className="text-[var(--fl-muted)]"> · {timesFrom(ref.from)} times</span>
+                    )}
                   </span>
                   {/* The line the link was written on. A backlink without its
                       sentence is a filename, which is rarely enough to know
@@ -765,7 +834,7 @@ function Section({
 }) {
   return (
     <section className={`px-3 py-3.5 ${last ? "" : "border-b border-[var(--fl-border)]"}`}>
-      <h2 className="mb-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+      <h2 className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
         {title}
       </h2>
       {children}
@@ -773,11 +842,15 @@ function Section({
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, over = false }: { label: string; value: string; over?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
       <dt className="text-[var(--fl-muted)]">{label}</dt>
-      <dd className="font-medium tabular-nums text-[var(--fl-text)]">{value}</dd>
+      <dd
+        className={`font-medium tabular-nums ${over ? "text-[var(--fl-danger)]" : "text-[var(--fl-text)]"}`}
+      >
+        {value}
+      </dd>
     </div>
   );
 }

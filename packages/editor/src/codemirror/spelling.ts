@@ -9,6 +9,7 @@ import {
 } from "@codemirror/view";
 import {
   findWords,
+  looksForeign,
   matchCase,
   stillJustAfter,
   SuggestionBubble,
@@ -62,6 +63,17 @@ function frontMatterEnd(view: EditorView): number {
     if (/^(---|\.\.\.)\s*$/.test(doc.line(n).text)) return doc.line(n).to;
   }
   return 0;
+}
+
+/** The words left once lines in another language are taken out. */
+function inEnglish(view: EditorView, words: Located[], bridge: SpellBridge): Located[] {
+  const foreign = words.length >= 12 && looksForeign(words, bridge.check);
+  const lines = new Map<number, Located[]>();
+  for (const word of words) {
+    const line = view.state.doc.lineAt(word.from).number;
+    lines.set(line, [...(lines.get(line) ?? []), word]);
+  }
+  return [...lines.values()].filter((line) => !looksForeign(line, bridge.check, foreign)).flat();
 }
 
 /** Checkable words in the visible part of the document. */
@@ -139,7 +151,10 @@ export function spellingExtension(bridgeOf: () => SpellBridge | undefined): Exte
           update.viewportChanged ||
           update.selectionSet ||
           update.focusChanged ||
-          respelled
+          respelled ||
+          // Parsing carries on after the first draw. Until it reaches a code
+          // block the words in it look like prose.
+          syntaxTree(update.startState) !== syntaxTree(update.state)
         ) {
           this.refresh();
         }
@@ -179,15 +194,18 @@ export function spellingExtension(bridgeOf: () => SpellBridge | undefined): Exte
           return;
         }
 
-        const words = visibleWords(this.view);
+        const all = visibleWords(this.view);
+        const words = inEnglish(this.view, all, bridge);
         const selection = this.view.state.selection.main;
         const typingAt = this.typed && selection.empty ? selection.head : -1;
 
         const unknown = new Set<string>();
         const builder = new RangeSetBuilder<Decoration>();
+        for (const word of all) {
+          if (bridge.check(word.word) === undefined) unknown.add(word.word);
+        }
         for (const word of words) {
           const verdict = bridge.check(word.word);
-          if (verdict === undefined) unknown.add(word.word);
           if (verdict !== false || word.to === typingAt) continue;
           builder.add(
             word.from,
@@ -213,7 +231,7 @@ export function spellingExtension(bridgeOf: () => SpellBridge | undefined): Exte
         const candidates = [
           atCaret && head < atCaret.to ? atCaret : null,
           atCaret && head === atCaret.to && !this.typed ? atCaret : null,
-          this.finished,
+          words.some((word) => word.from === this.finished?.from) ? this.finished : null,
         ];
         const target =
           candidates.find((word): word is Located => !!word && bridge.check(word.word) === false) ??

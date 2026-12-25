@@ -1,3 +1,7 @@
+import { CompletionContext } from "@codemirror/autocomplete";
+import { EditorState } from "@codemirror/state";
+import { markdownSlashCommands } from "./codemirror/slash-markdown";
+import { browseSlashItems } from "./slash-items";
 import { describe, expect, it, vi } from "vitest";
 import type { InsertAction } from "./EditorToolbar";
 import {
@@ -66,6 +70,36 @@ describe("filterSlashItems", () => {
       expect.arrayContaining(["tool:flashcard", "tool:flashcards"]),
     );
     expect(filterSlashItems("zzzz", "rich", extras)).toEqual([]);
+  });
+});
+
+describe("a bare slash", () => {
+  it("shows the last choices and the everyday blocks, not every tool", () => {
+    const items = browseSlashItems("rich", [flashcard, review, graph], ["tool:graph", "table"]);
+    expect(items.slice(0, 2).map((item) => [item.id, item.group])).toEqual([
+      ["tool:graph", "Recent"],
+      ["table", "Recent"],
+    ]);
+    expect(items.filter((item) => item.id === "table")).toHaveLength(1);
+    expect(items.map((item) => item.id)).not.toContain("tool:flashcards");
+    expect(items.length).toBeLessThan(28);
+  });
+
+  it("puts a checklist before a tool that starts with the same letters", () => {
+    const claims = { ...graph, id: "tool:claims", label: "Check claims in this note" };
+    expect(filterSlashItems("check", "rich", [claims])[0]!.id).toBe("task");
+  });
+});
+
+describe("the Source menu", () => {
+  const complete = (text: string) =>
+    markdownSlashCommands(
+      new CompletionContext(EditorState.create({ doc: text }), text.length, false),
+    )!;
+
+  it("is asked again for every letter, so Enter takes what was typed", () => {
+    expect(complete("/table").options[0]!.label).toBe("/Table");
+    expect(complete("/").validFor).toBeUndefined();
   });
 });
 

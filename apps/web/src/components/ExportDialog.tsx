@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { markdownToCopy } from "@/lib/copy-markdown";
+import { useMemo, useState } from "react";
 import type { ExportFormat, Note, Workspace } from "@forkleaf/types";
 import {
   EXPORT_FORMATS,
@@ -8,14 +9,21 @@ import {
   printToPdf,
   downloadResult,
   exportWorkspace,
+  toBodyHtml,
+  toPlainText,
 } from "@forkleaf/exporter";
 import { deriveTitle } from "@forkleaf/markdown-engine";
 import { Dialog } from "./Dialog";
+import { remotePictures } from "@/lib/remote-pictures";
 import { exportImageResolver } from "@/lib/export-images";
 import { track } from "@/lib/firebase/analytics";
 
 export interface ExportDialogProps {
   note: Note;
+  /** The note as stored is encrypted. */
+  sealed?: boolean;
+  /** Its words, when it is unlocked here. */
+  readable?: Note | null;
   /** Where the note lives, which is how its images are found. */
   workspace: Workspace | null;
   /** Object URLs for assets held on this device, keyed by repository path. */
@@ -32,7 +40,9 @@ export interface ExportDialogProps {
  * to be converted, which is both faster and means a private note stays private.
  */
 export function ExportDialog({
-  note,
+  note: stored,
+  sealed = false,
+  readable = null,
   workspace,
   assetUrls,
   loadAllNotes,
@@ -42,6 +52,11 @@ export function ExportDialog({
   const [includeFrontmatter, setIncludeFrontmatter] = useState(false);
   const [renderDiagrams, setRenderDiagrams] = useState(true);
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [asReadable, setAsReadable] = useState(readable !== null);
+  const note = asReadable && readable ? readable : stored;
+  const elsewhere = useMemo(() => remotePictures(note.content).length > 0, [note.content]);
+  const [withRemote, setWithRemote] = useState(true);
+  const [copied, setCopied] = useState<"markdown" | "formatted" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,7 +69,7 @@ export function ExportDialog({
     try {
       const options = { format, title, includeFrontmatter, renderDiagrams, theme };
       // Images are inlined as data URLs, so what leaves carries its pictures.
-      const images = exportImageResolver(workspace, note.path, assetUrls);
+      const images = exportImageResolver(workspace, note.path, assetUrls, withRemote);
 
       if (scope === "workspace") {
         // PDF and DOCX cannot be produced in bulk without a print dialog per
@@ -89,8 +104,56 @@ export function ExportDialog({
     }
   };
 
+  /** For an email or a Word file: headings, tables and links as they look. */
+  const copyFormatted = async () => {
+    const options = { format: "html" as const, title, includeFrontmatter: false, theme };
+    const images = exportImageResolver(workspace, note.path, assetUrls, withRemote);
+    const html = toBodyHtml(note.content, {}, { ...options, renderDiagrams }, images);
+    // Handed over as a promise: Safari allows the clipboard only while the
+    // click is being answered, and this takes longer than that.
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        "text/html": html.then((body) => new Blob([body], { type: "text/html" })),
+        "text/plain": new Blob([toPlainText(note.content)], { type: "text/plain" }),
+      }),
+    ]);
+  };
+  const said = (what: "markdown" | "formatted", copying: Promise<void>) =>
+    void copying.then(
+      () => setCopied(what),
+      () => setError("The clipboard could not be written to from this page."),
+    );
+
   return (
     <Dialog title="Export" onClose={onClose}>
+      {sealed && !readable && (
+        <p role="note" className="mb-4 text-[13px] leading-relaxed text-[var(--fl-text)]">
+          This note is locked, so what you export is its sealed text. Unlock it first to export its
+          words.
+        </p>
+      )}
+      {readable && (
+        <fieldset className="mb-4 space-y-1.5 text-[13px] text-[var(--fl-text)]">
+          <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
+            This note is encrypted
+          </legend>
+          {[
+            { value: true, label: "Readable — anyone who gets the file can read it" },
+            { value: false, label: "Sealed — only the passphrase opens it" },
+          ].map((option) => (
+            <label key={option.label} className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="protection"
+                checked={asReadable === option.value}
+                onChange={() => setAsReadable(option.value)}
+                className="accent-[var(--fl-accent)]"
+              />
+              {option.label}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <fieldset className="mb-4">
         <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
           Format
@@ -145,6 +208,15 @@ export function ExportDialog({
           hint="Writes the YAML block at the top"
         />
 
+        {elsewhere && format !== "md" && format !== "json" && (
+          <Toggle
+            checked={withRemote}
+            onChange={setWithRemote}
+            label="Include pictures from other sites"
+            hint="They are fetched from those sites each time the file is opened"
+          />
+        )}
+
         {(format === "html" || format === "pdf") && (
           <label className="flex items-center gap-2 text-sm text-[var(--fl-text)]">
             <span className="flex-1">Theme</span>
@@ -181,6 +253,37 @@ export function ExportDialog({
           className="flex-1 rounded-md bg-[var(--fl-accent)] px-4 py-2 text-sm font-semibold text-[var(--fl-accent-contrast)] hover:opacity-90 disabled:opacity-50"
         >
           {busy ? "Working…" : "Export this note"}
+        </button>
+        <button
+          type="button"
+          onClick={() => said("markdown", navigator.clipboard.writeText(markdownToCopy(note)))}
+          className="rounded-md border border-[var(--fl-border)] px-4 py-2 text-sm text-[var(--fl-text)] hover:bg-[var(--fl-elevated)]"
+        >
+          {copied === "markdown" ? "Copied" : "Copy as Markdown"}
+        </button>
+        <button
+          type="button"
+          onClick={() => said("formatted", copyFormatted())}
+          title="Paste into an email, Word or Google Docs with the headings and tables kept"
+          className="rounded-md border border-[var(--fl-border)] px-4 py-2 text-sm text-[var(--fl-text)] hover:bg-[var(--fl-elevated)]"
+        >
+          {copied === "formatted" ? "Copied" : "Copy with formatting"}
+        </button>
+        <button
+          type="button"
+          hidden={typeof navigator === "undefined" || typeof navigator.share !== "function"}
+          onClick={() => {
+            setError(null);
+            navigator.share({ title, text: toPlainText(note.content) }).catch((reason: unknown) => {
+              // Closing the list of apps is not a failure.
+              if ((reason as Error)?.name !== "AbortError")
+                setError("This browser would not share the note.");
+            });
+          }}
+          title="Send the words of this note to another app"
+          className="rounded-md border border-[var(--fl-border)] px-4 py-2 text-sm text-[var(--fl-text)] hover:bg-[var(--fl-elevated)]"
+        >
+          Share as text…
         </button>
         <button
           type="button"

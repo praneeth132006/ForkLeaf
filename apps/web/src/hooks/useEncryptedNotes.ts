@@ -190,6 +190,36 @@ export function useEncryptedNotes(
     [flush, remember],
   );
 
+  /** Locks every open note, for a computer nobody is sitting at. */
+  const lockAll = useCallback(async () => {
+    await Promise.all([...latest.current.keys()].map(lock));
+  }, [lock]);
+
+  /**
+   * Seals an open note again under a new passphrase. The words go from memory
+   * to the new envelope, so nothing readable is written on the way.
+   */
+  const changePassphrase = useCallback(
+    async (path: string, passphrase: string) => {
+      const before = latest.current.get(path);
+      if (!before) return false;
+      clearTimeout(timers.current.get(path));
+      timers.current.delete(path);
+      const session = await createSession(passphrase, iterations);
+      const entry = latest.current.get(path) ?? before;
+      const envelope = await seal(session, serializeDocument(entry.body, entry.frontmatter));
+      const envelopes = [...entry.envelopes, envelope].slice(-KEEP_ENVELOPES);
+      remember(path, { ...entry, session, envelopes });
+      const written = await write.current(path, envelope, {});
+      if (!written) {
+        remember(path, entry);
+        await flush(path);
+      }
+      return written;
+    },
+    [flush, iterations, remember],
+  );
+
   /**
    * Seals a plain note and writes it, keeping it open.
    *
@@ -233,7 +263,33 @@ export function useEncryptedNotes(
   }, [flush]);
 
   return useMemo(
-    () => ({ openedFor, save, open, openFor, lock, encrypt, encryptFor, decrypt, flush }),
-    [openedFor, save, open, openFor, lock, encrypt, encryptFor, decrypt, flush],
+    () => ({
+      anyOpen: unlocked.size > 0,
+      openedFor,
+      save,
+      open,
+      openFor,
+      lock,
+      lockAll,
+      changePassphrase,
+      encrypt,
+      encryptFor,
+      decrypt,
+      flush,
+    }),
+    [
+      unlocked.size,
+      openedFor,
+      save,
+      open,
+      openFor,
+      lock,
+      lockAll,
+      changePassphrase,
+      encrypt,
+      encryptFor,
+      decrypt,
+      flush,
+    ],
   );
 }

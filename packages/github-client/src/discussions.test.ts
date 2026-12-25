@@ -148,6 +148,28 @@ describe("discussionBody", () => {
   });
 });
 
+describe("GitHubClient.readBlobs", () => {
+  it("reads many files at once and leaves out what is not whole text", async () => {
+    const { client, calls } = fakeGraphQL({
+      Notes: () =>
+        ok({
+          repository: {
+            b0: { text: "# A", isBinary: false, isTruncated: false },
+            b1: { text: "cut", isBinary: false, isTruncated: true },
+            b2: { text: null, isBinary: true, isTruncated: false },
+            b3: null,
+          },
+        }),
+    });
+    const repo = { owner: "o", repo: "r", branch: "main", directory: "" };
+
+    expect(await client.readBlobs(repo, ["s1", "s2", "s3", "s4", "s1"])).toEqual({ s1: "# A" });
+    expect(calls[0]!.variables).toMatchObject({ owner: "o", name: "r", s0: "s1", s3: "s4" });
+    expect(await client.readBlobs(repo, [])).toEqual({});
+    expect(calls).toHaveLength(1);
+  });
+});
+
 describe("GitHubClient.graphql", () => {
   it("turns a GraphQL error into a GitHubError with a code", async () => {
     const { client } = fakeGraphQL({
@@ -715,6 +737,59 @@ describe("the published page's hash", () => {
 
     expect(calls[0]?.variables.pageSearch).toBe(`repo:octo/notes in:body "${hash}"`);
     expect(found.discussion?.number).toBe(31);
+  });
+});
+
+describe("moveConversations", () => {
+  const at = { owner: "octo", repo: "notes", branch: "main" };
+  const labels = (nodes: unknown[], main = "main") =>
+    ok({
+      repository: { defaultBranchRef: { name: main }, discussions: { nodes } },
+      search: { nodes: [] },
+    });
+
+  it("brings a note's conversations along, even when two notes swap names", async () => {
+    const sent: Record<string, unknown>[] = [];
+    const about = async (id: string, path: string) => ({
+      id,
+      viewerCanUpdate: true,
+      body: discussionBody({ ...at, path, hash: await pageHash(path) }),
+    });
+    const nodes = [
+      await about("D_a", "a b.md"),
+      await about("D_b", "b.md"),
+      await about("D_c", "other.md"),
+      {
+        id: "D_p",
+        viewerCanUpdate: true,
+        body: passageBody({ ...at, path: "b.md", quote: "one line" }),
+      },
+      { ...(await about("D_x", "b.md")), viewerCanUpdate: false },
+    ];
+    const { client } = fakeGraphQL({
+      ForkLeafLabels: () => labels(nodes),
+      ForkLeafRelabel: (variables) => {
+        sent.push(variables);
+        return ok({ updateDiscussion: { discussion: { id: variables.discussionId } } });
+      },
+    });
+
+    const moves = [
+      { from: "a b.md", to: "b.md" },
+      { from: "b.md", to: "a b.md" },
+    ];
+    expect(await client.moveConversations({ ...at, moves })).toBe(3);
+    expect(sent.map((each) => each.discussionId)).toEqual(["D_a", "D_b", "D_p"]);
+    expect(sent[0]!.body).toBe((await about("", "b.md")).body);
+    expect(sent[1]!.body).toBe((await about("", "a b.md")).body);
+    expect(passageOf(String(sent[2]!.body))).toEqual({ path: "a b.md", quote: "one line" });
+  });
+
+  it("leaves them alone while the new name is only on a proposal", async () => {
+    const { client, calls } = fakeGraphQL({ ForkLeafLabels: () => labels([], "main") });
+    const moves = [{ from: "a.md", to: "b.md" }];
+    expect(await client.moveConversations({ ...at, branch: "ada/draft", moves })).toBe(0);
+    expect(calls).toHaveLength(1);
   });
 });
 

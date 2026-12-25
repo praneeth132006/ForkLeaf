@@ -1,6 +1,7 @@
-import { redirect } from "next/navigation";
-import { getSession, githubOAuthConfigured } from "@/lib/session";
-import { SignInError } from "@/components/SignInError";
+import { Suspense } from "react";
+import { githubOAuthConfigured } from "@/lib/session";
+import { SITE_DESCRIPTION } from "@/lib/site";
+import { HomeError } from "@/components/landing/HomeError";
 import { Nav } from "@/components/landing/Nav";
 import { Hero } from "@/components/landing/Hero";
 import { Tour } from "@/components/landing/Tour";
@@ -22,37 +23,18 @@ import {
 
 export const metadata = {
   title: { absolute: "ForkLeaf — Markdown notes stored in your own GitHub repo" },
-  description:
-    "A local-first Markdown workspace whose storage is a GitHub repository you own. Wikilinks, backlinks, full-text search, a visual Mermaid studio, offline editing and PDF/Word/HTML export — over plain .md files, with real commit history and no lock-in. Free and open source.",
+  description: SITE_DESCRIPTION,
   alternates: { canonical: "/" },
 };
 
-export default async function Home({
-  searchParams,
-}: {
-  searchParams: Promise<{ error?: string; home?: string }>;
-}) {
-  const { error, home } = await searchParams;
+/**
+ * The same page for everybody, so it is made once and cached.
+ *
+ * Somebody already signed in is sent to their dashboard by `proxy.ts` before
+ * this is reached; `/?home=1` still shows it.
+ */
+export default function Home() {
   const githubAvailable = githubOAuthConfigured();
-  const session = await getSession();
-
-  /**
-   * Somebody who has already signed in wants their notes, not the pitch.
-   *
-   * The dashboard is the right landing place because it is the only screen
-   * that shows the whole notebook — every note in every connected repository,
-   * indexed and searchable — where the editor opens on whatever happened to be
-   * last. Arriving at a page selling the product you already use, and having
-   * to find the way in from it, is a step that never had a reason.
-   *
-   * `?home=1` still shows it, so the landing page stays reachable rather than
-   * becoming something only signed-out people can read. An error from the
-   * sign-in round trip is shown here too — that is the one thing this page has
-   * to say to somebody who is already signed in.
-   */
-  if (session?.user && !error && home !== "1") {
-    redirect("/dashboard");
-  }
 
   // No overflow containment on the root, deliberately.
   //
@@ -75,21 +57,19 @@ export default async function Home({
           faqLd(QUESTIONS.map(({ q, plain }) => ({ q, a: plain }))),
         ]}
       />
-      <Nav githubAvailable={githubAvailable} signedIn={Boolean(session?.user)} />
+      <Nav githubAvailable={githubAvailable} />
 
-      {error && (
-        <div className="mx-auto mt-4 w-full max-w-3xl px-6">
-          <SignInError code={error} />
-        </div>
-      )}
+      <Suspense fallback={null}>
+        <HomeError />
+      </Suspense>
 
       <main className="flex-1">
         {/* Argument, then inventory.
 
             The tour names the four jobs ForkLeaf does and gives each a chapter
             of the same shape, so the page reads as one system rather than a
-            dozen unrelated cards. `Toolkit` then lists everything, for the
-            reader who has been convinced and wants to check it is finished. */}
+            dozen unrelated cards. `Toolkit` then points at the full list, on a
+            page of its own. */}
         <Hero githubAvailable={githubAvailable} />
         <Tour />
         <Toolkit />

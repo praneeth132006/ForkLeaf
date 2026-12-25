@@ -111,6 +111,24 @@ describe("submitting", () => {
  * spelled exactly right, or you silently got a second folder beside the one
  * you meant.
  */
+describe("when the action fails", () => {
+  it("says why, and stays open with what was typed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { onClose } = open({
+      onConfirm: async () => {
+        throw new Error("There is already a file at “plan.md”.");
+      },
+    });
+    const input = screen.getByLabelText<HTMLInputElement>("Folder name");
+    fireEvent.change(input, { target: { value: "plan" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect((await screen.findByRole("alert")).textContent).toContain("already a file");
+    expect(input.value).toBe("plan");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
 describe("the parent picker", () => {
   const parent = {
     label: "Inside",

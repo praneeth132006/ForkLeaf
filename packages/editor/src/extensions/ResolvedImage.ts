@@ -1,4 +1,6 @@
 import Image from "@tiptap/extension-image";
+import { imageSize } from "@forkleaf/markdown-engine";
+import { describePicture } from "./picture-description";
 
 export interface ResolvedImageOptions {
   /**
@@ -114,7 +116,7 @@ export const ResolvedImage = Image.extend<ResolvedImageOptions & Record<string, 
    * change what is written to the file, and it never marks the note dirty.
    */
   addNodeView() {
-    return ({ node, HTMLAttributes }) => {
+    return ({ node, HTMLAttributes, editor, getPos }) => {
       const options = this.options as ResolvedImageOptions;
       const dom = document.createElement("img");
       // Fetched as it is scrolled towards. A note of fifty screenshots used to
@@ -151,7 +153,11 @@ export const ResolvedImage = Image.extend<ResolvedImageOptions & Record<string, 
       };
 
       const applyText = () => {
-        const alt = typeof attrs.alt === "string" ? attrs.alt : "";
+        const { alt, width, height } = imageSize(typeof attrs.alt === "string" ? attrs.alt : "");
+        if (width) dom.width = width;
+        else dom.removeAttribute("width");
+        if (height) dom.height = height;
+        else dom.removeAttribute("height");
         const title = typeof attrs.title === "string" ? attrs.title : "";
         if (alt) dom.setAttribute("alt", alt);
         else dom.removeAttribute("alt");
@@ -163,9 +169,34 @@ export const ResolvedImage = Image.extend<ResolvedImageOptions & Record<string, 
       paint();
 
       const unsubscribe = options.subscribe?.(paint);
+      let closeField: (() => void) | null = null;
+      const close = () => {
+        const closing = closeField;
+        closeField = null;
+        closing?.();
+      };
 
       return {
         dom,
+        selectNode: () => {
+          dom.classList.add("ProseMirror-selectednode");
+          if (closeField || !editor.isEditable) return;
+          closeField = describePicture(
+            dom,
+            typeof attrs.alt === "string" ? attrs.alt : "",
+            (alt) => {
+              const at = getPos();
+              if (typeof at !== "number" || editor.isDestroyed) return;
+              editor.view.dispatch(editor.state.tr.setNodeAttribute(at, "alt", alt));
+            },
+            () => editor.view.focus(),
+          );
+        },
+        deselectNode: () => {
+          dom.classList.remove("ProseMirror-selectednode");
+          // After this update, not during it: closing may save the words.
+          queueMicrotask(close);
+        },
         update: (updated) => {
           if (updated.type.name !== node.type.name) return false;
           attrs = updated.attrs as Record<string, unknown>;
@@ -175,6 +206,7 @@ export const ResolvedImage = Image.extend<ResolvedImageOptions & Record<string, 
         },
         destroy: () => {
           unsubscribe?.();
+          queueMicrotask(close);
         },
       };
     };

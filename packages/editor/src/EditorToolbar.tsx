@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import { readRecents, rememberBlock } from "./block-recents";
+import { hiddenTools } from "./toolbar-fit";
+import { useOneStop } from "./ui/one-stop";
 
 /**
  * One block-insertion action, expressed twice.
@@ -139,7 +141,11 @@ const MARKS: { mark: FormatMark; label: string; hint: string; render: React.Reac
     mark: "highlight",
     label: "Highlight",
     hint: "==text==",
-    render: <span className="rounded-sm bg-[var(--fl-warn)]/40 px-0.5">H</span>,
+    render: (
+      <span className="rounded-sm bg-[var(--fl-warn)]/25 px-0.5 font-medium text-[var(--fl-text)]">
+        H
+      </span>
+    ),
   },
 ];
 
@@ -176,25 +182,54 @@ export function EditorToolbar({
     "diagram",
     "code",
   ]);
-  const overflow = actions.filter(
-    (action) => !INLINE_IDS.has(action.id) && !BLOCK_ACTION_IDS.has(action.id),
-  );
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const measure = () => setWidth(strip.clientWidth);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, []);
+  const hidden = hiddenTools(width);
+  const barRef = useRef<HTMLDivElement>(null);
+  const moveInBar = useOneStop(barRef);
 
-  const has = (id: string) => actions.some((action) => action.id === id);
+  const moved = surface ? surfaceTools(surface).filter((tool) => hidden.has(tool.action.id)) : [];
+  const overflow = [
+    ...moved.map((tool) => tool.action),
+    ...actions.filter(
+      (action) =>
+        (!INLINE_IDS.has(action.id) || hidden.has(action.id)) && !BLOCK_ACTION_IDS.has(action.id),
+    ),
+  ];
+  const runOverflow = (id: string) => {
+    const tool = moved.find((each) => each.action.id === id);
+    if (tool) tool.run();
+    else onRun(id);
+  };
+
+  const has = (id: string) => !hidden.has(id) && actions.some((action) => action.id === id);
 
   return (
     <div className="shrink-0 border-b border-[var(--fl-border)]">
-      {/* One row, which scrolls — not a row that wraps.
-
-          This was `flex-wrap`, and the ribbon is wider than the column it sits
-          in whenever a side panel is open, so it wrapped: two full rows of
-          toolbar above every document, on a screen where the writing surface
-          was already down to a quarter of the window. The same reasoning as
-          `.fl-scrollbar-none` elsewhere — a control strip that wraps stops
-          being a strip. The buttons scroll sideways and the keyboard hint is
-          pinned outside the scroller, so it stays where it was. */}
-      <div className="flex items-center">
-        <div className="fl-scrollbar-none flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-1.5 py-1.5">
+      {/* One row that never wraps: two rows of toolbar above every document
+          cost too much of a small screen. What does not fit moves into More
+          (see toolbar-fit), so nothing is ever off the edge unseen. */}
+      <div
+        ref={barRef}
+        role="toolbar"
+        aria-label="Formatting"
+        onKeyDown={moveInBar}
+        className="flex items-center"
+      >
+        <div
+          ref={stripRef}
+          className="fl-scrollbar-none flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-1.5 py-1.5"
+        >
           {/* ── History ─────────────────────────────────────────────────── */}
           {surface && (
             <>
@@ -206,14 +241,16 @@ export function EditorToolbar({
               >
                 <Glyph d="M3 8h7.5a3 3 0 1 1 0 6H7M3 8l3-3M3 8l3 3" />
               </Button>
-              <Button
-                label="Redo"
-                hint="⌘⇧Z"
-                disabled={disabled || !surface.canRedo}
-                onClick={surface.redo}
-              >
-                <Glyph d="M13 8H5.5a3 3 0 1 0 0 6H9M13 8l-3-3M13 8l-3 3" />
-              </Button>
+              {!hidden.has("redo") && (
+                <Button
+                  label="Redo"
+                  hint="⌘⇧Z"
+                  disabled={disabled || !surface.canRedo}
+                  onClick={surface.redo}
+                >
+                  <Glyph d={GLYPHS.redo} />
+                </Button>
+              )}
               <Divider />
             </>
           )}
@@ -245,7 +282,7 @@ export function EditorToolbar({
 
           {/* ── Inline marks ────────────────────────────────────────────── */}
           {surface &&
-            MARKS.map((item) => (
+            MARKS.filter((item) => !hidden.has(MARK_IDS[item.mark])).map((item) => (
               <Button
                 key={item.mark}
                 label={item.label}
@@ -258,14 +295,14 @@ export function EditorToolbar({
               </Button>
             ))}
 
-          {surface && (
+          {surface && !hidden.has("clear") && (
             <Button
               label="Clear formatting"
               hint="Back to plain text"
               disabled={disabled}
               onClick={surface.clearFormatting}
             >
-              <Glyph d="M6 3h7M9.5 3 7 13M4 13h5M11.5 10.5l3 3M14.5 10.5l-3 3" />
+              <Glyph d={GLYPHS.clear} />
             </Button>
           )}
 
@@ -303,10 +340,10 @@ export function EditorToolbar({
             </Button>
           )}
 
-          {surface && (
+          {surface && !hidden.has("indent") && (
             <>
               <Button label="Decrease indent" disabled={disabled} onClick={surface.outdent}>
-                <Glyph d="M7 4h7M7 8h7M7 12h7M4.5 6 2.5 8l2 2" />
+                <Glyph d={GLYPHS.outdent} />
               </Button>
               <Button
                 label="Increase indent"
@@ -314,7 +351,7 @@ export function EditorToolbar({
                 disabled={disabled}
                 onClick={surface.indent}
               >
-                <Glyph d="M7 4h7M7 8h7M7 12h7M2.5 6l2 2-2 2" />
+                <Glyph d={GLYPHS.indent} />
               </Button>
             </>
           )}
@@ -387,7 +424,7 @@ export function EditorToolbar({
               which is what you want of the control holding everything the
               ribbon had no room for. */}
           {overflow.length > 0 && (
-            <OverflowMenu actions={overflow} onRun={onRun} disabled={disabled} />
+            <OverflowMenu actions={overflow} onRun={runOverflow} disabled={disabled} />
           )}
           {status?.busy && (
             <span className="text-[12px] text-[var(--fl-muted)]" role="status">
@@ -442,6 +479,53 @@ export function EditorToolbar({
       )}
     </div>
   );
+}
+
+const GLYPHS = {
+  redo: "M13 8H5.5a3 3 0 1 0 0 6H9M13 8l-3-3M13 8l-3 3",
+  clear: "M6 3h7M9.5 3 7 13M4 13h5M11.5 10.5l3 3M14.5 10.5l-3 3",
+  outdent: "M7 4h7M7 8h7M7 12h7M4.5 6 2.5 8l2 2",
+  indent: "M7 4h7M7 8h7M7 12h7M2.5 6l2 2-2 2",
+};
+
+const MARK_IDS: Record<FormatMark, string> = {
+  bold: "bold",
+  italic: "italic",
+  underline: "underline",
+  strike: "strike",
+  code: "inline-code",
+  highlight: "highlight",
+};
+
+/** The bar's own buttons, as rows for More when there is no room for them. */
+function surfaceTools(surface: ToolbarSurface): { action: InsertAction; run: () => void }[] {
+  const tool = (
+    id: string,
+    label: string,
+    hint: string,
+    icon: React.ReactNode,
+    run: () => void,
+  ) => ({
+    action: { id, label, hint, icon },
+    run,
+  });
+  return [
+    ...MARKS.map((item) =>
+      tool(MARK_IDS[item.mark], item.label, item.hint, item.render, () =>
+        surface.toggleMark(item.mark),
+      ),
+    ),
+    tool("indent", "Increase indent", "Tab", <Glyph d={GLYPHS.indent} />, surface.indent),
+    tool("outdent", "Decrease indent", "⇧Tab", <Glyph d={GLYPHS.outdent} />, surface.outdent),
+    tool("redo", "Redo", "⌘⇧Z", <Glyph d={GLYPHS.redo} />, surface.redo),
+    tool(
+      "clear",
+      "Clear formatting",
+      "Back to plain text",
+      <Glyph d={GLYPHS.clear} />,
+      surface.clearFormatting,
+    ),
+  ];
 }
 
 /** Ids the paragraph-style dropdown owns, so they are not repeated as buttons. */
@@ -521,7 +605,7 @@ export function buildRows(actions: InsertAction[], recents: string[], query: str
 
 /** Keeps the keyboard's row on screen as it moves past either edge. */
 function scrollIntoView(node: HTMLButtonElement | null) {
-  node?.scrollIntoView({ block: "nearest" });
+  node?.scrollIntoView?.({ block: "nearest" });
 }
 
 function OverflowMenu({
@@ -653,6 +737,7 @@ function OverflowMenu({
 
       {open && (
         <div
+          data-popup=""
           style={{ maxHeight }}
           // Anchored to the button's right edge, not its left: this button is
           // pinned at the end of the toolbar, so a menu opening rightwards
@@ -713,7 +798,7 @@ function OverflowMenu({
             {rows.map((row, index) => (
               <React.Fragment key={row.action.id}>
                 {row.heading && (
-                  <p className="px-2 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-wide text-[var(--fl-muted)]">
+                  <p className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--fl-muted)]">
                     {row.heading}
                   </p>
                 )}
@@ -784,8 +869,8 @@ function Button({
       // command in the wrong place, or to nothing at all.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className={`flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)] disabled:pointer-events-none disabled:opacity-40 ${
-        wide ? "px-2.5" : "w-8"
+      className={`flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg text-[var(--fl-muted)] transition-colors pointer-coarse:h-11 hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)] disabled:pointer-events-none disabled:opacity-40 ${
+        wide ? "px-2.5" : "w-8 pointer-coarse:w-11"
       } ${pressed ? "bg-[var(--fl-elevated)] text-[var(--fl-text)]" : ""}`}
     >
       {children}

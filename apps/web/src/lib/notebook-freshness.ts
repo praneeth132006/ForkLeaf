@@ -48,6 +48,8 @@ export interface StaleNote {
 export interface Survey {
   /** Only the notes with something to say. A clean note is not a row. */
   notes: StaleNote[];
+  /** Notes showing pictures that a screen reader cannot say anything about. */
+  undescribed: { path: string; title: string; pictures: string[] }[];
   /** How many notes were read to decide that. */
   scanned: number;
   counts: {
@@ -67,6 +69,27 @@ export interface SurveySource {
 }
 
 const titleOf = (note: SurveySource) => deriveTitle(note.content, note.frontmatterTitle, note.path);
+
+/** Pictures in a note with nothing written for someone who cannot see them. */
+export function undescribedPictures(content: string): string[] {
+  const prose = content.replace(/^(`{3,}|~{3,})[\s\S]*?^\1/gm, "").replace(/`[^`\n]*`/g, "");
+  const names: string[] = [];
+  for (const [, target] of prose.matchAll(/!\[\s*\]\(<?([^)\s>]+)/g)) names.push(target!);
+  for (const [, target, alias] of prose.matchAll(
+    /!\[\[([^\]|]+\.(?:png|jpe?g|gif|webp|svg|avif))(?:\|([^\]]*))?\]\]/gi,
+  )) {
+    // `|300` is a width, not a description.
+    if (!alias || /^\d+(x\d+)?$/.test(alias.trim())) names.push(target!);
+  }
+  return names.map((target) => {
+    const name = target.split(/[?#]/)[0]!.split("/").pop() || target;
+    try {
+      return decodeURIComponent(name);
+    } catch {
+      return name;
+    }
+  });
+}
 
 /** How much a note's worst problem is worth, for ordering the list. */
 function weightOf(note: StaleNote): number {
@@ -153,6 +176,13 @@ export function surveyNotebook(
 
   return {
     notes: found,
+    undescribed: notes
+      .map((note) => ({
+        path: note.path,
+        title: titleOf(note),
+        pictures: undescribedPictures(note.content),
+      }))
+      .filter((note) => note.pictures.length > 0),
     scanned: notes.length,
     counts: {
       missingFiles: found.filter((note) => note.missingFiles.length > 0).length,

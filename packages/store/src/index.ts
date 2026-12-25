@@ -10,6 +10,7 @@ export { refreshTree } from "./refresh-tree";
 export { coalesce, describeChanges, changeId, type CoalesceInput } from "./queue";
 export {
   SyncEngine,
+  acrossTabs,
   plainly,
   codeOf,
   remedyFor,
@@ -27,10 +28,11 @@ export {
   type LocalDatabaseStatus,
   type OpenedLocalDatabase,
 } from "./idb-db";
-export { NoteRepository, type NoteRepositoryOptions } from "./note-repository";
+export { NoteRepository, PathTakenError, type NoteRepositoryOptions } from "./note-repository";
 export {
   SearchIndex,
   tokenize,
+  foldText,
   parseQuery,
   bestSnippet,
   highlightRanges,
@@ -40,3 +42,5 @@ export {
   type SearchSnippet,
 } from "./search-index";
 export { MeaningIndex, type MeaningDoc, type MeaningHit } from "./meaning-index";
+export { KEEP_DELETED_DAYS, type DeletedContent, type DeletedItem } from "./recently-deleted";
+export { TabChannel, tabChannel, type TabMessage } from "./tab-channel";

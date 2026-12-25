@@ -2,6 +2,7 @@
 
 import type { ImageResolver } from "@forkleaf/exporter";
 import type { Workspace } from "@forkleaf/types";
+import { remoteHost, waitingPicture } from "@/lib/remote-pictures";
 import { MISSING_IMAGE_SRC, resolveImageSrc } from "@/lib/assets";
 
 /**
@@ -56,8 +57,11 @@ export function exportImageResolver(
   workspace: Workspace | null,
   notePath: string | null,
   assetUrls: Readonly<Record<string, string>>,
+  /** False leaves pictures on other sites out of the file. */
+  remote = true,
 ): ImageResolver {
   return async (src: string) => {
+    if (src && !remote && remoteHost(src)) return waitingPicture(src);
     if (!src || !needsInlining(src)) return null;
 
     // The same resolution the editor uses, so an image that renders on screen

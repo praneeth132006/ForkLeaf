@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { GitHubClient, buildTree } from "./client";
+import { GitHubClient, buildTree, type FileChange } from "./client";
 import { GitHubError } from "./errors";
 import { encodeBase64, decodeBase64 } from "./base64";
 import type { RepoRef } from "@forkleaf/types";
@@ -195,6 +195,45 @@ describe("commitChanges", () => {
 
     const ref = calls.find((c) => c.method === "PATCH")?.body as { force: boolean };
     expect(ref.force).toBe(true);
+  });
+
+  it("still calls a note new after more was written in it", async () => {
+    const { calls, fetchImpl } = fakeGitHub({
+      "GET /repos/octo/notes/git/commits/head-sha": {
+        sha: "head-sha",
+        tree: { sha: "head-tree" },
+        parents: [{ sha: "parent-sha" }],
+        message: "forkleaf: create a.md",
+        committer: { date: new Date().toISOString() },
+      },
+    });
+    const client = new GitHubClient({ token: "t", fetch: fetchImpl });
+    const change = { op: "upsert", path: "a.md", content: "x" } as const;
+    await client.commitChanges(repo, [change], { message: "update a.md", squashWindowMs: 60_000 });
+    const commit = calls.find((c) => c.url.endsWith("/git/commits") && c.method === "POST");
+    expect((commit?.body as { message: string }).message).toBe("forkleaf: create a.md");
+  });
+
+  it.each([
+    ["update b.md", { op: "upsert", path: "a.md", content: "x" }],
+    ["update a.md", { op: "delete", path: "a.md" }],
+    ["update a.md", { op: "rename", path: "a.md", toPath: "b.md", content: "x" }],
+    ["rename a.md to b.md", { op: "upsert", path: "b.md", content: "x" }],
+    ["update 2 notes, delete 1", { op: "upsert", path: "b.md", content: "x" }],
+  ] as [string, FileChange][])("keeps %s apart from the next change", async (message, change) => {
+    const { fetchImpl } = fakeGitHub({
+      "GET /repos/octo/notes/git/commits/head-sha": {
+        sha: "head-sha",
+        tree: { sha: "head-tree" },
+        parents: [{ sha: "parent-sha" }],
+        message: `forkleaf: ${message}`,
+        committer: { date: new Date().toISOString() },
+      },
+    });
+    const client = new GitHubClient({ token: "t", fetch: fetchImpl });
+
+    const options = { message: "update a.md", squashWindowMs: 60_000 };
+    expect((await client.commitChanges(repo, [change], options)).squashed).toBe(false);
   });
 
   it("does not squash a commit older than the window", async () => {
@@ -1006,6 +1045,33 @@ describe("listTreeSince", () => {
     );
     expect(answer).toEqual({ version: "head-sha", unchanged: true });
     expect(calls.some((call) => call.url.includes("git/trees"))).toBe(false);
+  });
+
+  it("says so when the repository answers to another name now", async () => {
+    const url = "https://api.github.com/repos/octo/renamed/git";
+    const ask = (known: string | null, routes: Record<string, unknown>) =>
+      new GitHubClient({ token: "t", fetch: fakeGitHub(routes).fetchImpl }).listTreeSince(
+        repo,
+        known,
+      );
+    const renamed = { owner: "octo", repo: "renamed" };
+
+    expect(
+      await ask(null, {
+        "GET /repos/octo/notes/git/trees/heads%2Fmain?recursive=1": {
+          ...listing("head-sha"),
+          url: `${url}/trees/head-sha`,
+        },
+      }),
+    ).toMatchObject({ version: "head-sha", renamed });
+    expect(
+      await ask("head-sha", {
+        "GET /repos/octo/notes/git/ref/heads/main": {
+          url: `${url}/refs/heads/main`,
+          object: { sha: "head-sha" },
+        },
+      }),
+    ).toEqual({ version: "head-sha", unchanged: true, renamed });
   });
 
   it("lists the new head when it has", async () => {

@@ -137,11 +137,11 @@ describe("CanvasDialog", () => {
   it("writes in a selected card with Enter or the Edit button", async () => {
     open();
     const card = (await screen.findByText("First idea")).closest("[data-node-id]")!;
-    const edit = screen.getByRole("button", { name: "Edit" }) as HTMLButtonElement;
-    expect(edit.disabled).toBe(true);
+    // What acts on a selection is only there while something is selected.
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
 
     fireEvent.pointerDown(card);
-    expect(edit.disabled).toBe(false);
+    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
     fireEvent.keyDown(card, { key: "Enter" });
     expect(await screen.findByLabelText("Card text")).toBeTruthy();
   });
@@ -155,5 +155,21 @@ describe("CanvasDialog", () => {
     fireEvent.pointerDown(viewport);
     expect(await screen.findByLabelText("Card text")).toBeTruthy();
     expect(document.querySelectorAll("[data-node-id]")).toHaveLength(3);
+  });
+
+  it("joins two cards without dragging", async () => {
+    const { props } = open();
+    const card = (await screen.findByText("First idea")).closest("[data-node-id]")!;
+    // Already joined to the only other card, so there is nothing to offer.
+    fireEvent.pointerDown(card);
+    fireEvent.pointerUp(card);
+    expect(screen.getByLabelText("Connect to").querySelectorAll("option")).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add card" }));
+    fireEvent.change(screen.getByLabelText("Card text"), { target: { value: "Second idea" } });
+    fireEvent.blur(screen.getByLabelText("Card text"));
+    fireEvent.change(screen.getByLabelText("Connect to"), { target: { value: "a" } });
+    await waitFor(() => expect(props.save).toHaveBeenCalled(), { timeout: 2000 });
+    await waitFor(() => expect(lastSaved(props.save).edges).toHaveLength(2), { timeout: 2000 });
   });
 });

@@ -138,7 +138,11 @@ export function ProfilePanel({ user, githubAvailable }: ProfilePanelProps) {
           notes: summaries.reduce((total, summary) => total + summary.notes, 0),
           words: summaries.reduce((total, summary) => total + summary.words, 0),
           diagrams: summaries.reduce((total, summary) => total + summary.diagrams, 0),
-          pending: queue.length,
+          pending: summaries.reduce(
+            (total, summary) =>
+              total + (summary.workspace.isLocal ? summary.notes : summary.pending),
+            0,
+          ),
           defaultViewMode: (await database.getMeta<EditorViewMode>("defaultViewMode")) ?? "wysiwyg",
         });
       } catch {
@@ -272,12 +276,12 @@ export function ProfilePanel({ user, githubAvailable }: ProfilePanelProps) {
             <Stat label="Words" value={library?.words} />
             <Stat label="Diagrams" value={library?.diagrams} />
             <Stat
-              label="Waiting to push"
+              label="Not backed up"
               value={library?.pending}
               hint={
                 library && library.pending > 0
-                  ? "Saved here, not yet on GitHub"
-                  : "Everything is pushed"
+                  ? "Saved on this device only"
+                  : "Everything is on GitHub"
               }
             />
           </div>
@@ -320,7 +324,7 @@ export function ProfilePanel({ user, githubAvailable }: ProfilePanelProps) {
                     <Pair label="Sync" value={SYNC_LABELS[summary.syncMode]} />
                   )}
                   {summary.pending > 0 && (
-                    <Pair label="Unpushed" value={`${summary.pending} change(s)`} />
+                    <Pair label="Not backed up" value={`${summary.pending} change(s)`} />
                   )}
                   {summary.lastEditedAt && (
                     <Pair label="Last edited" value={formatDate(summary.lastEditedAt)} />

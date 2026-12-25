@@ -93,6 +93,8 @@ describe("the course bridge", () => {
         note("chem/water.md", "H2O :: water", "Water"),
       ]),
       openNote: vi.fn(),
+      createFolder: async (name: string) => name,
+      addLesson: vi.fn(),
       currentFolder: () => "bio",
     };
     const { result } = renderHook(() => useCourseBridge(store));

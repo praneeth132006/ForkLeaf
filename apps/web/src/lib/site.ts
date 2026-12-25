@@ -24,7 +24,7 @@ export const SITE_TAGLINE = "Markdown notes stored in your own GitHub repository
 
 /** The one-paragraph description used wherever a page does not have its own. */
 export const SITE_DESCRIPTION =
-  "A free, open-source, local-first Markdown workspace whose storage is a GitHub repository you own. Wikilinks, backlinks, offline editing, a visual Mermaid diagram studio and real git history — over plain .md files, with no lock-in.";
+  "Free Markdown notes that work offline, with no account. Back them up to a GitHub repository you own, with links, diagrams, flashcards and full history.";
 
 /** An absolute URL on the public site. */
 export function siteUrl(path = "/"): string {

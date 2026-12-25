@@ -1,6 +1,7 @@
 "use client";
 
 import posthog from "posthog-js";
+import { analyticsAllowed } from "@/lib/analytics-consent";
 import { scrubEvent } from "@/lib/analytics-privacy";
 
 /**
@@ -40,7 +41,7 @@ let started = false;
  * analytics default that reads them.
  */
 export function startPostHog(): void {
-  if (started || typeof window === "undefined") return;
+  if (started || !analyticsAllowed()) return;
 
   const key =
     process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim() ||
@@ -51,10 +52,14 @@ export function startPostHog(): void {
     posthog.init(key, {
       api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST || DEFAULT_HOST,
       autocapture: false,
-      capture_dead_clicks: false,
       capture_pageview: false,
       capture_pageleave: true,
       disable_session_recording: true,
+      // Both are switched on from PostHog's side unless refused here, and each
+      // loads a script of its own.
+      disable_surveys: true,
+      capture_dead_clicks: false,
+      respect_dnt: true,
       // Masks anything that does get captured by a future default we did not
       // anticipate. Belt and braces, deliberately.
       mask_all_text: true,
@@ -79,7 +84,7 @@ export function postHogReady(): boolean {
 /** Sends one event, if PostHog is configured. */
 export function postHogCapture(event: string, properties?: Record<string, unknown>): void {
   startPostHog();
-  if (!started) return;
+  if (!started || !analyticsAllowed()) return;
   try {
     // Firebase and PostHog use different reserved names for page views.
     posthog.capture(event === "page_view" ? "$pageview" : event, properties);
@@ -96,12 +101,22 @@ export function postHogCapture(event: string, properties?: Record<string, unknow
  */
 export function postHogIdentify(login: string): void {
   startPostHog();
-  if (!started || !login) return;
+  if (!started || !login || !analyticsAllowed()) return;
   try {
     posthog.identify(login);
   } catch {
     // Identity is best-effort, just like event capture.
   }
+}
+
+/** Follows a change of mind: stops sending at once, or starts again. */
+export function postHogConsentChanged(): void {
+  if (!analyticsAllowed()) {
+    if (started) posthog.opt_out_capturing();
+    return;
+  }
+  if (started) posthog.opt_in_capturing({ captureEventName: false });
+  else startPostHog();
 }
 
 /** Forgets the person on sign-out, so the next session is not attributed to them. */

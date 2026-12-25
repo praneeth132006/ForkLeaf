@@ -8,6 +8,7 @@ import {
   formatSchedule,
   parseSchedule,
   review,
+  wantsClozes,
   type CardState,
   type Schedule,
 } from "@/lib/flashcards";
@@ -22,7 +23,7 @@ import { isBookNote, quotesIn } from "@/lib/book-quotes";
  *
  * Highlighting a paper or saving a quote is the easy half; the passage is then
  * never seen again. So every highlight in a PDF's `.highlights.md`, every quote
- * saved from the web, and every `==highlight==` on a saved page is a passage,
+ * saved from the web, and every `==highlight==` in a note is a passage,
  * and passages share the flashcard schedule in `reviews/flashcards.md` —
  * one file, one history, synced like everything else. Nothing is asked of a
  * passage; you reread it and say whether to see it again soon, later, or never.
@@ -85,7 +86,10 @@ export function passagesIn(source: PassageSource): ReadingPassage[] {
     return found;
   }
 
-  if (source.frontmatter.type === "page" || typeof source.frontmatter.url === "string") {
+  // In a note tagged for flashcards a highlight is a blank to fill in, and
+  // already comes back as one.
+  const saved = source.frontmatter.type === "page" || typeof source.frontmatter.url === "string";
+  if (saved || !wantsClozes(source.frontmatter, source.content)) {
     for (const match of source.content.matchAll(MARK)) add(match[1]!, site, source.title);
   }
   return found;

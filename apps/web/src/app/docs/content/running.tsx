@@ -46,7 +46,7 @@ export function Troubleshooting() {
       </Def>
 
       <H2 id="sync">Syncing</H2>
-      <Def term="Stuck on “Saved locally · N to push”">
+      <Def term="Stuck on “Saved on this device · backing up N”">
         Click it to force a push. If it stays, look at the right of the status bar for the actual
         error. Nothing is lost — the changes are on your device.
       </Def>

@@ -1,3 +1,4 @@
+import { splitSentences } from "@forkleaf/markdown-engine";
 import { plainText } from "@/lib/mind";
 import { stem } from "@/lib/ask";
 
@@ -190,6 +191,18 @@ interface Sentence {
 }
 
 const MIN_CORE = 3;
+/** "The server is safe": too little to compare loosely, enough to compare exactly. */
+const MIN_SHORT = 2;
+
+/** What a sentence is about, with the words that have opposites. */
+const subjectOf = (sentence: Sentence) => new Set([...sentence.core, ...sentence.polar]);
+
+/** The day a log entry begins with, which is when it was said and not what. */
+const MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?";
+const DATED = new RegExp(
+  `^\\W?(?:on\\s+)?(?:\\d{4}-\\d{2}-\\d{2}(?:[ T]\\d{2}:\\d{2})?|\\d{1,2}[./]\\d{1,2}(?:[./]\\d{2,4})?|\\d{1,2} ${MONTH}(?: \\d{4})?|${MONTH} \\d{1,2}(?:,? \\d{4})?)\\W*\\s`,
+  "i",
+);
 
 function normaliseNumber(raw: string): string {
   return raw.replace(/[−]/g, "-").replace(/,/g, "");
@@ -220,19 +233,20 @@ export function sentencesOf(source: ContradictionSource): Sentence[] {
     if (line.includes("::")) continue;
 
     const prose = plainText(line.replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, ""));
-    for (const raw of prose.split(/(?<=[.!?])\s+(?=[\p{Lu}\d"“])/u)) {
+    for (const raw of splitSentences(prose)) {
       const text = raw.trim();
       if (text.length < 12) continue;
       const sentence = describe(source, index + 1, text);
-      if (sentence.core.size >= MIN_CORE) sentences.push(sentence);
+      if (subjectOf(sentence).size >= MIN_SHORT) sentences.push(sentence);
     }
   }
   return sentences;
 }
 
 function describe(source: ContradictionSource, line: number, text: string): Sentence {
-  const numbersRaw = text.match(NUMBER) ?? [];
-  const withoutNumbers = text.replace(NUMBER, " ");
+  const said = text.replace(DATED, "");
+  const numbersRaw = said.match(NUMBER) ?? [];
+  const withoutNumbers = said.replace(NUMBER, " ");
   const words = (withoutNumbers.match(WORD) ?? []).map((word) =>
     word.toLowerCase().replace(/’/g, "'"),
   );
@@ -300,7 +314,10 @@ function judge(
     })
   | null {
   if (a.text === b.text) return null;
-  const overlap = jaccard(a.core, b.core);
+  const short = Math.min(a.core.size, b.core.size) < MIN_CORE;
+  const overlap = short ? jaccard(subjectOf(a), subjectOf(b)) : jaccard(a.core, b.core);
+  // With so few words, only the same sentence with a "not" in it says anything.
+  if (short && (overlap < 1 || a.negations.length === b.negations.length)) return null;
 
   // The same claim with a different figure: a date, a count, a price.
   if (
@@ -375,7 +392,7 @@ export function findContradictions(
   // thousands of sentences is not a million comparisons.
   const byWord = new Map<string, number[]>();
   sentences.forEach((sentence, index) => {
-    for (const word of sentence.core) {
+    for (const word of subjectOf(sentence)) {
       const list = byWord.get(word);
       if (list) list.push(index);
       else byWord.set(word, [index]);
@@ -387,7 +404,8 @@ export function findContradictions(
 
   sentences.forEach((sentence, i) => {
     const candidates = new Map<number, number>();
-    for (const word of sentence.core) {
+    const subject = subjectOf(sentence);
+    for (const word of subject) {
       const list = byWord.get(word)!;
       // A word in a fifth of all sentences says nothing about which pair match.
       if (list.length > Math.max(50, sentences.length / 5)) continue;
@@ -395,7 +413,7 @@ export function findContradictions(
     }
 
     for (const [j, shared] of candidates) {
-      if (shared < MIN_CORE) continue;
+      if (shared < Math.min(MIN_CORE, subject.size)) continue;
       const other = sentences[j]!;
       const verdict = judge(sentence, other);
       if (!verdict) continue;

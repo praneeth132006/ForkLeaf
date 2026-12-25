@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { ACTIVE_COOKIE } from "@/lib/session-cookies";
 import { THEME_INIT_HASH } from "@/lib/theme-script-hash";
 
 /**
@@ -42,11 +43,12 @@ import { THEME_INIT_HASH } from "@/lib/theme-script-hash";
  * These are the screens built out of the user's own repositories: the editor,
  * which injects rendered markdown and diagram SVG as HTML; the dashboard,
  * which builds an index out of every note in them; the pop-out diagram
- * window, which is the editor's diagram studio in a tab of its own; and the
+ * window, which is the editor's diagram studio in a tab of its own; a note
+ * read from a link, which anybody may have written; and the
  * pull-request diagram review, which injects SVG built from a repository
  * anyone may have opened a request against.
  */
-const NONCED_ROUTES = ["/editor", "/dashboard", "/diagram", "/diagram-diff", "/reader"];
+const NONCED_ROUTES = ["/editor", "/dashboard", "/diagram", "/diagram-diff", "/reader", "/read"];
 
 /** Methods that can change something. Everything else is a read. */
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -62,6 +64,18 @@ export function proxy(request: NextRequest): NextResponse {
   }
 
   const path = request.nextUrl.pathname;
+  // Somebody already signed in wants their notes, not the pitch. `?home=1`
+  // still shows it, and a sign-in that failed has something to say there.
+  const query = request.nextUrl.searchParams;
+  if (
+    path === "/" &&
+    request.cookies.has(ACTIVE_COOKIE) &&
+    !query.has("error") &&
+    query.get("home") !== "1"
+  ) {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
+  }
+
   const nonced = NONCED_ROUTES.some((route) => path === route || path.startsWith(`${route}/`));
   const nonce = nonced ? Buffer.from(crypto.randomUUID()).toString("base64") : null;
 

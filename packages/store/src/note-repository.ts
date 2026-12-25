@@ -10,13 +10,17 @@ import {
   parseDocument,
   serializeDocument,
   deriveTitle,
+  extname,
   joinPath,
   slugifyFilename,
   uniquePath,
   rewriteRelativeLinks,
+  retargetLinks,
+  aliasesOf,
   referencedPaths,
 } from "@forkleaf/markdown-engine";
 import type { LocalDatabase, RemoteGateway, TreeRecord } from "./ports";
+import { RecentlyDeleted } from "./recently-deleted";
 import { refreshTree } from "./refresh-tree";
 import type { SyncEngine } from "./sync-engine";
 
@@ -34,6 +38,10 @@ export interface NoteRepositoryOptions {
    * Returns null in local mode, where there is no account to name.
    */
   author?: () => string | null;
+  /**
+   * Called when a save found words written elsewhere, and where they are kept.
+   */
+  onKeptCopy?: (path: string, copyPath: string) => void;
 }
 
 /**
@@ -70,12 +78,86 @@ function frontmatterTimestamp(frontmatter: NoteFrontmatter): string | null {
 /** Markdown carries front matter; every other text file is kept exactly as written. */
 const isMarkdownPath = (path: string) => /\.(md|mdx|markdown)$/i.test(path);
 
+/** A file on GitHub as the note it is here. */
+function noteFromFile(
+  workspaceId: string,
+  path: string,
+  file: { content: string; sha: string },
+  local?: Note,
+): Note {
+  // Only markdown has front matter. A `---` line in a canvas or any other
+  // file is part of the file.
+  const parsed = isMarkdownPath(path)
+    ? parseDocument(file.content)
+    : { content: file.content, frontmatter: {} as NoteFrontmatter };
+  return {
+    id: noteId(workspaceId, path),
+    workspaceId,
+    path,
+    content: parsed.content,
+    frontmatter: parsed.frontmatter,
+    baseSha: file.sha,
+    // A read must not look like an edit. Any edit made here is still the
+    // most recent one we know of; failing that, the note's own
+    // frontmatter may say when it was written; failing that we genuinely
+    // do not know, and `null` says so instead of inventing "just now".
+    updatedAt: local?.updatedAt ?? frontmatterTimestamp(parsed.frontmatter),
+    dirty: false,
+    ...(local?.viewMode ? { viewMode: local.viewMode } : {}),
+  };
+}
+
+/** The most notes, and roughly the most text, one request brings. */
+const BATCH_NOTES = 40;
+const BATCH_BYTES = 400_000;
+/** GitHub cuts longer files short when many are asked for at once. */
+const LARGEST_KEPT = 500_000;
+/** Notes that changed elsewhere are read one by one, so only so many at a time. */
+const MAX_REREAD = 50;
+
+interface RemoteFile {
+  path: string;
+  sha: string;
+  size: number;
+}
+
+/** The notes and canvases of a tree that GitHub has. */
+function readableFiles(tree: readonly TreeNode[]): RemoteFile[] {
+  return tree.flatMap((node) => {
+    if (node.children) return readableFiles(node.children);
+    const { path, sha, size = 0 } = node;
+    if (!sha || size > LARGEST_KEPT) return [];
+    return isMarkdownPath(path) || /\.canvas$/i.test(path) ? [{ path, sha, size }] : [];
+  });
+}
+
+function batches(files: readonly RemoteFile[]): RemoteFile[][] {
+  const all: RemoteFile[][] = [];
+  let bytes = 0;
+  for (const file of files) {
+    const last = all.at(-1);
+    if (!last || last.length >= BATCH_NOTES || bytes + file.size > BATCH_BYTES) {
+      all.push([file]);
+      bytes = file.size;
+    } else {
+      last.push(file);
+      bytes += file.size;
+    }
+  }
+  return all;
+}
+
+/** How many notes' last written text to remember. More than can be open. */
+const MAX_REMEMBERED = 50;
+
 export class NoteRepository {
   private readonly db: LocalDatabase;
   private readonly gateway: RemoteGateway;
   private readonly sync: SyncEngine;
   private readonly now: () => Date;
   private readonly author: () => string | null;
+  /** Tree SHAs already compared, so a tree that lags behind is not re-read for. */
+  private readonly compared = new Map<string, string>();
   /**
    * The last tree of each workspace, as GitHub described it.
    *
@@ -84,6 +166,10 @@ export class NoteRepository {
    * once rather than on every check for news.
    */
   private readonly trees = new Map<string, TreeRecord>();
+  /** The last text this tab wrote for each note, to tell its own writes apart. */
+  private readonly written = new Map<string, string>();
+  /** Saves under way, by note, so two of the same note never overlap. */
+  private readonly saving = new Map<string, Promise<unknown>>();
 
   constructor(options: NoteRepositoryOptions) {
     this.db = options.db;
@@ -91,6 +177,57 @@ export class NoteRepository {
     this.sync = options.sync;
     this.now = options.now ?? (() => new Date());
     this.author = options.author ?? (() => null);
+    this.bin = new RecentlyDeleted(this.db, this.now);
+    this.onKeptCopy = options.onKeptCopy ?? (() => undefined);
+  }
+
+  /** What was deleted here lately, and can still be put back. */
+  readonly bin: RecentlyDeleted;
+  private readonly onKeptCopy: (path: string, copyPath: string) => void;
+
+  /** True while a save of this note has not reached storage yet. */
+  isSaving(id: string): boolean {
+    return this.saving.has(id);
+  }
+
+  /** Runs saves of one note in the order they were asked for. */
+  private async inTurn<T>(id: string, work: () => Promise<T>): Promise<T> {
+    const turn = (this.saving.get(id) ?? Promise.resolve()).then(work, work);
+    this.saving.set(id, turn);
+    try {
+      return await turn;
+    } finally {
+      if (this.saving.get(id) === turn) this.saving.delete(id);
+    }
+  }
+
+  /**
+   * Keeps a version of a note this tab never saw, as a note of its own.
+   *
+   * Two tabs with the same note open normally show each other's typing as it
+   * is saved. When they type in the same instant, or the browser cannot pass
+   * messages between tabs, the save about to happen would replace words nobody
+   * here has read — so those are put beside it first.
+   */
+  private async keepOtherVersion(stored: Note): Promise<void> {
+    const extension = extname(stored.path);
+    const stem = stored.path.slice(0, stored.path.length - extension.length);
+    const path = uniquePath(
+      `${stem} (other tab)${extension}`,
+      await this.storedPaths(stored.workspaceId),
+    );
+    const copy: Note = {
+      ...stored,
+      id: noteId(stored.workspaceId, path),
+      path,
+      baseSha: null,
+      dirty: true,
+    };
+    await this.sync.recordUpsert(
+      copy,
+      isMarkdownPath(path) ? serializeDocument(copy.content, copy.frontmatter) : copy.content,
+    );
+    this.onKeptCopy(stored.path, path);
   }
 
   /**
@@ -130,6 +267,7 @@ export class NoteRepository {
     // Only disconnects locally. The GitHub repository is never touched —
     // deleting somebody's repo is not a thing this app should ever do.
     await this.db.deleteWorkspace(id);
+    await this.bin.forgetAll(id);
     this.trees.delete(id);
   }
 
@@ -246,6 +384,74 @@ export class NoteRepository {
     return (await this.db.getNote(noteId(workspaceId, path))) ?? null;
   }
 
+  /**
+   * Brings the notes nobody has opened here onto this device.
+   *
+   * Search, links, tasks and the study tools read what is stored, so on a new
+   * device they knew only the notes that happened to have been opened there.
+   * Answers with how many notes were added or brought up to date.
+   *
+   * Never touches a note with unsent edits, or one `busy` says is on screen:
+   * a newer text stored under an open note would be based on, and then
+   * replaced by, what is typed into the older one.
+   */
+  async keepNotebook(
+    workspaceId: string,
+    tree: readonly TreeNode[],
+    options: {
+      busy?: (path: string) => boolean;
+      signal?: AbortSignal;
+      onProgress?: (here: number, total: number) => void;
+    } = {},
+  ): Promise<number> {
+    const { busy = () => false, signal, onProgress } = options;
+    const files = readableFiles(tree);
+    const stored = new Map((await this.db.listNotes(workspaceId)).map((note) => [note.path, note]));
+    const absent = files.filter((file) => !stored.has(file.path));
+    let here = files.length - absent.length;
+    let changed = 0;
+    onProgress?.(here, files.length);
+
+    if (this.gateway.readBlobs) {
+      for (const batch of batches(absent)) {
+        if (signal?.aborted) return changed;
+        const texts = await this.gateway.readBlobs(
+          workspaceId,
+          batch.map((file) => file.sha),
+        );
+        for (const { path, sha } of batch) {
+          const text = texts[sha];
+          if (text === undefined || signal?.aborted) continue;
+          const id = noteId(workspaceId, path);
+          await this.inTurn(id, async () => {
+            // Opened, written or deleted while this was on its way.
+            if (busy(path) || (await this.db.getNote(id))) return;
+            await this.db.putNote(noteFromFile(workspaceId, path, { content: text, sha }));
+            changed += 1;
+          });
+          here += 1;
+        }
+        onProgress?.(here, files.length);
+      }
+    }
+
+    // Changed elsewhere since. The tree may be older than what is stored here,
+    // so these ask for the file as it is now and not for the tree's SHA.
+    const stale = files.filter(({ path, sha }) => {
+      const note = stored.get(path);
+      return note && !note.dirty && note.baseSha !== sha && this.compared.get(note.id) !== sha;
+    });
+    for (const { path, sha } of stale.slice(0, MAX_REREAD)) {
+      if (signal?.aborted) return changed;
+      if (busy(path)) continue;
+      const id = noteId(workspaceId, path);
+      const note = await this.openNote(workspaceId, path);
+      this.compared.set(id, sha);
+      if (note.baseSha !== stored.get(path)!.baseSha) changed += 1;
+    }
+    return changed;
+  }
+
   /** Opens a note, preferring unpushed local edits over the remote copy. */
   async openNote(workspaceId: string, path: string): Promise<Note> {
     const id = noteId(workspaceId, path);
@@ -263,26 +469,7 @@ export class NoteRepository {
         const current = await this.db.getNote(id);
         if (current && (current.dirty || current.baseSha !== local?.baseSha)) return current;
 
-        // Only markdown has front matter. A `---` line in a canvas or any other
-        // file is part of the file.
-        const parsed = isMarkdownPath(path)
-          ? parseDocument(remote.content)
-          : { content: remote.content, frontmatter: {} as NoteFrontmatter };
-        const note: Note = {
-          id,
-          workspaceId,
-          path,
-          content: parsed.content,
-          frontmatter: parsed.frontmatter,
-          baseSha: remote.sha,
-          // A read must not look like an edit. Any edit made here is still the
-          // most recent one we know of; failing that, the note's own
-          // frontmatter may say when it was written; failing that we genuinely
-          // do not know, and `null` says so instead of inventing "just now".
-          updatedAt: local?.updatedAt ?? frontmatterTimestamp(parsed.frontmatter),
-          dirty: false,
-          ...(local?.viewMode ? { viewMode: local.viewMode } : {}),
-        };
+        const note = noteFromFile(workspaceId, path, remote, local);
         await this.db.putNote(note);
         return note;
       }
@@ -296,7 +483,16 @@ export class NoteRepository {
   }
 
   /** Saves an edit locally and queues it for GitHub. Returns immediately. */
-  async saveNote(note: Note, content: string, frontmatter?: NoteFrontmatter): Promise<Note> {
+  saveNote(note: Note, content: string, frontmatter?: NoteFrontmatter): Promise<Note> {
+    const id = noteId(note.workspaceId, note.path);
+    return this.inTurn(id, () => this.writeNote(note, content, frontmatter));
+  }
+
+  private async writeNote(
+    note: Note,
+    content: string,
+    frontmatter?: NoteFrontmatter,
+  ): Promise<Note> {
     // A canvas, or any file that is not markdown, is saved exactly as written:
     // provenance stamped at the top of a JSON file is a broken file.
     const markdown = isMarkdownPath(note.path);
@@ -307,8 +503,24 @@ export class NoteRepository {
     // Overwriting the database with the UI's stale baseSha causes the next
     // sync to falsely detect a conflict. Read the current baseSha from the
     // store first.
-    const current = await this.db.getNote(`${note.workspaceId}::${note.path}`);
+    const id = noteId(note.workspaceId, note.path);
+    const current = await this.db.getNote(id);
     const baseSha = current?.baseSha ?? note.baseSha;
+
+    if (
+      current &&
+      current.content.trim() !== "" &&
+      // Not the text this save started from, not the last thing written here,
+      // and not already what is being saved: somebody else wrote it.
+      current.content !== note.content &&
+      current.content !== this.written.get(id) &&
+      current.content !== content
+    ) {
+      await this.keepOtherVersion(current);
+    }
+    // What storage holds if the write below fails, so the next try does not
+    // take this tab's own starting text for somebody else's.
+    if (!this.written.has(id)) this.written.set(id, current?.content ?? note.content);
 
     const updated: Note = {
       ...note,
@@ -325,6 +537,11 @@ export class NoteRepository {
       updated,
       markdown ? serializeDocument(content, nextFrontmatter) : content,
     );
+    this.written.delete(id);
+    this.written.set(id, content);
+    if (this.written.size > MAX_REMEMBERED) {
+      this.written.delete(this.written.keys().next().value!);
+    }
     return updated;
   }
 
@@ -348,7 +565,12 @@ export class NoteRepository {
     existingPaths: string[];
   }): Promise<Note> {
     const filename = `${slugifyFilename(options.title)}.md`;
-    const path = uniquePath(joinPath(options.folder, filename), options.existingPaths);
+    // The stored notes as well as the caller's list: another tab may have made
+    // a note of this name since this one last read the tree.
+    const path = uniquePath(joinPath(options.folder, filename), [
+      ...options.existingPaths,
+      ...(await this.storedPaths(options.workspaceId)),
+    ]);
     const timestamp = this.now().toISOString();
 
     // Title and creation date first, then the maintained fields, so the table
@@ -392,12 +614,11 @@ export class NoteRepository {
    * So a note we cannot read is deleted on the strength of its path and the
    * SHA the tree already reported. That is all the commit needs.
    */
-  async deletePath(workspaceId: string, path: string, sha?: string): Promise<void> {
+  async deletePath(workspaceId: string, path: string, sha?: string): Promise<string | null> {
     const id = noteId(workspaceId, path);
     const stored = await this.db.getNote(id);
     if (stored) {
-      await this.deleteNote(stored);
-      return;
+      return this.deleteNote(stored);
     }
 
     let note: Note | null = null;
@@ -407,7 +628,7 @@ export class NoteRepository {
       // Unreadable, which is not a reason to refuse to delete it.
     }
 
-    await this.deleteNote(
+    return this.deleteNote(
       note ?? {
         id,
         workspaceId,
@@ -421,10 +642,10 @@ export class NoteRepository {
     );
   }
 
-  async deleteNote(note: Note): Promise<void> {
+  /** Returns what to restore it by, or null when no copy could be kept. */
+  async deleteNote(note: Note): Promise<string | null> {
     const current = await this.db.getNote(note.id);
     const target = current ?? note;
-    await this.sync.recordDelete(target);
 
     /**
      * Clean up the pictures this note used — the ones nothing else is using.
@@ -458,9 +679,29 @@ export class NoteRepository {
       }
     }
 
-    for (const assetPath of referencedPaths(target.path, target.content)) {
-      if (stillUsed.has(assetPath)) continue;
+    const leaving = [...referencedPaths(target.path, target.content)].filter(
+      (assetPath) => !stillUsed.has(assetPath),
+    );
 
+    // The copy goes in the bin before anything is taken away.
+    const itself = await this.db.getAsset(target.id);
+    const files = itself ? [itself] : [];
+    for (const assetPath of leaving) {
+      const asset = await this.db.getAsset(`${target.workspaceId}::${assetPath}`);
+      if (asset) files.push(asset);
+    }
+    const isText = target.content !== "" || !itself;
+    const kept = await this.bin.keep(
+      target.workspaceId,
+      target.path,
+      isText ? target : null,
+      files,
+    );
+
+    await this.sync.recordDelete(target);
+    if (itself) await this.db.deleteAsset(itself.id);
+
+    for (const assetPath of leaving) {
       const id = `${target.workspaceId}::${assetPath}`;
       const stored = await this.db.getAsset(id);
 
@@ -485,6 +726,53 @@ export class NoteRepository {
       // else on this device points at it.
       await this.db.deleteAsset(id);
     }
+    return kept;
+  }
+
+  /**
+   * Puts something back from the bin, at the path it had or beside whatever
+   * has taken that path since. Returns where it landed.
+   */
+  async restoreDeleted(
+    workspaceId: string,
+    id: string,
+    taken: readonly string[],
+  ): Promise<string | null> {
+    const item = await this.bin.read(id);
+    if (!item) return null;
+
+    const held = [...taken, ...(await this.storedPaths(workspaceId))];
+    let landed = item.path;
+
+    if (item.raw !== null) {
+      landed = uniquePath(item.path, held);
+      const parsed = isMarkdownPath(landed)
+        ? parseDocument(item.raw)
+        : { content: item.raw, frontmatter: {} as NoteFrontmatter };
+      await this.saveNote(
+        {
+          id: noteId(workspaceId, landed),
+          workspaceId,
+          path: landed,
+          content: parsed.content,
+          frontmatter: parsed.frontmatter,
+          baseSha: null,
+          updatedAt: null,
+          dirty: true,
+        },
+        parsed.content,
+        parsed.frontmatter,
+      );
+    }
+
+    for (const asset of item.assets) {
+      if (await this.db.getAsset(asset.id)) continue;
+      await this.db.putAsset({ ...asset, pushed: false });
+      await this.sync.recordAssetUpsert(workspaceId, asset.path, asset.data);
+    }
+
+    await this.bin.forget(workspaceId, [id]);
+    return landed;
   }
 
   /**
@@ -511,6 +799,10 @@ export class NoteRepository {
     known: string[],
   ): Promise<string[]> {
     const prefix = `${folder}/`;
+    // Images on this device, which a notebook with no repository has nowhere
+    // else to list.
+    const assets = (await this.db.listAssets(workspaceId)).map((asset) => asset.path);
+    known = [...known, ...assets];
     try {
       const all = await this.gateway.listAllPaths(workspaceId);
       const under = all.filter((path) => path.startsWith(prefix));
@@ -530,19 +822,29 @@ export class NoteRepository {
    * Anything else under the folder — images, and any other file a repository
    * may hold — is found by listing the repository and removed by path.
    */
-  async deleteFolderContents(workspaceId: string, folder: string, known: string[]): Promise<void> {
+  async deleteFolderContents(
+    workspaceId: string,
+    folder: string,
+    known: string[],
+  ): Promise<string[]> {
     const markdown = (path: string) => path.toLowerCase().endsWith(".md");
+    const kept: string[] = [];
 
     for (const path of await this.pathsUnder(workspaceId, folder, known)) {
       if (markdown(path)) {
         // By path: a folder is deleted as a whole, and one note inside it that
         // cannot be read is not a reason to abandon the rest halfway through.
-        await this.deletePath(workspaceId, path);
+        const id = await this.deletePath(workspaceId, path);
+        if (id) kept.push(id);
       } else {
+        const asset = await this.db.getAsset(`${workspaceId}::${path}`);
+        const id = asset ? await this.bin.keep(workspaceId, path, null, [asset]) : null;
+        if (id) kept.push(id);
         await this.sync.recordAssetDelete(workspaceId, path);
         await this.db.deleteAsset(`${workspaceId}::${path}`);
       }
     }
+    return kept;
   }
 
   /**
@@ -560,11 +862,16 @@ export class NoteRepository {
     from: string,
     to: string,
     known: string[],
-  ): Promise<void> {
+  ): Promise<Map<string, string>> {
     const markdown = (path: string) => path.toLowerCase().endsWith(".md");
+    const moved = new Map<string, string>();
 
-    for (const path of await this.pathsUnder(workspaceId, from, known)) {
+    const moving = await this.pathsUnder(workspaceId, from, known);
+    await this.refuseCollisions(workspaceId, from, to, moving, known);
+
+    for (const path of moving) {
       const target = `${to}${path.slice(from.length)}`;
+      moved.set(path, target);
 
       if (markdown(path)) {
         let note: Note | null = (await this.db.getNote(noteId(workspaceId, path))) ?? null;
@@ -589,6 +896,7 @@ export class NoteRepository {
         await this.sync.recordAssetMove(workspaceId, path, target);
       }
     }
+    return moved;
   }
 
   /**
@@ -600,12 +908,31 @@ export class NoteRepository {
    * rewrite is part of the move rather than a follow-up commit: a note that is
    * moved but not repointed is a broken note, and there is no moment at which
    * anyone would want to see one.
+   *
+   * Refuses a name another note already has. Writing over it would replace
+   * that note here and on GitHub without a word, and it would look like an
+   * ordinary rename. `taken` is what the caller knows to exist — the sidebar's
+   * tree, which holds notes this device has never opened.
    */
   async renameNote(
     note: Note,
     toPath: string,
-    options: { movedFolder?: { from: string; to: string } } = {},
+    options: {
+      movedFolder?: { from: string; to: string };
+      taken?: readonly string[];
+    } = {},
   ): Promise<Note> {
+    if (toPath === note.path) return note;
+
+    // A folder's files were all checked before the first of them moved.
+    if (!options.movedFolder) {
+      const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+      const others = [...(options.taken ?? []), ...(await this.storedPaths(note.workspaceId))];
+      // Changing only the capitals of a name is not a collision with itself.
+      const holder = others.find((path) => same(path, toPath) && !same(path, note.path));
+      if (holder) throw new PathTakenError(holder);
+    }
+
     const current = await this.db.getNote(note.id);
     const stored = current ?? note;
     const freshNote: Note = {
@@ -618,6 +945,75 @@ export class NoteRepository {
       : stored.content;
     await this.sync.recordRename(freshNote, toPath, content);
     return { ...freshNote, id: noteId(freshNote.workspaceId, toPath), path: toPath };
+  }
+
+  /**
+   * Rewrites the links in other notes after something was renamed or moved.
+   *
+   * Works on the notes held on this device, which is every note that has been
+   * read here. Returns the ones that changed, as they now are.
+   */
+  async retargetLinks(
+    workspaceId: string,
+    moved: ReadonlyMap<string, string>,
+    /** Everything in the notebook now, so a short name is only used if unique. */
+    paths: readonly string[],
+    /** Notes on screen, whose text may be ahead of what is stored. */
+    open: readonly Note[] = [],
+  ): Promise<Note[]> {
+    const notes = new Map((await this.db.listNotes(workspaceId)).map((note) => [note.path, note]));
+    for (const note of open) if (notes.has(note.path)) notes.set(note.path, note);
+
+    const known = [...notes.values()].map((note) => ({
+      path: note.path,
+      title: deriveTitle(note.content, note.frontmatter.title, note.path),
+      aliases: aliasesOf(note.frontmatter),
+      content: note.content,
+    }));
+    const unread = paths
+      .filter((path) => isMarkdownPath(path) && !notes.has(path))
+      .map((path) => ({ path, title: deriveTitle("", undefined, path), content: "" }));
+
+    const changed: Note[] = [];
+    for (const [path, content] of retargetLinks([...known, ...unread], moved)) {
+      const note = notes.get(path)!;
+      changed.push(await this.saveNote(note, content, note.frontmatter));
+    }
+    return changed;
+  }
+
+  /** The path of every note held on this device for a workspace. */
+  private async storedPaths(workspaceId: string): Promise<string[]> {
+    return (await this.db.listNotes(workspaceId)).map((note) => note.path);
+  }
+
+  /**
+   * Stops a folder move that would write over something, before any of it runs.
+   *
+   * All or nothing, because half a folder moved is worse than either: the
+   * person is told which file is in the way while everything is where it was.
+   */
+  private async refuseCollisions(
+    workspaceId: string,
+    from: string,
+    to: string,
+    moving: readonly string[],
+    known: readonly string[],
+  ): Promise<void> {
+    if (to.startsWith(`${from}/`)) throw new Error("A folder cannot be moved inside itself.");
+
+    const remote = await this.gateway.listAllPaths(workspaceId).catch(() => [] as string[]);
+    const leaving = new Set(moving);
+    const staying = new Map(
+      [...known, ...remote, ...(await this.storedPaths(workspaceId))]
+        .filter((path) => !leaving.has(path))
+        .map((path) => [path.toLowerCase(), path] as const),
+    );
+
+    for (const path of moving) {
+      const holder = staying.get(`${to}${path.slice(from.length)}`.toLowerCase());
+      if (holder) throw new PathTakenError(holder);
+    }
   }
 
   /** Persists the per-note editor mode without queueing a GitHub commit. */
@@ -633,6 +1029,14 @@ export class NoteRepository {
 
   title(note: Note): string {
     return deriveTitle(note.content, note.frontmatter.title, note.path);
+  }
+}
+
+/** A rename or a move that would have written over another file. */
+export class PathTakenError extends Error {
+  constructor(readonly path: string) {
+    super(`There is already a file at “${path}”. Choose another name, or move that one first.`);
+    this.name = "PathTakenError";
   }
 }
 

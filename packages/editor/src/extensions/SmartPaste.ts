@@ -3,6 +3,8 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import { Fragment, Slice, type Node } from "@tiptap/pm/model";
 import { canonicalLanguage, detectLanguage } from "../languages";
+import type { NoteFrontmatter } from "@forkleaf/types";
+import { pastedProperties } from "../paste-properties";
 import {
   codeText,
   evenSpacing,
@@ -40,14 +42,22 @@ import {
  *
  * The decisions live in `../paste`; this is only the wiring.
  */
-export const SmartPaste = Extension.create({
+export const SmartPaste = Extension.create<{
+  /** Who takes the properties of a whole note pasted in, if anybody does. */
+  onProperties: () => ((found: NoteFrontmatter) => void) | undefined;
+}>({
   name: "smartPaste",
+
+  addOptions() {
+    return { onProperties: () => undefined };
+  },
 
   // Ahead of the code block's own handler, which takes VS Code's word for the
   // language — "typescriptreact", or "plaintext" for an unsaved file.
   priority: 1000,
 
   addProseMirrorPlugins() {
+    const { onProperties } = this.options;
     return [
       new Plugin({
         key: new PluginKey("smartPaste"),
@@ -67,6 +77,15 @@ export const SmartPaste = Extension.create({
             // language of can learn it from what has just been put in it.
             if (view.state.selection.$from.parent.type.spec.code) {
               return pasteIntoCode(view, raw);
+            }
+
+            const take = onProperties();
+            const above = view.state.doc.textBetween(0, view.state.selection.from, "\n");
+            const pasted = take ? pastedProperties(raw, headed(view, above)) : null;
+            if (take && pasted) {
+              event.preventDefault();
+              take(pasted.found);
+              return pasted.body.trim() ? insertAsMarkdown(view, pasted.body) : true;
             }
 
             const text = evenSpacing(raw);
@@ -112,6 +131,10 @@ export const SmartPaste = Extension.create({
     ];
   },
 });
+
+/** What is above the caret, with the `#` a title has in the file. */
+const headed = (view: EditorView, above: string) =>
+  view.state.doc.firstChild?.type.name === "heading" ? `# ${above.trimStart()}` : above;
 
 /** The clipboard's HTML, read as a document rather than as a string. */
 function parseHtml(html: string): Document {

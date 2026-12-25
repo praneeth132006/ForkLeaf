@@ -1,5 +1,6 @@
 "use client";
 
+import type { QueryBridge } from "./extensions/QueryResult";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useEditor, useEditorState, EditorContent } from "@tiptap/react";
 import type { EditorView } from "@tiptap/pm/view";
@@ -10,57 +11,15 @@ import Typography from "@tiptap/extension-typography";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import Link from "@tiptap/extension-link";
-import { Table, TableRow, TableHeader, TableCell } from "@tiptap/extension-table";
+import { TableRow, TableHeader, TableCell } from "@tiptap/extension-table";
 import { Markdown, type MarkdownStorage } from "tiptap-markdown";
+import { DOMParser as ProseDOMParser } from "@tiptap/pm/model";
 import type { Editor } from "@tiptap/core";
+import { SourceKeeper, type BlockToken } from "./keep-source";
+import { HardBreak, MixedTaskList, Table, Text } from "./extensions/PlainMarkdown";
+import { MathsBlock, MathsInline } from "./extensions/Maths";
 
-/**
- * A `[[wikilink]]` the markdown serialiser has escaped into `\[\[…\]\]`.
- *
- * prosemirror-markdown escapes every `[` it writes, which is correct for text
- * that might otherwise be read as a link and catastrophic for this one: a
- * wikilink typed in the rich editor was written to the file as `\[\[Roadmap\]\]`,
- * which is not a wikilink in Obsidian, on github.com, or on the next load of
- * ForkLeaf itself. The note looked right on screen and was wrong on disk.
- */
-const ESCAPED_WIKILINK = /\\\[\\\[([^\n]*?)\\\]\\\]/g;
-
-/**
- * A line break, as tiptap-markdown writes it: a backslash, then a newline.
- *
- * Valid CommonMark, and the wrong thing to put in somebody's notes. Because
- * the parser below runs with `breaks` on — a newline is a line break, the way
- * Obsidian and every other notes app treats it — a bare newline already round-
- * trips as a hard break and the escape buys nothing. Left in, every line of a
- * file grew a trailing backslash the moment the rich editor touched it: open a
- * note, type nothing, and the file on GitHub has changed because you looked
- * at it.
- *
- * Anchored to end-of-line so a backslash in the middle of a line — an escaped
- * character somebody meant — is untouched.
- */
-const ESCAPED_LINE_BREAK = /\\\n/g;
-
-/**
- * tiptap-markdown 0.9 targets Tiptap 2 and does not augment Tiptap 3's
- * `Storage` interface, so `editor.storage.markdown` is untyped. This reads it
- * through the package's own exported shape rather than sprinkling `any` around.
- *
- * Two repairs on the way out, both narrow: the wikilink escaping above, and
- * the line-break escaping below. Neither unescapes anything in general, so a
- * `\[` or a `\` somebody escaped on purpose survives.
- *
- * Exported for its tests. This is the only code in ForkLeaf that can silently
- * rewrite a user's file — it runs on every keystroke — so what it produces is
- * asserted byte for byte rather than inferred from what the screen looks like.
- */
-export function markdownOf(editor: Editor): string {
-  return (editor.storage as unknown as { markdown: MarkdownStorage }).markdown
-    .getMarkdown()
-    .replace(ESCAPED_WIKILINK, "[[$1]]")
-    .replace(ESCAPED_LINE_BREAK, "\n");
-}
-import { CodeBlock } from "./extensions/CodeBlock";
+import { CodeBlock, type RunBridge } from "./extensions/CodeBlock";
 import { ResolvedImage } from "./extensions/ResolvedImage";
 import { YoutubeEmbed } from "./extensions/YoutubeEmbed";
 import {
@@ -71,7 +30,7 @@ import {
 import { Underline } from "./extensions/Underline";
 import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { imagesFrom, type ImageBridge } from "./images";
-import { MermaidBlock } from "./extensions/MermaidBlock";
+import { MermaidBlock, type SavePicture } from "./extensions/MermaidBlock";
 import { FlashcardBlock, type FlashcardBridge } from "./extensions/FlashcardBlock";
 import { CanvasBlock, type CanvasBridge } from "./extensions/CanvasBlock";
 import { ReadingBlock, type ReadingBridge } from "./extensions/ReadingBlock";
@@ -81,6 +40,9 @@ import { HandsFreeBlock, browserSpeech, type SpeechKit } from "./extensions/Hand
 import { ClaimChecker, claimCheckerKey, type ClaimBridge } from "./extensions/ClaimChecker";
 import { DecisionBlock } from "./extensions/DecisionBlock";
 import { Spelling, spellingKey } from "./extensions/Spelling";
+import { Callouts } from "./extensions/Callouts";
+import { LongTables } from "./extensions/LongTables";
+import { TextDirection } from "./extensions/TextDirection";
 import { TextCaret } from "./extensions/TextCaret";
 import { Glossary, glossaryKey, type GlossaryBridge } from "./extensions/Glossary";
 import { LiveCodeBlock, type LiveCodeBridge } from "./extensions/LiveCodeBlock";
@@ -88,20 +50,78 @@ import type { SpellBridge } from "./spelling";
 import { Wikilink } from "./extensions/Wikilink";
 import { EnterIsALineBreak } from "./extensions/EnterIsALineBreak";
 import { ShortcutsAfterLineBreak } from "./extensions/ShortcutsAfterLineBreak";
+import { MarksAfterLineBreak } from "./extensions/MarksAfterLineBreak";
 import { SmartPaste } from "./extensions/SmartPaste";
 import { LeaveInlineMark } from "./extensions/LeaveInlineMark";
 import { RoomToWrite, roomBelow } from "./extensions/RoomToWrite";
+import { LinkMenu, type MenuPlace } from "./LinkMenu";
+import type { NoteFrontmatter } from "@forkleaf/types";
 import type { LinkBridge } from "./links";
 import { readSlashState } from "./extensions/SlashCommands";
 import { isolateCurrentLine } from "./isolate-line";
 import { caretBelow, CARET_ROOM, keepCaretInView } from "./caret";
 import { type ActionContext } from "./insert-actions";
+import { rememberBlock } from "./block-recents";
+import { useMenuAria } from "./menu-aria";
+import { listMarkerFor } from "./list-marker";
 import { filterSlashItems, groupSlashItems, insertTextOf, type SlashItem } from "./slash-items";
+
+/**
+ * tiptap-markdown targets Tiptap 2 and does not augment Tiptap 3's `Storage`,
+ * so this reads it through the package's own shape. The serialiser and the
+ * parser's `md` are not in its published types.
+ */
+function markdownStorage(editor: Editor) {
+  return (
+    editor.storage as unknown as {
+      markdown: MarkdownStorage & {
+        serializer: { serialize: (content: unknown) => string };
+        options: { bulletListMarker: string };
+        parser: {
+          parse: (markdown: string) => string;
+          md: { parse: (markdown: string, env: object) => BlockToken[] };
+        };
+      };
+    }
+  ).markdown;
+}
+
+/**
+ * The whole document as markdown, every block freshly written.
+ *
+ * What the file gets is `SourceKeeper.write`, which uses this only for blocks
+ * that changed. Exported for the tests that pin down how each kind of block is
+ * written.
+ */
+export function markdownOf(editor: Editor): string {
+  return markdownStorage(editor).getMarkdown();
+}
+
+function sourceKeeperFor(editor: Editor): SourceKeeper {
+  const { serializer, parser, options } = markdownStorage(editor);
+  const reader = ProseDOMParser.fromSchema(editor.schema);
+  return new SourceKeeper({
+    tokens: (markdown) => parser.md.parse(markdown, {}),
+    nodes: (markdown) => {
+      const html = new DOMParser().parseFromString(
+        `<body>${parser.parse(markdown)}</body>`,
+        "text/html",
+      );
+      return [...reader.parse(html.body).children];
+    },
+    write: (nodes, source) => {
+      options.bulletListMarker = listMarkerFor(source);
+      return serializer.serialize(editor.schema.topNodeType.create(null, nodes));
+    },
+  });
+}
 
 export interface WysiwygEditorProps {
   /** Markdown body, excluding frontmatter. */
   value: string;
   onChange: (markdown: string) => void;
+  /** Given the properties of a whole note pasted at the top of this one. */
+  onProperties?: (found: NoteFrontmatter) => void;
   placeholder?: string;
   autoFocus?: boolean;
   className?: string;
@@ -140,6 +160,11 @@ export interface WysiwygEditorProps {
   glossary?: GlossaryBridge;
   /** Reads repositories for live code blocks. */
   liveCode?: LiveCodeBridge;
+  /** Whether code blocks can run here, and how to sign in when they cannot. */
+  runner?: RunBridge;
+  query?: QueryBridge;
+  /** Saves a diagram as a picture. */
+  savePicture?: SavePicture;
   /** Today, as `YYYY-MM-DD`, for dating decisions. The device's own by default. */
   today?: () => string;
   /**
@@ -164,6 +189,7 @@ export interface WysiwygEditorProps {
 export function WysiwygEditor({
   value,
   onChange,
+  onProperties,
   placeholder = "Type / for commands…",
   autoFocus = false,
   className,
@@ -183,6 +209,9 @@ export function WysiwygEditor({
   spelling,
   glossary,
   liveCode,
+  runner,
+  query,
+  savePicture,
   today,
 }: WysiwygEditorProps) {
   const onChangeRef = useRef(onChange);
@@ -211,12 +240,20 @@ export function WysiwygEditor({
   speechRef.current = speech;
   const claimsRef = useRef<ClaimBridge | undefined>(claims);
   claimsRef.current = claims;
+  const onPropertiesRef = useRef(onProperties);
+  onPropertiesRef.current = onProperties;
   const spellingRef = useRef<SpellBridge | undefined>(spelling);
   spellingRef.current = spelling;
   const glossaryRef = useRef<GlossaryBridge | undefined>(glossary);
   glossaryRef.current = glossary;
   const liveCodeRef = useRef<LiveCodeBridge | undefined>(liveCode);
   liveCodeRef.current = liveCode;
+  const runnerRef = useRef(runner);
+  runnerRef.current = runner;
+  const queryRef = useRef(query);
+  queryRef.current = query;
+  const savePictureRef = useRef(savePicture);
+  savePictureRef.current = savePicture;
   const todayRef = useRef(today);
   todayRef.current = today;
 
@@ -281,13 +318,30 @@ export function WysiwygEditor({
         link: false,
         // Replaced by the one that knows how to write itself to the file.
         underline: false,
+        // These three write themselves the way people do. See PlainMarkdown.
+        text: false,
+        hardBreak: false,
       }),
+      Text,
+      HardBreak,
+      MathsInline,
+      MathsBlock,
       Placeholder.configure({ placeholder }),
       Underline,
       ColouredHighlight.configure({ multicolor: true }),
       Typography,
-      TaskList,
+      // Written without a blank line between the tasks, like other lists.
+      TaskList.extend({
+        addAttributes: () => ({
+          tight: {
+            default: true,
+            parseHTML: (element) => !element.querySelector("p"),
+            renderHTML: () => ({}),
+          },
+        }),
+      }),
       TaskItem.configure({ nested: true }),
+      MixedTaskList,
       // `allowBase64` is on because a workspace with no repository behind it
       // has nowhere to commit a file to, and inlining the image is the only
       // way "paste a screenshot" can work there at all.
@@ -316,8 +370,9 @@ export function WysiwygEditor({
       TableRow,
       TableHeader,
       TableCell,
-      CodeBlock,
-      MermaidBlock,
+      LongTables,
+      CodeBlock.configure({ runner: () => runnerRef.current, query: () => queryRef.current }),
+      MermaidBlock.configure({ savePicture: () => savePictureRef.current }),
       YoutubeEmbed,
       // Cards and boards drawn where they were written, rather than left as the
       // text they are stored as or opened in a window of their own.
@@ -327,6 +382,8 @@ export function WysiwygEditor({
       CourseBlock.configure({ bridge: () => courseRef.current }),
       DeckBlock.configure({ bridge: () => deckRef.current }),
       ClaimChecker.configure({ bridge: () => claimsRef.current }),
+      TextDirection,
+      Callouts,
       Spelling.configure({ bridge: () => spellingRef.current }),
       TextCaret,
       Glossary.configure({ bridge: () => glossaryRef.current }),
@@ -351,11 +408,12 @@ export function WysiwygEditor({
       // After it, because it exists to repair what that one changes: a line
       // that begins after a hard break rather than at the start of a block.
       ShortcutsAfterLineBreak,
+      MarksAfterLineBreak,
       // Reshapes what the clipboard hands over — code into a code block, lines
       // into lines. Registered before the markdown extension because it
       // borrows that one's text parser and has to be able to stand aside for
       // it, not the other way round.
-      SmartPaste,
+      SmartPaste.configure({ onProperties: () => onPropertiesRef.current }),
       // Before the marks' own `exitable` handling, which only fires at the end
       // of a whole paragraph — which, with Enter making lines, is rarely where
       // anybody is standing.
@@ -473,8 +531,19 @@ export function WysiwygEditor({
     }
   }, []);
 
+  /** What the note said in every block that has not been changed since. */
+  const keeper = useRef<{ editor: Editor; source: SourceKeeper } | null>(null);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  /** The text the editor was built from, which `value` may have moved on from. */
+  const builtFrom = useRef(value);
+
   const editor = useEditor({
     extensions,
+    onBeforeCreate: () => {
+      keeper.current = null;
+      builtFrom.current = valueRef.current;
+    },
     content: value,
     editable,
     autofocus: autoFocus,
@@ -561,11 +630,24 @@ export function WysiwygEditor({
     onUpdate: ({ editor: instance }) => {
       if (applyingExternal.current) return;
 
-      const markdown = markdownOf(instance);
+      const markdown = keeper.current?.source.write(instance.state.doc) ?? markdownOf(instance);
+      // Room made to write in, after a card, is not a change to the note: saying
+      // so saved a note for being opened. Both have to agree, since the value
+      // here can be a keystroke behind what was last reported.
+      const reported = emitted.current.at(-1);
+      if (markdown === valueRef.current && (reported ?? markdown) === markdown) return;
       remember(markdown);
       onChangeRef.current(markdown);
     },
   });
+
+  // Before anything else touches the document it was just read into.
+  useEffect(() => {
+    if (!editor || keeper.current?.editor === editor) return;
+    const source = sourceKeeperFor(editor);
+    source.load(builtFrom.current, editor.state.doc);
+    keeper.current = { editor, source };
+  }, [editor]);
 
   /**
    * Puts the caret in the note's body rather than in its title.
@@ -618,6 +700,14 @@ export function WysiwygEditor({
     // Mount only. Re-running as the document changes would drag the caret back
     // to the top every time the note synced.
   }, [editor]);
+
+  // The notebook has been read, or a note was made or renamed: a link that was
+  // missing may work now. Repaints without a transaction, see `Wikilink`.
+  const resolveLink = links?.resolve;
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.view.updateState(editor.state);
+  }, [editor, resolveLink]);
 
   // The claim checker was switched, or has a newer notebook to check against:
   // repaint its marks. A meta-only transaction, so the note does not change.
@@ -698,7 +788,8 @@ export function WysiwygEditor({
   useEffect(() => {
     if (!editor) return;
 
-    const current = markdownOf(editor);
+    const source = keeper.current?.source;
+    const current = source?.write(editor.state.doc) ?? markdownOf(editor);
     if (sameMarkdown(current, value)) return;
 
     // A value we produced ourselves, arriving late. The document is already
@@ -707,6 +798,7 @@ export function WysiwygEditor({
 
     applyingExternal.current = true;
     editor.commands.setContent(value, { emitUpdate: false });
+    source?.load(value, editor.state.doc);
     applyingExternal.current = false;
     // The history above describes a document that no longer exists.
     emitted.current = [];
@@ -736,6 +828,7 @@ export function WysiwygEditor({
       }}
     >
       <SlashMenu editor={editor} actions={slashActions ?? {}} />
+      <LinkMenu editor={editor} links={links} placeMenu={placeMenu} />
 
       <BubbleMenu
         editor={editor}
@@ -990,12 +1083,6 @@ function HighlightPicker({ editor }: { editor: Editor }) {
 // ─── Slash menu ─────────────────────────────────────────────────────────────
 
 /** Where the menu sits: under the line being typed, or over it near the bottom of the window. */
-interface MenuPlace {
-  left: number;
-  top?: number;
-  bottom?: number;
-}
-
 const MENU_WIDTH = 320;
 const MENU_HEIGHT = 380;
 const MENU_GAP = 8;
@@ -1077,8 +1164,16 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
       ?.scrollIntoView?.({ block: "nearest" });
   }, [selectedIndex]);
 
+  const highlighted = commands[selectedIndex];
+  useMenuAria(
+    editor,
+    "fl-slash-menu",
+    state.active && highlighted ? `fl-slash-${highlighted.id}` : null,
+  );
+
   const run = useCallback(
     (item: SlashItem) => {
+      rememberBlock(item.id);
       // Remove the "/query" text before running, so the command applies to a
       // clean block.
       editor
@@ -1128,6 +1223,8 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
     if (!state.active) return;
 
     const handler = (event: KeyboardEvent) => {
+      // Enter while composing Japanese, Chinese or Korean picks the word.
+      if (event.isComposing) return;
       const { commands: list, selectedIndex: index, run: exec } = liveRef.current;
       if (list.length === 0) {
         // Nothing matches. Escape still has to close the menu, or the only way
@@ -1187,9 +1284,19 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
     </div>
   );
 
+  const announcement = (
+    <span role="status" className="sr-only">
+      {highlighted
+        ? `${highlighted.label}, ${selectedIndex + 1} of ${commands.length}`
+        : `Nothing matches ${state.query}`}
+    </span>
+  );
+
   // An empty result set gets a row saying so rather than the menu disappearing.
   // Vanishing is indistinguishable from the feature not existing, and it is the
   // state a mistyped query lands in most often.
+  // With a space in it, it is more likely a sentence than a name mistyped.
+  if (commands.length === 0 && state.query.includes(" ")) return null;
   if (commands.length === 0) {
     return (
       <div
@@ -1197,6 +1304,7 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
         style={style}
       >
         {typing}
+        {announcement}
         <div className="px-3 py-2.5">
           <p className="text-[13px] text-[var(--fl-text)]">
             Nothing matches &ldquo;{state.query}&rdquo;
@@ -1217,7 +1325,14 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
       style={style}
     >
       {typing}
-      <div ref={listRef} role="listbox" aria-label="Insert block" className="overflow-y-auto p-1">
+      {announcement}
+      <div
+        ref={listRef}
+        id="fl-slash-menu"
+        role="listbox"
+        aria-label="Insert block"
+        className="overflow-y-auto p-1"
+      >
         {sections.map((section) => (
           <div
             key={section.group || "results"}
@@ -1225,7 +1340,7 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
             aria-label={section.group || "Results"}
           >
             {section.group && (
-              <div className="px-2 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--fl-muted)]">
+              <div className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--fl-muted)]">
                 {section.group}
               </div>
             )}
@@ -1234,6 +1349,7 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
               return (
                 <button
                   key={command.id}
+                  id={`fl-slash-${command.id}`}
                   type="button"
                   role="option"
                   aria-selected={index === selectedIndex}
@@ -1265,6 +1381,11 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
           </div>
         ))}
       </div>
+      {!state.query && (extras?.length ?? 0) > 0 && (
+        <p className="border-t border-[var(--fl-border)] px-3 py-1.5 text-[11.5px] text-[var(--fl-muted)]">
+          Keep typing to find every tool, such as flashcards or voice.
+        </p>
+      )}
     </div>
   );
 }

@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import Link from "next/link";
 import { markdownToHtml } from "@forkleaf/markdown-engine";
 import { SiteShell } from "@/components/SiteShell";
@@ -10,35 +8,13 @@ import {
   type ChangeKind,
   type ChangelogRelease,
 } from "@/lib/changelog";
+import { readChangelog } from "@/lib/read-changelog";
 
 export const metadata = {
   title: "Changelog",
   description: "Everything that has changed in ForkLeaf, newest first, day by day.",
   alternates: { canonical: "/changelog" },
 };
-
-/**
- * The changelog as a timeline.
- *
- * Rendered from the repository's own `CHANGELOG.md`, so the page and the file
- * cannot drift apart: an entry is added once, in the file, and appears here.
- * scripts/copy-changelog.mjs copies it into the app's `content/` before dev
- * and build, and next.config.ts ships that one file with this page.
- *
- * The path is marked for the bundler to leave alone. Left to work out a
- * runtime path itself, it traced the whole project into this page's server
- * code.
- */
-async function readChangelog(): Promise<string> {
-  try {
-    return await readFile(
-      path.join(/* turbopackIgnore: true */ process.cwd(), "content", "CHANGELOG.md"),
-      "utf8",
-    );
-  } catch {
-    return "";
-  }
-}
 
 const KIND_LABEL: Record<ChangeKind, string> = {
   new: "New",

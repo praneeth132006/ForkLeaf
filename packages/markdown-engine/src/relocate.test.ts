@@ -214,3 +214,11 @@ describe("rewriteRelativeLinks — a folder moving wholesale", () => {
     ).toBe("![shot](../Introduction/assets/a.png)");
   });
 });
+
+it("moves the picture of a labels block along with the picture itself", () => {
+  const labels =
+    "```labels\n![x](assets/a.png)\nTip | 1 2 3 4\n```\n\n```md\n![x](assets/a.png)\n```";
+  expect(rewriteRelativeLinks(labels, "Garden/what.md", "Deep/what.md")).toBe(
+    labels.replace("assets/a.png", "../Garden/assets/a.png"),
+  );
+});

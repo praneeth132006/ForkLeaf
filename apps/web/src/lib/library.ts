@@ -1,4 +1,4 @@
-import { deriveTitle, documentStats, extractTags } from "@forkleaf/markdown-engine";
+import { deriveTitle, documentStats, extractTags, foldForSearch } from "@forkleaf/markdown-engine";
 import { compareTreeNames, type Note, type TreeNode, type Workspace } from "@forkleaf/types";
 
 /**
@@ -117,9 +117,17 @@ export function excerptOf(content: string, limit = 140): string {
   if (!line) return "";
 
   const plain = line
+    .replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, "")
+    .replace(/%%.*?%%/g, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\[\^[^\]]+\]/g, "")
+    .replace(/!?\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\s+:{2,3}\s+/g, " — ")
+    .replace(/==|~~|\$/g, "")
     .replace(/[*_`]+/g, "")
+    .replace(/\s{2,}/g, " ")
     .trim();
 
   return plain.length > limit ? `${plain.slice(0, limit).trimEnd()}…` : plain;
@@ -144,6 +152,23 @@ export function entryFromPath(workspace: Workspace, path: string): IndexEntry {
     updatedAt: null,
     dirty: false,
     indexed: false,
+  };
+}
+
+/**
+ * An entry with the names a note answers to, and no counts.
+ *
+ * For lists that show a title: the counts need the whole note parsed, which
+ * for a notebook of a thousand is a second nobody should wait for.
+ */
+export function entryForSearch(workspace: Workspace, note: Note): IndexEntry {
+  return {
+    ...entryFromPath(workspace, note.path),
+    title: deriveTitle(note.content, note.frontmatter.title, note.path),
+    tags: extractTags(note.content, note.frontmatter.tags),
+    updatedAt: note.updatedAt,
+    dirty: note.dirty,
+    indexed: true,
   };
 }
 
@@ -281,17 +306,17 @@ export function scoreEntry(
 ): number {
   if (!needle) return 1;
 
-  const title = entry.title.toLowerCase();
-  const path = entry.path.toLowerCase();
+  const title = foldForSearch(entry.title);
+  const path = foldForSearch(entry.path);
   const near = nearness === undefined ? 0 : Math.max(0, NEAR_BONUS - (nearness - 1) * 4);
 
   if (title === needle) return 100 + near;
   if (title.startsWith(needle)) return 80 + near;
   if (title.includes(needle)) return 60 + near;
-  if (entry.tags.some((tag) => tag.toLowerCase().includes(needle))) return 50 + near;
+  if (entry.tags.some((tag) => foldForSearch(tag).includes(needle))) return 50 + near;
   if (textScore !== undefined) return 45 + Math.min(textScore, 9) / 10 + near;
   if (path.includes(needle)) return 40 + near;
-  if (entry.excerpt.toLowerCase().includes(needle)) return 20 + near;
+  if (foldForSearch(entry.excerpt).includes(needle)) return 20 + near;
 
   return 0;
 }
@@ -324,7 +349,7 @@ export interface QueryOptions {
 }
 
 export function queryIndex(entries: IndexEntry[], options: QueryOptions = {}): IndexEntry[] {
-  const needle = (options.query ?? "").trim().toLowerCase();
+  const needle = foldForSearch((options.query ?? "").trim());
   const { folder, tag, sort = "recent", textScores, nearby } = options;
 
   const scored = entries
@@ -332,7 +357,7 @@ export function queryIndex(entries: IndexEntry[], options: QueryOptions = {}): I
       if (folder != null && entry.folder !== folder && !entry.folder.startsWith(`${folder}/`)) {
         return false;
       }
-      if (tag && !entry.tags.includes(tag)) return false;
+      if (tag && !hasTag(entry.tags, tag)) return false;
       return true;
     })
     .map((entry) => ({
@@ -444,11 +469,26 @@ export function folderTrail(folder: string | null): { path: string; name: string
   }));
 }
 
-/** Every tag in the index, most used first. */
+/** `#project/alpha` is also a note about `project`. */
+export function hasTag(tags: readonly string[], tag: string): boolean {
+  return tags.some((each) => each === tag || each.startsWith(`${tag}/`));
+}
+
+/** A note's tags and every level above them, each once. */
+function withParents(tags: readonly string[]): Set<string> {
+  const all = new Set<string>();
+  for (const tag of tags) {
+    const levels = tag.split("/").filter(Boolean);
+    levels.forEach((_, index) => all.add(levels.slice(0, index + 1).join("/")));
+  }
+  return all;
+}
+
+/** Every tag in the index, parents included, most used first. */
 export function tagCounts(entries: IndexEntry[]): { tag: string; count: number }[] {
   const counts = new Map<string, number>();
   for (const entry of entries) {
-    for (const tag of entry.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    for (const tag of withParents(entry.tags)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
   }
 
   return [...counts.entries()]

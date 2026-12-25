@@ -1,10 +1,17 @@
 import {
   markdownToHtml,
+  writeOutCanvases,
   extractMermaidBlocks,
   serializeDocument,
   type WikilinkResolver,
 } from "@forkleaf/markdown-engine";
-import { renderDiagram, extractDiagramLinks, LIGHT_THEME, DARK_THEME } from "@forkleaf/diagrams";
+import {
+  renderDiagram,
+  extractDiagramLinks,
+  labelSvg,
+  LIGHT_THEME,
+  DARK_THEME,
+} from "@forkleaf/diagrams";
 import type { ExportOptions } from "@forkleaf/types";
 
 /**
@@ -89,7 +96,7 @@ async function inlineDiagrams(markdown: string, theme: "light" | "dark"): Promis
     const { svg } = await renderDiagram(code, palette);
     result += svg
       ? // Blank lines keep the raw HTML as its own markdown block.
-        `\n\n<div class="diagram">${svg}</div>\n\n`
+        `\n\n<div class="diagram">${labelSvg(svg, block.code)}</div>\n\n`
       : // Rendering failed: keep the source visible rather than dropping content.
         `\n\n\`\`\`\n${block.code}\n\`\`\`\n\n`;
 
@@ -111,15 +118,30 @@ export async function toHtml(
   frontmatter: Record<string, unknown>,
   options: ExportOptions,
   resolveImage?: ImageResolver,
+  resolveWikilink?: WikilinkResolver,
 ): Promise<string> {
-  const body = await toBodyHtml(markdown, frontmatter, options, resolveImage);
+  const body = await toBodyHtml(
+    markdown,
+    frontmatter,
+    options,
+    resolveImage,
+    resolveWikilink,
+    true,
+  );
 
-  return document(
+  const page = document(
     options.title,
     forPrinting(withoutRepeatedTitle(body, options.title)),
     options.theme,
     options.suggestUrl ?? null,
+    // A screen reader takes the voice, and the browser the hyphens, from this.
+    /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(String(frontmatter.lang ?? ""))
+      ? String(frontmatter.lang)
+      : "en",
   );
+  return options.sectionPages
+    ? page.replace("</head>", "<style>@media print { h2 { break-before: page; } }</style></head>")
+    : page;
 }
 
 /**
@@ -138,8 +160,11 @@ export async function toBodyHtml(
   options: ExportOptions,
   resolveImage?: ImageResolver,
   resolveWikilink?: WikilinkResolver,
+  /** Folded answers and callouts are open: a sheet of paper cannot be clicked. */
+  open = false,
 ): Promise<string> {
-  const source = options.includeFrontmatter ? serializeDocument(markdown, frontmatter) : markdown;
+  const written = writeOutCanvases(markdown);
+  const source = options.includeFrontmatter ? serializeDocument(written, frontmatter) : written;
 
   const withDiagrams = options.renderDiagrams
     ? await inlineDiagrams(source, options.theme)
@@ -156,7 +181,14 @@ export async function toBodyHtml(
     },
   );
 
-  let body = markdownToHtml(tokenised, resolveWikilink ? { resolveWikilink } : undefined);
+  let body = markdownToHtml(tokenised, {
+    math: "mathml",
+    ...(open ? { open } : {}),
+    ...(resolveWikilink ? { resolveWikilink } : {}),
+  });
+  // A link to a note that is not in the file goes nowhere, so it is only words.
+  if (!resolveWikilink) body = body.replace(WIKILINK, "$1");
+  else if (open) body = body.replace(MISSING_LINK, "$1");
   body = body.replace(
     /FORKLEAFDIAGRAM(\d+)TOKEN/g,
     (_match, index: string) => `<div class="diagram">${svgs[Number(index)] ?? ""}</div>`,
@@ -167,6 +199,9 @@ export async function toBodyHtml(
 
   return body;
 }
+
+const WIKILINK = /<a\b[^>]*\bclass="fl-wikilink[^>]*>([\s\S]*?)<\/a>/g;
+const MISSING_LINK = /<a\b[^>]*\bclass="fl-wikilink fl-wikilink-missing[^>]*>([\s\S]*?)<\/a>/g;
 
 /**
  * Puts every table in a box of its own that can scroll.
@@ -316,11 +351,37 @@ export function pageStyles(theme: "light" | "dark"): string {
   a { color: var(--accent); }
   hr { border: none; border-top: 1px solid var(--rule); margin: 2.5rem 0; }
   blockquote {
-    margin-left: 0;
-    padding: 0.25rem 0 0.25rem 1.25rem;
-    border-left: 3px solid var(--accent);
+    margin-inline-start: 0;
+    padding-block: 0.25rem;
+    padding-inline-start: 1.25rem;
+    border-inline-start: 3px solid var(--accent);
     color: var(--muted);
   }
+  .fl-callout {
+    margin: 0 0 1.25rem;
+    padding: 0.75rem 1.1rem;
+    border-inline-start: 4px solid var(--callout, var(--accent));
+    border-radius: 6px;
+    background: var(--code-bg);
+    break-inside: avoid;
+  }
+  .fl-callout > :last-child { margin-bottom: 0; }
+  .fl-callout-title { margin: 0 0 0.4rem; font-weight: 650; color: var(--callout, var(--accent)); }
+  .fl-callout-tip { --callout: #2b8a5a; }
+  .fl-callout-warning { --callout: #b26a00; }
+  .fl-callout-danger { --callout: #cc3b3b; }
+  .fl-callout-question { --callout: #7a5af5; }
+  .fl-callout-quote { --callout: var(--muted); }
+  .fl-flashcard {
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    break-inside: avoid;
+  }
+  .fl-flashcard > summary { font-weight: 600; }
+  .fl-flashcard > p { margin: 0.5rem 0 0; }
+  math[display="block"] { margin: 1.25rem 0; overflow-x: auto; }
   code {
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
     font-size: 0.9em;
@@ -340,7 +401,7 @@ export function pageStyles(theme: "light" | "dark"): string {
   .table-wrap { margin: 0 0 1.25rem; overflow-x: auto; }
   .table-wrap table { margin: 0; }
   table { border-collapse: collapse; width: 100%; }
-  th, td { border: 1px solid var(--rule); padding: 0.5rem 0.75rem; text-align: left; }
+  th, td { border: 1px solid var(--rule); padding: 0.5rem 0.75rem; text-align: start; }
   th { background: var(--code-bg); font-weight: 600; }
   img { max-width: 100%; height: auto; }
   ul li::marker { color: var(--muted); }
@@ -535,9 +596,10 @@ function document(
   body: string,
   theme: "light" | "dark",
   suggestUrl: string | null,
+  lang: string,
 ): string {
   return `<!doctype html>
-<html lang="en" data-theme="${theme}">
+<html lang="${lang}" data-theme="${theme}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

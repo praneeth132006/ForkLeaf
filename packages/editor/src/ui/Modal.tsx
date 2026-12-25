@@ -21,6 +21,8 @@ export interface ModalProps {
    * the reason it felt cramped.
    */
   fullScreen?: boolean;
+  /** Fills a phone's screen, and is a window everywhere wider. */
+  fillPhone?: boolean;
 }
 
 /** Somewhere text is being typed, which owns Escape before the dialog does. */
@@ -47,6 +49,7 @@ export function Modal({
   actions,
   widthClassName = "max-w-5xl",
   fullScreen = false,
+  fillPhone = false,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
@@ -66,6 +69,10 @@ export function Modal({
         // diagram studio instead. Let the inner surface have it, and the next
         // Escape — with no popup left open — closes the dialog.
         if (panel?.querySelector(".cm-tooltip-autocomplete")) return;
+
+        // So does anything inside that has a use of its own for the key: a card
+        // selected on a board, or a text box where Escape means "never mind".
+        if (document.activeElement?.closest("[data-owns-escape]")) return;
 
         // A field being typed into owns Escape next. Escape means "stop
         // editing this", and taking it straight to the dialog meant renaming
@@ -148,7 +155,7 @@ export function Modal({
   return createPortal(
     <div
       className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm ${
-        fullScreen ? "p-0 sm:p-3" : "p-4"
+        fullScreen ? "p-0 sm:p-3" : fillPhone ? "p-0 sm:p-4" : "p-4"
       }`}
       onMouseDown={(event) => {
         // Only a click on the backdrop itself closes — a drag that starts
@@ -165,7 +172,9 @@ export function Modal({
         className={`flex w-full flex-col overflow-hidden border border-[var(--fl-border)] bg-[var(--fl-bg)] shadow-[0_32px_80px_-24px_rgba(0,0,0,0.6)] outline-none ${
           fullScreen
             ? "h-full max-h-full rounded-none sm:rounded-2xl"
-            : `max-h-[90vh] rounded-2xl ${widthClassName}`
+            : fillPhone
+              ? `h-full max-h-full sm:h-auto sm:max-h-[90vh] sm:rounded-2xl ${widthClassName}`
+              : `max-h-[90vh] rounded-2xl ${widthClassName}`
         }`}
       >
         <header className="flex shrink-0 items-center gap-3 border-b border-[var(--fl-border)] px-5 py-3.5">

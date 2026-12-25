@@ -1,3 +1,4 @@
+import { withoutCanvases } from "./canvas-text";
 import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
@@ -5,13 +6,25 @@ import { visit } from "unist-util-visit";
 import { toString as mdastToString } from "mdast-util-to-string";
 import GithubSlugger from "github-slugger";
 import type { Root, Code, Heading, ListItem } from "mdast";
-import { extractWikilinks } from "./wikilinks";
+import { extractWikilinks, maskCode } from "./wikilinks";
 
 /** Reusable parser — building the unified pipeline per call is measurably slower. */
 const parser = unified().use(remarkParse).use(remarkGfm);
 
 export function parseToAst(markdown: string): Root {
   return parser.parse(markdown) as Root;
+}
+
+/**
+ * The same, for something that only reads the tree.
+ *
+ * The outline and the statistics ask for one note right after each other, and
+ * reading a long note is nearly all of the work in both.
+ */
+let latest: { markdown: string; tree: Root } | null = null;
+function readTree(markdown: string): Root {
+  if (latest?.markdown !== markdown) latest = { markdown, tree: parseToAst(markdown) };
+  return latest.tree;
 }
 
 export interface OutlineEntry {
@@ -28,7 +41,7 @@ export function extractOutline(markdown: string): OutlineEntry[] {
   const slugger = new GithubSlugger();
   const out: OutlineEntry[] = [];
 
-  visit(parseToAst(markdown), "heading", (node: Heading) => {
+  visit(readTree(markdown), "heading", (node: Heading) => {
     const text = mdastToString(node).trim();
     if (!text) return;
     out.push({
@@ -54,7 +67,7 @@ export interface DiagramBlock {
 export function extractMermaidBlocks(markdown: string): DiagramBlock[] {
   const blocks: DiagramBlock[] = [];
 
-  visit(parseToAst(markdown), "code", (node: Code) => {
+  visit(readTree(markdown), "code", (node: Code) => {
     if (node.lang !== "mermaid") return;
     const start = node.position?.start.offset;
     const end = node.position?.end.offset;
@@ -82,11 +95,11 @@ export interface DocumentStats {
   links: number;
   images: number;
   tasks: { total: number; done: number };
-  /** Estimated minutes at 225 wpm, minimum 1 for non-empty documents. */
+  /** Estimated minutes, minimum 1 for non-empty documents. */
   readingMinutes: number;
 }
 
-const WORD_RE = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
+const WORD_RE = /[\p{L}\p{N}][\p{L}\p{M}\p{N}\u200c\u200d'’-]*/gu;
 /**
  * The markup a coloured highlight or an underline is written as.
  *
@@ -105,11 +118,47 @@ const FORMATTING_TAG_RE = /<\/?(?:mark(?: class="fl-hl-[a-z]+")?|u)>/g;
  * spent on a figure a regular expression already has.
  */
 export function countWords(markdown: string): number {
-  return markdown.replace(FORMATTING_TAG_RE, "").match(WORD_RE)?.length ?? 0;
+  const found = withoutCanvases(markdown).replace(FORMATTING_TAG_RE, "").match(WORD_RE) ?? [];
+  let words = 0;
+  for (const word of found) words += UNSPACED_RE.test(word) ? wordsWithin(word) : 1;
+  return words;
+}
+
+/** Scripts written without spaces between the words. */
+const UNSPACED_RE =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+const UNSPACED_ALL_RE = new RegExp(UNSPACED_RE.source, "gu");
+
+let splitter: Intl.Segmenter | null = null;
+
+/** Words in a run without spaces, found by the browser's own dictionary. */
+function wordsWithin(run: string): number {
+  if (typeof Intl.Segmenter === "undefined") {
+    return Math.ceil((run.match(UNSPACED_ALL_RE)?.length ?? 1) / 2);
+  }
+  splitter ??= new Intl.Segmenter(undefined, { granularity: "word" });
+  let words = 0;
+  for (const part of splitter.segment(run)) if (part.isWordLike) words += 1;
+  return words;
+}
+
+/**
+ * Minutes to read a text: 225 words, or 500 characters of a script without
+ * spaces, a minute.
+ */
+function minutesFor(prose: string, words: number): number {
+  if (words === 0) return 0;
+  const characters = prose.match(UNSPACED_ALL_RE)?.length ?? 0;
+  const spaced =
+    characters === 0
+      ? words
+      : (prose.match(WORD_RE)?.filter((word) => !UNSPACED_RE.test(word)).length ?? 0);
+  return Math.max(1, Math.round(spaced / 225 + characters / 500));
 }
 
 /** Cheap document statistics for the properties panel. */
-export function documentStats(markdown: string): DocumentStats {
+export function documentStats(source: string): DocumentStats {
+  const markdown = withoutCanvases(source);
   const prose = markdown.replace(FORMATTING_TAG_RE, "");
   const words = countWords(markdown);
 
@@ -129,7 +178,7 @@ export function documentStats(markdown: string): DocumentStats {
   let links = extractWikilinks(markdown).filter((link) => !link.embed).length;
   let images = 0;
 
-  visit(parseToAst(markdown), (node) => {
+  visit(readTree(markdown), (node) => {
     switch (node.type) {
       case "heading":
         // Matches extractOutline, which leaves out headings with no text.
@@ -170,8 +219,33 @@ export function documentStats(markdown: string): DocumentStats {
     links,
     images,
     tasks: { total, done },
-    readingMinutes: words === 0 ? 0 : Math.max(1, Math.round(words / 225)),
+    readingMinutes: minutesFor(prose, words),
   };
+}
+
+/** A line that could be, or could finish, a first-level heading. */
+const TITLE_LINE_RE = /^[ \t>*+\-\d.)]*(?:#(?:[ \t].*)?|=+[ \t]*)$/gm;
+
+/**
+ * The first H1 of a note, without parsing all of it.
+ *
+ * This is asked of every note in the notebook, several times over, and of the
+ * open note on every keystroke. What comes after a line cannot stop it being a
+ * heading, so parsing down to the first candidate is enough; most notes answer
+ * from their first line, or have no candidate and need no parsing at all.
+ */
+function firstTitle(markdown: string): string | null {
+  const h1 = (text: string) => extractOutline(text).find((entry) => entry.depth === 1)?.text;
+  let tries = 0;
+  for (const match of markdown.matchAll(TITLE_LINE_RE)) {
+    const end = match.index + match[0].length;
+    // A reference link takes its text from a definition further down, and code
+    // full of `# comments` is cheaper to parse once than line by line.
+    if (match[0].includes("[") || (tries += 1) > 3) return h1(markdown) ?? null;
+    const found = h1(markdown.slice(0, end));
+    if (found) return found;
+  }
+  return null;
 }
 
 /**
@@ -183,8 +257,8 @@ export function deriveTitle(markdown: string, frontmatterTitle: unknown, path: s
     return frontmatterTitle.trim();
   }
 
-  const heading = extractOutline(markdown).find((h) => h.depth === 1);
-  if (heading) return heading.text;
+  const heading = firstTitle(markdown);
+  if (heading) return heading;
 
   const base = path.split("/").pop() ?? "Untitled";
   return base.replace(/\.mdx?$/i, "") || "Untitled";
@@ -202,7 +276,8 @@ export function extractTags(markdown: string, frontmatterTags: unknown): string[
 
   // Only match hashtags that begin a word, and skip markdown headings (`# foo`)
   // by requiring a non-space character straight after the hash.
-  for (const match of markdown.matchAll(/(?:^|[\s(])#([\p{L}][\p{L}\p{N}_/-]*)/gu)) {
+  // Not in code, where `#include` and `#main` mean something else.
+  for (const match of maskCode(markdown).matchAll(/(?:^|[\s(])#([\p{L}][\p{L}\p{N}_/-]*)/gu)) {
     if (match[1]) tags.add(match[1]);
   }
 

@@ -117,6 +117,24 @@ export function isRepoRelative(src: string): boolean {
   return !/^[a-z][a-z0-9+.-]*:/i.test(src) && !src.startsWith("//") && !src.startsWith("/");
 }
 
+/** Drawn where a picture on another site has not been asked for. */
+export function needsLoading(host: string): string {
+  const name = (host.length > 36 ? `${host.slice(0, 35)}…` : host).replace(
+    /[<>&"]/g,
+    (c) => `&#${c.charCodeAt(0)};`,
+  );
+  return (
+    "data:image/svg+xml;utf8," +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="120" viewBox="0 0 320 120" role="img" aria-label="Picture not loaded">` +
+        `<rect x="0.5" y="0.5" width="319" height="119" rx="7" fill="none" stroke="#8b8b8b" stroke-opacity="0.45" stroke-dasharray="5 4"/>` +
+        `<text x="160" y="56" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" fill="#8b8b8b">Picture not loaded</text>` +
+        `<text x="160" y="76" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11.5" fill="#8b8b8b" fill-opacity="0.75">It is on ${name}</text>` +
+        `</svg>`,
+    )
+  );
+}
+
 /**
  * Stand-in for an image whose bytes are nowhere to be found.
  *

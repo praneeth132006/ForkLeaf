@@ -175,7 +175,7 @@ export function FreshnessDialog({
                     >
                       {note.title}
                     </button>
-                    <span className="block truncate font-mono text-[10.5px] text-[var(--fl-muted)]">
+                    <span className="block truncate font-mono text-[11px] text-[var(--fl-muted)]">
                       {note.path}
                       {note.ageMonths != null && note.ageMonths > 0
                         ? ` · untouched for ${note.ageMonths} month${note.ageMonths === 1 ? "" : "s"}`
@@ -189,7 +189,7 @@ export function FreshnessDialog({
                       onClick={() => dismiss(note)}
                       title="Hide this until the note is edited again"
                       aria-label={`Dismiss ${note.title}`}
-                      className="shrink-0 rounded border border-[var(--fl-border)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-surface)] hover:text-[var(--fl-text)]"
+                      className="shrink-0 rounded border border-[var(--fl-border)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-surface)] hover:text-[var(--fl-text)]"
                     >
                       It is fine
                     </button>
@@ -219,6 +219,33 @@ export function FreshnessDialog({
               </li>
             ))}
           </ul>
+
+          {survey.undescribed.length > 0 && (
+            <details className="mt-4">
+              <summary className="cursor-pointer font-medium text-[var(--fl-text)]">
+                Pictures without a description ({survey.undescribed.length}{" "}
+                {survey.undescribed.length === 1 ? "note" : "notes"})
+              </summary>
+              <p className="mt-1.5 text-[var(--fl-muted)]">
+                Someone who cannot see them hears only a file name. Click a picture in the note to
+                describe it.
+              </p>
+              <ul className="mt-1.5 space-y-1">
+                {survey.undescribed.map((note) => (
+                  <li key={note.path}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenNote(note.path)}
+                      className="text-left text-[var(--fl-text)] underline decoration-dotted underline-offset-2"
+                    >
+                      {note.title}
+                    </button>
+                    <span className="text-[var(--fl-muted)]"> — {note.pictures.join(", ")}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
 
           <button
             type="button"

@@ -334,6 +334,13 @@ export class IndexedDbDatabase implements LocalDatabase {
     await (await this.db).put("notes", note);
   }
 
+  async updateNote(id: string, change: (note: Note) => Note): Promise<void> {
+    const tx = (await this.db).transaction("notes", "readwrite");
+    const note = await tx.store.get(id);
+    if (note) await tx.store.put(change(note));
+    await tx.done;
+  }
+
   async deleteNote(id: string): Promise<void> {
     await (await this.db).delete("notes", id);
   }
@@ -443,6 +450,10 @@ export class IndexedDbDatabase implements LocalDatabase {
 
   async putMeta<T>(key: string, value: T): Promise<void> {
     await (await this.db).put("meta", { key, value });
+  }
+
+  async deleteMeta(key: string): Promise<void> {
+    await (await this.db).delete("meta", key);
   }
 }
 

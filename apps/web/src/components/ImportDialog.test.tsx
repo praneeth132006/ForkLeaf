@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { ImportDialog } from "./ImportDialog";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { ImportDialog, type ImportWatch } from "./ImportDialog";
 
 afterEach(cleanup);
 
@@ -35,6 +35,50 @@ describe("ImportDialog", () => {
     expect(input.hasAttribute("webkitdirectory")).toBe(true);
   });
 
+  it("shows how far it is and can be stopped", async () => {
+    let watch: { onProgress: (done: number) => void; signal: AbortSignal } | undefined;
+    open({
+      initialSource: "obsidian",
+      onImport: (_plan, given) => {
+        watch = given;
+        return new Promise((resolve) => {
+          given.signal.addEventListener("abort", () =>
+            resolve({ notes: 1, assets: 0, failed: [] }),
+          );
+        });
+      },
+    });
+    choose([picked("Vault/one.md", "# One"), picked("Vault/two.md", "# Two")]);
+    fireEvent.click(await screen.findByRole("button", { name: "Import 2 notes" }));
+    await screen.findByText("0 of 2");
+    act(() => watch!.onProgress(1));
+    expect(screen.getByText("1 of 2")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    expect(await screen.findByText(/Stopped\. Imported 1 note and 0 files of 2/)).toBeTruthy();
+  });
+
+  it("can be paused and goes on where it was", async () => {
+    let went = false;
+    let begin = () => {};
+    const begun = new Promise<void>((resolve) => (begin = resolve));
+    const onImport = vi.fn(async (_plan: unknown, watch: ImportWatch) => {
+      await begun;
+      await watch.ready();
+      went = true;
+      return { notes: 1, assets: 0, failed: [] };
+    });
+    open({ onImport });
+    choose([picked("n/a.md", "[[Gone]]")]);
+    fireEvent.click(await screen.findByRole("button", { name: "Import 1 note" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pause" }));
+    begin();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(went).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText(/Imported 1 note/)).toBeTruthy();
+    expect(screen.getByText(/1 link leads to something/)).toBeTruthy();
+  });
+
   it("shows what an Obsidian vault will bring, then imports it", async () => {
     const props = open({ initialSource: "obsidian" });
     choose([
@@ -58,7 +102,7 @@ describe("ImportDialog", () => {
 
     expect(await screen.findByText("Imported 2 notes and 0 files.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open the first note" }));
-    expect(props.onOpenNote).toHaveBeenCalledWith("Imported/Obsidian/one.md");
+    expect(props.onOpenNote).toHaveBeenCalledWith("Imported/Obsidian/Ideas/two.md");
   });
 
   it("switches the destination with the source, and honours an edited one", async () => {
@@ -154,7 +198,7 @@ describe("ImportDialog", () => {
     fireEvent.change(screen.getByLabelText("Files to import"), {
       target: { files: [picked("plan.md", "# Plan")] },
     });
-    expect(await screen.findByText("renamed — that name is taken")).toBeTruthy();
+    expect(await screen.findByText("renamed — that name is taken or not allowed")).toBeTruthy();
   });
 
   it("chooses the repository, and waits for its files before importing", async () => {

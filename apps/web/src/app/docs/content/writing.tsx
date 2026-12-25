@@ -554,7 +554,7 @@ export function Shortcuts() {
         rows={[
           [<Code key="a">/</Code>, "Open the insert menu, in any view"],
           [<Code key="b">⌘S</Code>, "Push pending changes to GitHub now, instead of waiting"],
-          [<Code key="c">⌘⇧N</Code>, "New note"],
+          [<Code key="c">⌘⌥N</Code>, "New note"],
           [<Code key="d">⌘⇧E</Code>, "Export the current note"],
           [<Code key="y">⌘⇧Y</Code>, "Study the flashcards that are due"],
           [<Code key="e">⌘⇧?</Code>, "Open help"],

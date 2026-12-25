@@ -1,4 +1,5 @@
 import { isDesktopTarget } from "@/lib/desktop-download";
+import { analyticsAllowed } from "@/lib/analytics-consent";
 import { track } from "@/lib/firebase/analytics";
 
 /**
@@ -32,8 +33,10 @@ const FAILURES = new Set([
  *
  * `sessionStorage` rather than a cookie: it stays in the tab, is never sent
  * anywhere, and every cookie ForkLeaf sets is promised to be `httpOnly`.
+ * Without a yes to being counted, nothing is left either.
  */
 export function trackSignInStarted(place: string): void {
+  if (!analyticsAllowed()) return;
   track("github_sign_in_started", { place });
   try {
     window.sessionStorage.setItem(PENDING_KEY, JSON.stringify({ place, at: Date.now() }));

@@ -1,4 +1,5 @@
 import type React from "react";
+import { readRecents } from "./block-recents";
 import type { InsertAction } from "./EditorToolbar";
 import { insertDefinitionsFor, type InsertDefinition, type InsertSurface } from "./insert-actions";
 
@@ -105,10 +106,14 @@ function scoreSlashItem(item: SlashItem, needle: string): number | null {
   const id = item.id.replace(/^[a-z]+:/, "").toLowerCase();
   const label = item.label.toLowerCase();
   const keywords = item.keywords.map((keyword) => keyword.toLowerCase());
+  const block = item.target.kind === "block";
 
   if (id === needle) return 100;
   if (label === needle) return 95;
   if (id.startsWith(needle)) return 80;
+  // "/check" means a checklist. Something that goes into the note comes before
+  // a tool that happens to start with the same letters.
+  if (block && keywords.some((keyword) => keyword.startsWith(needle))) return 75;
   if (label.startsWith(needle)) return 70;
   if (label.split(/\s+/).some((word) => word.startsWith(needle))) return 60;
   if (keywords.some((keyword) => keyword === needle)) return 55;
@@ -117,18 +122,48 @@ function scoreSlashItem(item: SlashItem, needle: string): number | null {
   if (item.group.toLowerCase().startsWith(needle)) return 25;
   if (keywords.some((keyword) => keyword.includes(needle))) return 20;
   if (id.includes(needle)) return 15;
-  return null;
+  const words = needle.split(/\s+/);
+  if (words.length === 1) return null;
+  const all = [label, id, ...keywords].join(" ").split(/[\s-]+/);
+  return words.every((word) => all.some((each) => each.startsWith(word))) ? 10 : null;
 }
 
-/** The items matching a query, best first; everything, grouped, for no query. */
+/** The heading over what was chosen last. */
+export const RECENT_GROUP = "Recent";
+
+/**
+ * What a bare `/` shows: what you chose last, then the blocks.
+ *
+ * It used to list all sixty-odd things, so a table sat between starting a voice
+ * note and installing the browser extension. The rest is one letter away, and
+ * the menu says so.
+ */
+export function browseSlashItems(
+  surface: InsertSurface,
+  extras: readonly InsertAction[] = [],
+  recents: readonly string[] = readRecents(),
+): SlashItem[] {
+  const all = slashItems(surface, extras);
+  const recent = recents.flatMap((id) => {
+    const item = all.find((each) => each.id === id);
+    return item ? [{ ...item, group: RECENT_GROUP }] : [];
+  });
+  const chosen = new Set(recent.map((item) => item.id));
+  const blocks = all.filter(
+    (item) => item.target.kind === "block" && LEADING.includes(item.group) && !chosen.has(item.id),
+  );
+  return [...recent, ...blocks];
+}
+
+/** The items matching a query, best first; the short list for no query. */
 export function filterSlashItems(
   query: string,
   surface: InsertSurface,
   extras: readonly InsertAction[] = [],
 ): SlashItem[] {
-  const items = slashItems(surface, extras);
   const needle = query.trim().toLowerCase();
-  if (!needle) return items;
+  if (!needle) return browseSlashItems(surface, extras);
+  const items = slashItems(surface, extras);
 
   return items
     .map((item, index) => ({ item, index, score: scoreSlashItem(item, needle) }))

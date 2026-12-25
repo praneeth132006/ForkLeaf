@@ -31,6 +31,19 @@ export function withFreshCopy(open: Note[], shown: Note, latest: Note): Note[] {
   return open.map((note, at) => (at === index ? latest : note));
 }
 
+/**
+ * The tabs with what another browser tab just stored in place of `shown`.
+ *
+ * Unsaved-to-GitHub text is fair game here, unlike above: both tabs write to
+ * the same storage, so what is stored *is* the latest version. Anything typed
+ * here since `shown` was read is newer still, and stays.
+ */
+export function withOtherTabCopy(open: Note[], shown: Note, stored: Note): Note[] {
+  return open.map((note) =>
+    note.id === shown.id && note.content === shown.content ? stored : note,
+  );
+}
+
 /** The tabs with a restored note put back where it was in the strip. */
 export function withRestoredTab(open: readonly Note[], note: Note, order: string[]): Note[] {
   if (open.some((candidate) => candidate.path === note.path)) return [...open];

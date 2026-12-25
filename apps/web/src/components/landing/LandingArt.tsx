@@ -119,7 +119,7 @@ export function RepoWindowArt() {
                 <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--fl-text)]">
                   {commit.message}
                 </span>
-                <span className="shrink-0 font-mono text-[10.5px] text-[var(--fl-muted)]">
+                <span className="shrink-0 font-mono text-[11px] text-[var(--fl-muted)]">
                   {commit.sha}
                 </span>
                 <span className="hidden shrink-0 text-[11px] text-[var(--fl-muted)] sm:inline">
@@ -152,7 +152,7 @@ function TreeRow({
         active ? "bg-[var(--fl-accent-soft)] text-[var(--fl-accent)]" : "text-[var(--fl-muted)]"
       }`}
     >
-      <span aria-hidden="true" className="text-[9px] opacity-70">
+      <span aria-hidden="true" className="text-[11px] opacity-70">
         {folder ? "▾" : "•"}
       </span>
       <span className="truncate">{label}</span>
@@ -164,7 +164,7 @@ export function LinksArt() {
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       <div className="rounded-lg border border-[var(--fl-border)] bg-[var(--fl-elevated)] p-3">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
           Meeting notes
         </p>
         <p className="text-[12.5px] leading-relaxed text-[var(--fl-muted)]">
@@ -181,7 +181,7 @@ export function LinksArt() {
       </div>
 
       <div className="rounded-lg border border-[var(--fl-border)] bg-[var(--fl-elevated)] p-3">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
           2 notes link here
         </p>
         {["Meeting notes", "Planning"].map((note) => (
@@ -202,7 +202,7 @@ export function RunArt() {
     <div className="overflow-hidden rounded-lg border border-[var(--fl-border)] bg-[var(--fl-elevated)]">
       <div className="flex items-center gap-2 border-b border-[var(--fl-border)] px-3 py-1.5">
         <span className="font-mono text-[11px] text-[var(--fl-muted)]">python</span>
-        <span className="ml-auto rounded border border-[var(--fl-accent)] px-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--fl-accent)]">
+        <span className="ml-auto rounded border border-[var(--fl-accent)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--fl-accent)]">
           Run
         </span>
       </div>
@@ -210,7 +210,7 @@ export function RunArt() {
         print(&quot;hello world&quot;)
       </p>
       <div className="border-t border-[var(--fl-border)] px-3 py-2">
-        <p className="font-mono text-[10.5px] text-[var(--fl-muted)]">
+        <p className="font-mono text-[11px] text-[var(--fl-muted)]">
           — ran 2026-08-27 11:09 UTC · ok · 34ms
         </p>
         <p className="font-mono text-[12px] text-[var(--fl-text)]">hello world</p>
@@ -267,7 +267,7 @@ export function ReviewArt() {
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       <div className="rounded-lg border border-[var(--fl-border)] bg-[var(--fl-elevated)] p-3">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
           Pull request #42
         </p>
         <p className="text-[12.5px] text-[var(--fl-text)]">Update the deploy runbook</p>
@@ -276,7 +276,7 @@ export function ReviewArt() {
         </p>
       </div>
       <div className="rounded-lg border border-[var(--fl-border)] bg-[var(--fl-elevated)] p-3">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
           Who wrote this line
         </p>
         {[
@@ -337,7 +337,7 @@ export function DesktopArt() {
 export function PublishArt() {
   return (
     <div className="rounded-lg border border-[var(--fl-border)] bg-[var(--fl-elevated)] p-3">
-      <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
+      <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
         Published
       </p>
       <p className="break-all font-mono text-[11.5px] text-[var(--fl-accent)]">
@@ -471,7 +471,7 @@ export function OfflineArt() {
             }`}
           />
           <span className="min-w-0 flex-1 truncate text-[var(--fl-muted)]">{row.label}</span>
-          <span className="shrink-0 text-[10px] uppercase tracking-wider text-[var(--fl-muted)]">
+          <span className="shrink-0 text-[11px] uppercase tracking-wider text-[var(--fl-muted)]">
             {row.state}
           </span>
         </li>
@@ -496,7 +496,7 @@ export function ConflictArt() {
           }`}
         >
           <p
-            className={`mb-2 text-[10px] font-semibold uppercase tracking-wider ${
+            className={`mb-2 text-[11px] font-semibold uppercase tracking-wider ${
               side.accent ? "text-[var(--fl-accent)]" : "text-[var(--fl-muted)]"
             }`}
           >
@@ -532,7 +532,7 @@ export function FlashcardArt() {
         Why is the sky blue? <span className="text-[var(--fl-accent)]">::</span> Rayleigh scattering
       </p>
       <div className="p-3">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
           Due today
         </p>
         <p className="mt-1.5 font-serif text-[1.375rem] leading-tight text-[var(--fl-text)]">
@@ -610,7 +610,7 @@ export function RecallArt() {
             className={`flex items-center justify-between gap-2 rounded-md border-l-2 px-2.5 py-1 text-[11.5px] ${tone[row.state]}`}
           >
             <span className="min-w-0 truncate text-[var(--fl-text)]">{row.text}</span>
-            <span className="shrink-0 text-[10px] uppercase tracking-wider text-[var(--fl-muted)]">
+            <span className="shrink-0 text-[11px] uppercase tracking-wider text-[var(--fl-muted)]">
               {row.state}
             </span>
           </li>

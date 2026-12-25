@@ -171,7 +171,7 @@ describe("EditorSidebar — where new things go", () => {
   it("says where the note will be created, so it is not a surprise", () => {
     renderSidebar("Fieldwork/Soil surveys");
 
-    expect(screen.getByTitle("New note in Fieldwork/Soil surveys (⌘⇧N)")).toBeTruthy();
+    expect(screen.getByTitle("New note in Fieldwork/Soil surveys (⌘⌥N)")).toBeTruthy();
   });
 
   it("still offers the repository root explicitly", () => {
@@ -382,7 +382,7 @@ describe("EditorSidebar — the new note row at any width", () => {
   it("keeps the folder picker attached to New Note", () => {
     renderSidebar("");
 
-    const create = screen.getByTitle("New note at the top of the repository (⌘⇧N)");
+    const create = screen.getByTitle("New note at the top of the repository (⌘⌥N)");
     const picker = screen.getByLabelText("New note in a folder");
 
     expect(picker.parentElement).toBe(create.parentElement);
@@ -397,7 +397,7 @@ describe("EditorSidebar — the new note row at any width", () => {
     const markdown = screen.getByLabelText("Open a Markdown file from this computer");
     const pdf = screen.getByLabelText("Open a PDF from this computer");
     const folder = screen.getByLabelText("New folder");
-    const create = screen.getByTitle("New note at the top of the repository (⌘⇧N)");
+    const create = screen.getByTitle("New note at the top of the repository (⌘⌥N)");
 
     expect(pdf.parentElement).toBe(markdown.parentElement);
     expect(folder.parentElement).toBe(markdown.parentElement);
@@ -407,7 +407,7 @@ describe("EditorSidebar — the new note row at any width", () => {
   it("never breaks the label of the button it is all built around", () => {
     renderSidebar("");
 
-    const create = screen.getByTitle("New note at the top of the repository (⌘⇧N)");
+    const create = screen.getByTitle("New note at the top of the repository (⌘⌥N)");
     expect(create.className).toContain("whitespace-nowrap");
   });
 });

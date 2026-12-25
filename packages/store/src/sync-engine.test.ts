@@ -609,6 +609,10 @@ describe("commit messages", () => {
     expect(describeChanges([change()])).toBe("update todo.md");
     expect(describeChanges([change({ baseSha: null })])).toBe("create todo.md");
     expect(describeChanges([change({ op: "delete" })])).toBe("delete todo.md");
+    const moved = (toPath: string) => describeChanges([change({ op: "rename", toPath })]);
+    expect(moved("done.md")).toBe("rename todo.md to done.md");
+    expect(moved("Home/todo.md")).toBe("move todo.md to Home");
+    expect(moved("todo.md")).toBe("move todo.md to the top folder");
   });
 
   it("summarises a batch", () => {
@@ -624,6 +628,20 @@ describe("SyncEngine", () => {
   let ctx: ReturnType<typeof setup>;
   beforeEach(() => {
     ctx = setup();
+  });
+
+  it("reports once, at the end, when many changes are recorded quietly", async () => {
+    const reports: number[] = [];
+    ctx.engine.subscribe((state) => reports.push(state.pendingCount));
+    reports.length = 0;
+    await ctx.engine.quietly(async () => {
+      for (const path of ["a.md", "b.md", "c.md"]) {
+        await ctx.engine.recordUpsert(makeNote({ id: `ws::${path}`, path }), "x");
+      }
+      expect(await ctx.db.listQueue()).toHaveLength(3);
+      expect(reports).toEqual([]);
+    });
+    expect(reports).toEqual([3]);
   });
 
   it("persists locally before any network call happens", async () => {

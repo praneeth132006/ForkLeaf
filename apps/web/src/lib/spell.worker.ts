@@ -1,5 +1,6 @@
 import nspell from "nspell";
 import { rankSuggestions } from "./spell-rank";
+import { americanForms } from "./spell-british";
 import { VOCABULARY } from "./spell-vocabulary";
 
 /**
@@ -75,7 +76,8 @@ function correct(spell: ReturnType<typeof nspell>, word: string): boolean {
   const plain = word.replace(/’/g, "'");
   if (spell.correct(plain)) return true;
   const lower = plain.toLowerCase();
-  return lower !== plain && spell.correct(lower);
+  if (lower !== plain && spell.correct(lower)) return true;
+  return americanForms(lower).some((form) => spell.correct(form));
 }
 
 scope.onmessage = async (event: MessageEvent<Request>) => {

@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  aliasesOf,
   buildLinkGraph,
   createLinkResolver,
   deriveTitle,
+  extractOutline,
+  extractTags,
   wikilinkToPath,
   type LinkGraph,
   type LinkRef,
@@ -13,9 +16,11 @@ import {
   parseRepoTarget,
   repoTargetUrl,
   type WikiLink,
+  type LinkCandidate,
 } from "@forkleaf/markdown-engine";
+import type { LinkTarget } from "@forkleaf/editor";
 import type { Note } from "@forkleaf/types";
-import { humanise, slugOf } from "@/lib/library";
+import { humanise, isMarkdown, slugOf } from "@/lib/library";
 
 /**
  * The `[[wikilink]]` graph for the workspace currently open.
@@ -38,6 +43,8 @@ export interface LinkIndexInput {
   openNotes: Note[];
   /** Reads every note stored locally for this workspace. */
   loadNotes: () => Promise<Note[]>;
+  /** Moves on when more notes have been stored, to read them again. */
+  storedVersion?: number;
   /** Where a resolved link should point, for middle-click and copy-link. */
   hrefFor: (path: string) => string;
   /**
@@ -63,6 +70,13 @@ export interface LinkIndex {
   outgoingFor: (path: string) => LinkRef[];
   /** Title by path, so the panel can name a note it has never read. */
   titleFor: (path: string) => string;
+  /** What `[[` offers while it is typed. */
+  notes: () => LinkTarget[];
+  headingsOf: (path: string) => string[];
+  /** Every tag in the notebook, the most used first. */
+  tags: () => string[];
+  /** The tags of each note that has any. */
+  tagsByPath: () => ReadonlyMap<string, readonly string[]>;
 }
 
 const EMPTY_GRAPH: LinkGraph = { outgoing: new Map(), backlinks: new Map(), unresolved: [] };
@@ -83,6 +97,7 @@ export function useLinks({
   paths,
   openNotes,
   loadNotes,
+  storedVersion = 0,
   hrefFor,
   repo = null,
 }: LinkIndexInput): LinkIndex {
@@ -130,7 +145,7 @@ export function useLinks({
     };
     // `paths` is a dependency on purpose: a note created or deleted changes
     // the tree, and the stored set has to be re-read to match it.
-  }, [workspaceId, paths]);
+  }, [workspaceId, paths, storedVersion]);
 
   const ready = loaded.workspaceId === workspaceId && loaded.paths === paths;
   const stored = ready ? loaded.notes : NO_NOTES;
@@ -168,6 +183,7 @@ export function useLinks({
       byPath.set(note.path, {
         path: note.path,
         title: deriveTitle(note.content, note.frontmatter.title, note.path),
+        aliases: aliasesOf(note.frontmatter),
         content: note.content,
       });
     }
@@ -195,6 +211,13 @@ export function useLinks({
   const pathFor = useCallback(
     (target: string) => resolveTarget(target)?.path ?? null,
     [resolveTarget],
+  );
+
+  const suggestions = useMemo(
+    () => suggestionsFrom(sources, resolveTarget, () => [...stored, ...openNotes]),
+    // The open notes are read, and `sources` is what says they have changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sources, stored, resolveTarget],
   );
 
   const resolve = useCallback(
@@ -249,7 +272,64 @@ export function useLinks({
       backlinksFor: (path: string) => graph.backlinks.get(path) ?? [],
       outgoingFor: (path: string) => graph.outgoing.get(path) ?? [],
       titleFor: (path: string) => titles.get(path) ?? humanise(slugOf(path)),
+      ...suggestions,
     }),
-    [ready, graph, resolve, pathFor, titles],
+    [ready, graph, resolve, pathFor, titles, suggestions],
   );
+}
+
+/** What `[[` and `#` offer: worked out when first asked for, and then kept. */
+function suggestionsFrom(
+  sources: readonly LinkSource[],
+  resolveTarget: (target: string) => LinkCandidate | null,
+  read: () => Note[],
+): Pick<LinkIndex, "notes" | "tags" | "tagsByPath" | "headingsOf"> {
+  let notes: LinkTarget[] | null = null;
+  let tags: string[] | null = null;
+  let byPath: Map<string, readonly string[]> | null = null;
+
+  const tagsByPath = () => {
+    byPath ??= new Map(
+      read()
+        .map((note) => [note.path, extractTags(note.content, note.frontmatter.tags)] as const)
+        .filter(([, found]) => found.length > 0),
+    );
+    return byPath;
+  };
+
+  /** The name to write: the title, else the file's name, else the whole path. */
+  const nameFor = (source: LinkSource): string =>
+    [source.title, slugOf(source.path)].find(
+      (name) => !/[[\]|#]/.test(name) && resolveTarget(name)?.path === source.path,
+    ) ?? source.path.replace(/\.mdx?$/i, "");
+
+  return {
+    notes: () => {
+      notes ??= sources
+        .filter((source) => isMarkdown(source.path))
+        .map((source) => ({
+          path: source.path,
+          title: source.title,
+          aliases: source.aliases ?? [],
+          insert: () => nameFor(source),
+        }))
+        .sort((a, b) => a.title.localeCompare(b.title));
+      return notes;
+    },
+    tags: () => {
+      if (!tags) {
+        const counts = new Map<string, number>();
+        for (const found of tagsByPath().values()) {
+          for (const tag of found) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+        }
+        tags = [...counts].sort((a, b) => b[1] - a[1]).map(([tag]) => tag);
+      }
+      return tags;
+    },
+    tagsByPath,
+    headingsOf: (path) => {
+      const source = sources.find((candidate) => candidate.path === path);
+      return source ? extractOutline(source.content).map((entry) => entry.text) : [];
+    },
+  };
 }

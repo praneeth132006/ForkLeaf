@@ -6,7 +6,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { GITHUB_SIGN_IN_URL, REPO_URL } from "@/lib/constants";
 import { SectionLink } from "./SectionLink";
-import { GitHubGlyph } from "./Nav";
+import { GitHubGlyph } from "./GitHubGlyph";
+import { useSignedIn } from "@/hooks/useSignedIn";
 
 /**
  * The navigation for everything narrower than `lg`.
@@ -34,7 +35,6 @@ import { GitHubGlyph } from "./Nav";
 const LINKS: { label: string; hash?: string; href?: string; external?: boolean }[] = [
   { label: "Tour", hash: "#tour" },
   { label: "Features", href: "/features" },
-  { label: "What it does", hash: "#toolkit" },
   { label: "Compare", hash: "#compare" },
   { label: "Pricing", hash: "#pricing" },
   { label: "Support", hash: "#support" },
@@ -42,13 +42,8 @@ const LINKS: { label: string; hash?: string; href?: string; external?: boolean }
   { label: "GitHub", href: REPO_URL, external: true },
 ];
 
-export function MobileNav({
-  githubAvailable,
-  signedIn = false,
-}: {
-  githubAvailable: boolean;
-  signedIn?: boolean;
-}) {
+export function MobileNav({ githubAvailable }: { githubAvailable: boolean }) {
+  const signedIn = useSignedIn();
   const pathname = usePathname();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);

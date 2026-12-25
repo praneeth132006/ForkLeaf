@@ -1,5 +1,6 @@
 "use client";
 
+import { tabKeys, tabStop } from "@/lib/tab-keys";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildTimeline, diffLines, sparkline, type RevisionInput } from "@forkleaf/markdown-engine";
 import { Preview } from "@forkleaf/editor";
@@ -428,6 +429,7 @@ export function TimeTravelPanel({
 
         <div
           role="tablist"
+          onKeyDown={tabKeys}
           aria-label="Replay view"
           className="flex rounded-lg border border-[var(--fl-border)] p-0.5"
         >
@@ -437,6 +439,7 @@ export function TimeTravelPanel({
               type="button"
               role="tab"
               aria-selected={view === value}
+              tabIndex={tabStop(view === value)}
               onClick={() => setView(value)}
               className={`rounded-[6px] px-2.5 py-1 text-[12px] font-medium capitalize transition-colors ${
                 view === value

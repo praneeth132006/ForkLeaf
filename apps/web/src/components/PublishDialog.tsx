@@ -455,8 +455,8 @@ export function PublishDialog({
           <strong className="font-medium text-[var(--fl-text)]">{title}</strong> is rendered to a
           single self-contained page — diagrams included — and committed to{" "}
           <code className="font-mono text-[12px]">docs/{slug}.html</code> in{" "}
-          {describeTarget(target)}. GitHub Pages serves it. Nothing is stored on our servers, and
-          unpublishing deletes the file.
+          {describeTarget(target)}. GitHub Pages serves it. The page is never stored on our servers,
+          and unpublishing deletes the file.
         </p>
 
         {targetChooser}

@@ -893,3 +893,120 @@ export async function findPassageThreads(
   }
   return [...byNumber.values()].sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
 }
+
+// ─── A note that was given another name ─────────────────────────────────────
+
+const LABELS_QUERY = `
+  query ForkLeafLabels($owner: String!, $repo: String!, $search: String!) {
+    repository(owner: $owner, name: $repo) {
+      defaultBranchRef { name }
+      discussions(first: 100, orderBy: { field: UPDATED_AT, direction: DESC }) {
+        nodes { id body viewerCanUpdate }
+      }
+    }
+    search(type: DISCUSSION, query: $search, first: 50) {
+      nodes { ... on Discussion { id body viewerCanUpdate repository { nameWithOwner } } }
+    }
+  }
+`;
+
+const RELABEL_MUTATION = `
+  mutation ForkLeafRelabel($discussionId: ID!, $body: String!) {
+    updateDiscussion(input: { discussionId: $discussionId, body: $body }) {
+      discussion { id }
+    }
+  }
+`;
+
+interface Labelled {
+  id: string;
+  body: string;
+  viewerCanUpdate: boolean;
+  repository?: { nameWithOwner: string };
+}
+
+interface LabelsResponse {
+  repository: {
+    defaultBranchRef: { name: string } | null;
+    discussions: { nodes: (Labelled | null)[] };
+  } | null;
+  search: { nodes: (Labelled | null)[] } | null;
+}
+
+/** Beyond this many notes at once, only the recent conversations are looked at. */
+const SEARCHED_MOVES = 10;
+
+/**
+ * Keeps conversations with their notes when the notes get another name.
+ *
+ * A conversation knows its note by the path written in its opening post, so a
+ * rename would leave it behind. Only for the repository's main branch: on any
+ * other, the note still has its old name for everybody else. Returns how many
+ * were brought along.
+ */
+export async function moveConversations(
+  gql: GraphQLRunner,
+  options: {
+    owner: string;
+    repo: string;
+    branch: string;
+    moves: readonly { from: string; to: string }[];
+  },
+): Promise<number> {
+  const { owner, repo, branch } = options;
+  const moves = options.moves.filter((move) => move.from !== move.to);
+  if (moves.length === 0) return 0;
+
+  const found = new Map<string, Labelled>();
+  const fullName = `${owner}/${repo}`.toLowerCase();
+  for (const move of moves.slice(0, SEARCHED_MOVES)) {
+    const data = await gql<LabelsResponse>(
+      LABELS_QUERY,
+      { owner, repo, search: `repo:${owner}/${repo} in:body "${encodeURIComponent(move.from)}"` },
+      { allowPartial: true },
+    );
+    if (!data.repository || data.repository.defaultBranchRef?.name !== branch) return 0;
+    for (const node of [
+      ...data.repository.discussions.nodes,
+      ...(data.search?.nodes ?? []).filter(
+        (each) => each?.repository?.nameWithOwner?.toLowerCase() === fullName,
+      ),
+    ]) {
+      if (node && typeof node.body === "string") found.set(node.id, node);
+    }
+  }
+
+  // One rename each, looked up by the old name: with two notes swapping names,
+  // going through the list in turn would move a conversation there and back.
+  const hashed = await Promise.all(
+    moves.map(async (move) => ({
+      ...move,
+      hash: await pageHash(move.from),
+      toHash: await pageHash(move.to),
+    })),
+  );
+
+  let moved = 0;
+  for (const { id, body, viewerCanUpdate } of found.values()) {
+    if (!viewerCanUpdate) continue;
+    const passage = passageOf(body);
+    const move = hashed.find((each) =>
+      passage ? passage.path === each.from : isConversationFor(body, each.from, each.hash),
+    );
+    if (!move) continue;
+
+    const link = (path: string) => fileLink({ owner, repo, branch, path });
+    const next = [
+      [link(move.from), link(move.to)],
+      [noteMarker(move.from), noteMarker(move.to)],
+      [pageHashMarker(move.hash), pageHashMarker(move.toHash)],
+      ...(passage
+        ? [[passageMarker(move.from, passage.quote), passageMarker(move.to, passage.quote)]]
+        : []),
+    ].reduce((text, [before, after]) => text.split(before!).join(after!), body);
+    if (next === body) continue;
+    await gql(RELABEL_MUTATION, { discussionId: id, body: next }, { write: true });
+    moved += 1;
+  }
+  return moved;
+}

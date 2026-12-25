@@ -1,6 +1,7 @@
-import { parseCardLine } from "@forkleaf/markdown-engine";
+import { foldForSearch, parseCardLine } from "@forkleaf/markdown-engine";
 import { dateStamp } from "@/lib/templates";
 import { diagramCards } from "@/lib/diagram-cards";
+import { readPictureLabels, type Box } from "@/lib/picture-cards";
 import { memoryFromSm2, nextInterval, remember, type FsrsGrade } from "@/lib/fsrs";
 
 /**
@@ -28,15 +29,19 @@ export interface Card {
   line: number;
   /** How it was written: `q :: a`, both ways with `:::`, or a highlighted blank. */
   kind: CardKind;
+  /** For a part hidden on a picture: which picture, and where. */
+  picture?: { src: string; alt: string; box: Box };
 }
 
-export type CardKind = "basic" | "reversed" | "cloze" | "diagram";
+export type CardKind = "basic" | "reversed" | "cloze" | "diagram" | "picture";
 
 export interface FindOptions {
   /** Read `==highlighted==` words as blanks to fill in. */
   clozes?: boolean;
   /** Ask what follows each step of the note's flowcharts, states and mind maps. */
   diagrams?: boolean;
+  /** Ask about parts hidden on pictures, where a picture can be shown. */
+  pictures?: boolean;
 }
 
 export interface CardState {
@@ -192,6 +197,7 @@ export function wantsClozes(frontmatter: Record<string, unknown>, content: strin
  * - A question, a line holding only `?` (or `??` for both ways), then the
  *   answer, all in one paragraph — a card over several lines.
  * - With `clozes`, each `==highlight==` is a blank in its sentence.
+ * - With `pictures`, each part hidden on a picture by a `labels` block.
  * - With `diagrams`, each arrow in a flowchart, state diagram or mind map.
  *
  * The same spellings Obsidian's spaced-repetition plugin reads. Nothing in
@@ -205,11 +211,27 @@ export function findCards(
 ): Card[] {
   const cards: Card[] = [];
   const seen = new Set<string>();
-  const add = (question: string, answer: string, line: number, kind: CardKind, key = question) => {
+  const add = (
+    question: string,
+    answer: string,
+    line: number,
+    kind: CardKind,
+    key = question,
+    picture?: Card["picture"],
+  ) => {
     const id = cardId(path, key);
     if (seen.has(id)) return;
     seen.add(id);
-    cards.push({ id, path, noteTitle, question, answer, line, kind });
+    cards.push({
+      id,
+      path,
+      noteTitle,
+      question,
+      answer,
+      line,
+      kind,
+      ...(picture ? { picture } : {}),
+    });
   };
 
   // Lines that can hold cards, in blocks split by blank lines, code, tables
@@ -281,6 +303,15 @@ export function findCards(
         for (const cloze of clozeCards(entry.text)) {
           add(cloze.question, cloze.answer, entry.line, "cloze", cloze.key);
         }
+      }
+    }
+  }
+
+  if (options.pictures) {
+    for (const { src, alt, parts, line } of readPictureLabels(content)) {
+      for (const { label, ...box } of parts) {
+        const question = `${/\.\w{2,5}$/.test(alt) ? noteTitle : alt || noteTitle}: what is hidden?`;
+        add(question, label, line, "picture", `${src}#${label}`, { src, alt, box });
       }
     }
   }
@@ -486,11 +517,7 @@ export function formatSchedule(schedule: Schedule): string {
 
 /** Letters and digits only, lower case, accents dropped. */
 function letters(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^\p{L}\p{N}]+/gu, "");
+  return foldForSearch(text).replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
 }
 
 /** Edit distance, giving up once it is past `limit`. */

@@ -41,6 +41,10 @@ export interface CourseBridge {
   folders: () => Promise<readonly string[]>;
   load: (folder: string) => Promise<CourseData>;
   open: (path: string) => void;
+  /** Makes a folder and gives its name back, or null when it could not. */
+  createFolder?: (name: string) => Promise<string | null>;
+  /** Starts a note in the folder and opens it. */
+  addLesson?: (folder: string) => void;
   /** The folder of the note being edited, to offer first. */
   currentFolder?: () => string | null;
 }
@@ -77,6 +81,7 @@ function CourseNodeView({ node, updateAttributes, extension, editor, selected }:
   const [folders, setFolders] = useState<readonly string[]>([]);
   const [load, setLoad] = useState<Load>({ kind: "idle" });
   const [quiz, setQuiz] = useState<Quiz>(null);
+  const [naming, setNaming] = useState("");
 
   useEffect(() => {
     if (!bridge) return;
@@ -133,6 +138,14 @@ function CourseNodeView({ node, updateAttributes, extension, editor, selected }:
   const choose = (value: string) => {
     if (!canEdit) return;
     updateAttributes({ folder: value, done: value === folder ? done : [] });
+  };
+
+  const makeFolder = async () => {
+    const made = await bridge?.createFolder?.(naming.trim());
+    if (!made) return;
+    setFolders((list) => (list.includes(made) ? list : [...list, made]));
+    setNaming("");
+    choose(made);
   };
 
   const suggestion = bridge?.currentFolder?.() ?? null;
@@ -195,6 +208,30 @@ function CourseNodeView({ node, updateAttributes, extension, editor, selected }:
                   Make a course of {suggestion}
                 </button>
               )}
+              {canEdit && bridge.createFolder && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    value={naming}
+                    onChange={(event) => setNaming(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter" || !naming.trim()) return;
+                      event.preventDefault();
+                      void makeFolder();
+                    }}
+                    aria-label="Name of a new folder"
+                    placeholder={folders.length > 0 ? "Or a new folder…" : "Name a folder…"}
+                    className="fl-input min-w-0 max-w-56 px-2 py-1 text-[13px]"
+                  />
+                  <button
+                    type="button"
+                    disabled={!naming.trim()}
+                    onClick={() => void makeFolder()}
+                    className={button}
+                  >
+                    New folder
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -206,7 +243,18 @@ function CourseNodeView({ node, updateAttributes, extension, editor, selected }:
           {load.kind === "error" && <p className="text-[var(--fl-danger)]">{load.message}</p>}
 
           {load.kind === "ready" && lessons.length === 0 && (
-            <p className="text-[var(--fl-muted)]">There are no notes in {folder} yet.</p>
+            <div className="grid gap-2">
+              <p className="text-[var(--fl-muted)]">There are no notes in {folder} yet.</p>
+              {canEdit && bridge?.addLesson && (
+                <button
+                  type="button"
+                  onClick={() => bridge.addLesson!(folder)}
+                  className={`${button} justify-self-start`}
+                >
+                  Add the first lesson
+                </button>
+              )}
+            </div>
           )}
 
           {load.kind === "ready" && lessons.length > 0 && (

@@ -352,7 +352,18 @@ export function PublishBookDialog({
       setError(messageFor(problem));
       setStage("idle");
     }
-  }, [ordered, asCourse, lessons, title, book, target, workspace.repo, garden, commentsConfig]);
+  }, [
+    ordered,
+    asCourse,
+    lessons,
+    title,
+    book,
+    target,
+    workspace,
+    assetUrls,
+    garden,
+    commentsConfig,
+  ]);
 
   const unpublish = useCallback(async () => {
     setStage("working");

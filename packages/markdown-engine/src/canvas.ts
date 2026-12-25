@@ -358,6 +358,34 @@ export function fitView(
   };
 }
 
+/** Below this, the words on a card are too small to read. */
+export const READABLE_ZOOM = 0.6;
+
+/**
+ * How a board opens: all of it when that can be read, and otherwise at a size
+ * that can be, starting from the board's first card. Fitting thirty cards into
+ * a note's column opened them as unreadable specks. A board read left to right
+ * starts at its left edge, level with that card; any other starts with the card
+ * in the middle.
+ */
+export function openingView(
+  canvas: Canvas,
+  viewport: { width: number; height: number },
+  from: "middle" | "left" = "middle",
+): View {
+  const fitted = fitView(canvas, viewport);
+  const start = canvas.nodes.find((node) => node.type !== "group");
+  if (!start || fitted.zoom >= READABLE_ZOOM) return fitted;
+  return {
+    x:
+      from === "left"
+        ? bounds(canvas.nodes)!.x - 32
+        : start.x + start.width / 2 - viewport.width / (2 * READABLE_ZOOM),
+    y: start.y + start.height / 2 - viewport.height / (2 * READABLE_ZOOM),
+    zoom: READABLE_ZOOM,
+  };
+}
+
 /** Zooms around a screen point, so what is under the cursor stays under it. */
 export function zoomAt(view: View, screen: { x: number; y: number }, factor: number): View {
   const zoom = clampZoom(view.zoom * factor);

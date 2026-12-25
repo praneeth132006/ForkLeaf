@@ -1,5 +1,6 @@
 "use client";
 
+import { DISPLAY_INIT } from "@/lib/display-size";
 import { useCallback, useSyncExternalStore } from "react";
 import {
   ACCENT_PROPERTIES,
@@ -237,7 +238,7 @@ export const THEME_INIT_SCRIPT = `
   )};
   var properties = ${JSON.stringify(ACCENT_PROPERTIES)};
   var root = document.documentElement;
-
+${DISPLAY_INIT}
   try {
     var stored = localStorage.getItem(${JSON.stringify(STORAGE_KEY)});
     var theme = stored === "dark" || stored === "light"
