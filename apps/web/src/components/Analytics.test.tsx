@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { StrictMode } from "react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ path: "/editor", search: "note=private.md" }));
@@ -23,7 +23,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it("counts routes once under StrictMode and ignores private note navigation", () => {
+it("counts routes once under StrictMode and ignores private note navigation", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
   chooseAnalytics("yes");
   const view = render(
@@ -31,7 +31,7 @@ it("counts routes once under StrictMode and ignores private note navigation", ()
       <Analytics />
     </StrictMode>,
   );
-  expect(track).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(track).toHaveBeenCalledTimes(1));
   expect(track).toHaveBeenLastCalledWith("page_view", {
     page_path: "/editor",
     page_query: undefined,
@@ -60,7 +60,7 @@ it("counts routes once under StrictMode and ignores private note navigation", ()
   expect(JSON.stringify(track.mock.calls)).not.toContain("private");
 });
 
-it("counts nothing until the visitor agrees, and stops when they change their mind", () => {
+it("counts nothing until the visitor agrees, and stops when they change their mind", async () => {
   vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test");
   const fetched = vi.fn().mockResolvedValue({ ok: false });
   vi.stubGlobal("fetch", fetched);
@@ -74,7 +74,7 @@ it("counts nothing until the visitor agrees, and stops when they change their mi
   expect(fetched).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole("button", { name: "Yes, that’s fine" }));
-  expect(track).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(track).toHaveBeenCalledTimes(1));
   expect(screen.queryByRole("region", { name: "Usage statistics" })).toBeNull();
 
   window.localStorage.setItem("ph_abc_posthog", "{}");

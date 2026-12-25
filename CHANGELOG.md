@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Analytics
+
+Nothing used for counting is downloaded until you say yes.
+
 ### PDFs
 
 Highlights work in a PDF opened from your computer without signing in, and follow it if you save it to the notebook. Quoting says which note the passage went to.
