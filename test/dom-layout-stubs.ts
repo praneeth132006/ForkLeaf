@@ -1,3 +1,5 @@
+import { afterAll } from "vitest";
+
 /**
  * Layout methods jsdom leaves off `Range`.
  *
@@ -21,4 +23,22 @@ if (typeof Range !== "undefined") {
     Range.prototype.getClientRects = () =>
       Object.assign([] as DOMRect[], { item: () => null }) as unknown as DOMRectList;
   }
+}
+
+/**
+ * Lets the editor finish closing before its page is taken away.
+ *
+ * Tiptap destroys an unmounted editor on a timer rather than at once, and
+ * ProseMirror reads the last changes to the page on another, 20ms later. After
+ * the last test in a file nothing waited for either, so on a slow machine the
+ * page could be gone first: every test passed, and the run failed on "window is
+ * not defined".
+ *
+ * Timers fire in the order they are due, so one set after those and due later
+ * comes after them however slow the machine is. The real `setTimeout` is kept
+ * here because a test may have left a fake one in its place.
+ */
+if (typeof window !== "undefined") {
+  const later = globalThis.setTimeout;
+  afterAll(() => new Promise<void>((done) => void later(done, 50)));
 }

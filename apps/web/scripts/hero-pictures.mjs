@@ -204,7 +204,10 @@ function answer(url, request, size) {
       }
       const one = REVISIONS.find((revision) => revision.sha === at.get("sha"));
       if (one) return { content: one.content };
-      return { commits: REVISIONS.map(({ content: _, ...commit }) => commit) };
+      return {
+        // Without what each one held, as the app's own list comes.
+        commits: REVISIONS.map((revision) => ({ ...revision, content: undefined })),
+      };
     }
     case "/api/gh/commit":
       return {
