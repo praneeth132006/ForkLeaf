@@ -294,8 +294,10 @@ import { Dialog } from "@/components/Dialog";
 import { PromptDialog, type PromptRequest } from "@/components/PromptDialog";
 import { CommandPalette, type Command } from "@/components/CommandPalette";
 import { SettingsDialog } from "@/components/SettingsDialog";
+import { StorageDialog } from "@/components/StorageDialog";
 import { VersionsDialog } from "@/components/VersionsDialog";
 import { useVersions } from "@/hooks/useVersions";
+import { saveBackup } from "@/lib/backup";
 import { keepVersion, versionsOf } from "@/lib/versions";
 import { finishCommands } from "@/lib/command-list";
 import { StorageBlocked } from "@/components/StorageBlocked";
@@ -4557,6 +4559,14 @@ export function EditorWorkspace() {
         keywords: "restore undelete recover deleted removed trash bin lost undo",
         run: () => setDialog("recently-deleted"),
       });
+      list.push({
+        id: "storage",
+        label: "Storage and backup",
+        group: "Notes",
+        hint: "Save a copy of every note, see the space used and the largest notes",
+        keywords: "backup back up zip copy space quota size largest biggest full disk safe keep",
+        run: () => setDialog("storage"),
+      });
       if (note && !sealed) {
         list.push({
           id: "versions",
@@ -7992,6 +8002,26 @@ export function EditorWorkspace() {
             }}
             onClose={() => setDialog(null)}
             {...(workspace.isLocal ? {} : { onGitHub: () => setDialog("history") })}
+          />
+        )}
+
+        {openDialog === "storage" && workspace && (
+          <StorageDialog
+            workspaceId={workspace.id}
+            isLocal={Boolean(workspace.isLocal)}
+            loadNotes={async () =>
+              (await notebook.allNotes()).map((entry) => ({
+                path: entry.path,
+                title: deriveTitle(entry.content, entry.frontmatter.title, entry.path),
+                content: entry.content,
+              }))
+            }
+            onBackup={async () => saveBackup(await notebook.allNotes(), notebook.assetUrls)}
+            onOpenNote={(path) => {
+              setDialog(null);
+              void notebook.openNote(path);
+            }}
+            onClose={() => setDialog(null)}
           />
         )}
 

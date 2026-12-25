@@ -671,6 +671,14 @@ export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
         tags: ["new"],
       },
       {
+        id: "storage",
+        title: "Storage and backup",
+        summary:
+          "Every note and picture saved as one .zip, the space used, and the notes that take the most of it.",
+        how: "⌘K → Storage and backup",
+        tags: ["new"],
+      },
+      {
         id: "deleted",
         title: "Bring back a deleted note",
         summary:

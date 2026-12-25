@@ -404,6 +404,8 @@ export async function exportWorkspace(
    * resolver was quietly wrong for every other note in it.
    */
   resolveImageFor?: (note: Note) => ImageResolver | undefined,
+  /** Pictures and other files to put in beside the notes. */
+  files: readonly { path: string; blob: Blob }[] = [],
 ): Promise<ExportResult> {
   const JSZip = (await import("jszip")).default;
   const zip = new JSZip();
@@ -436,6 +438,7 @@ export async function exportWorkspace(
     const path = note.path.replace(/\.mdx?$/i, `.${extensionFor(format)}`);
     zip.file(path, result.blob);
   }
+  for (const { path, blob: contents } of files) zip.file(path, contents);
 
   return {
     blob: await zip.generateAsync({ type: "blob", compression: "DEFLATE" }),

@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Storage and backup
+
+⌘K → “Storage and backup” saves every note and picture as one .zip, says when a copy is due, shows the space used and the largest notes, and can ask the browser not to clear them.
+
 ### Earlier versions
 
 Every note keeps how it read before, in this browser, for 30 days and without GitHub. ⌘K → “Earlier versions of this note” shows what changed and puts one back. Erasing, encrypting or deleting a note for good removes them.
