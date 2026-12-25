@@ -501,8 +501,8 @@ export function Importing() {
       </Lead>
       <OL>
         <LI>
-          The <strong>Import</strong> button beside <strong>New Note</strong> in the sidebar, or{" "}
-          <strong>⌘K → Import Markdown files</strong>.
+          The arrow beside <strong>New Note</strong> in the sidebar, then{" "}
+          <strong>Import Markdown files</strong>, or <strong>⌘K → Import Markdown files</strong>.
         </LI>
         <LI>
           Pick <strong>Markdown files</strong>, <strong>Obsidian vault</strong> or{" "}

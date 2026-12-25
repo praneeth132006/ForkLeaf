@@ -431,13 +431,6 @@ export function EditorToolbar({
               Adding image…
             </span>
           )}
-          <span className="hidden items-center gap-1.5 text-[11.5px] text-[var(--fl-muted)] xl:flex">
-            Press
-            <kbd className="rounded border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-1.5 py-0.5 font-mono text-[11px]">
-              /
-            </kbd>
-            for blocks
-          </span>
         </div>
       </div>
 

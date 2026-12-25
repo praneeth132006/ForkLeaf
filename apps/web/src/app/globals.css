@@ -909,6 +909,14 @@ select:focus-visible {
   margin: 2rem 0;
 }
 
+/* Selected, a divider is still a line. The outline every other block gets
+   drew a long empty box around something one pixel tall. */
+.fl-prose hr.ProseMirror-selectednode {
+  outline: none;
+  border-top-color: var(--fl-accent);
+  box-shadow: 0 1px 0 var(--fl-accent);
+}
+
 /* A formula in Rich view, and the box its TeX is edited in. */
 .fl-maths {
   cursor: pointer;

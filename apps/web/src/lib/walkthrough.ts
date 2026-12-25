@@ -86,7 +86,7 @@ export function walkthroughSteps({
     {
       target: "help",
       title: "That is the tour",
-      body: "Help has the guides and shortcuts, and can show you this again.",
+      body: "Help, under ⋯, has the guides and shortcuts, and can show you this again. The theme is there too.",
     },
   ];
 }

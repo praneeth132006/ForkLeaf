@@ -264,8 +264,9 @@ export function Reading() {
         character in the middle of a paragraph.
       </P>
       <P>
-        The padlock in the editor header locks the note on screen. <Code>⌘⇧L</Code> does the same,
-        and so does <strong>Lock this note against editing</strong> in ⌘K.
+        <strong>Make this note read-only</strong>, in the ⋯ menu at the top of the editor, locks the
+        note on screen, and a padlock beside the menu shows that it is on. <Code>⌘⇧L</Code> does the
+        same, and so does <strong>Lock this note against editing</strong> in ⌘K.
       </P>
 
       <H3 id="locking-what">What a lock stops</H3>

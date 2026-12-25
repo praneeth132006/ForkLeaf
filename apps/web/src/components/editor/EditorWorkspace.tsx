@@ -5987,7 +5987,7 @@ export function EditorWorkspace() {
 
   if (!notebook.ready) return <BootScreen message={notebook.busy ?? undefined} />;
 
-  /** What the header has no room for on a phone. */
+  /** The header's ⋯ menu: what is used seldom, and all a phone has no room for. */
   const headerItems: MenuItem[] = [
     { label: "All tools", onSelect: () => setDialog("tools") },
     ...(note
@@ -6305,7 +6305,7 @@ export function EditorWorkspace() {
                           onClick={() => notebook.setViewMode(option.value)}
                           className={`rounded-[6px] px-2 py-1 text-[12.5px] font-medium transition-colors sm:px-3 ${
                             mode === option.value
-                              ? "bg-[var(--fl-accent)] text-[var(--fl-accent-contrast)]"
+                              ? "bg-[var(--fl-elevated)] text-[var(--fl-text)]"
                               : "text-[var(--fl-muted)] hover:text-[var(--fl-text)]"
                           }`}
                         >
@@ -6317,26 +6317,13 @@ export function EditorWorkspace() {
                 ) : null}
 
                 <div className="flex shrink-0 items-center justify-end gap-1">
-                  {/* Search reads as the way into everything, which it is: notes
-                  first, then every command in the editor. */}
-                  <button
-                    data-tour="search"
-                    type="button"
-                    onClick={() => setPaletteOpen(true)}
-                    title="Search notes and commands (⌘K)"
-                    className="hidden items-center gap-2 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] py-1.5 pl-2.5 pr-2 text-[12.5px] text-[var(--fl-muted)] transition-colors hover:border-[var(--fl-border-strong)] hover:text-[var(--fl-text)] @2xl:inline-flex"
-                  >
-                    <SearchGlyph />
-                    <span>Search</span>
-                    <kbd className="rounded border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-1 py-0.5 font-sans text-[11px]">
-                      ⌘K
-                    </kbd>
-                  </button>
-
+                  {/* Icons only, and few of them: the row belongs to the open notes.
+                  What is used once a week (theme, help, read-only) is in the ⋯
+                  menu at every width, and every icon says its name on hover. */}
                   <IconButton
+                    tour="search"
                     onClick={() => setPaletteOpen(true)}
-                    label="Search notes and commands"
-                    className="@2xl:hidden"
+                    label="Search notes and commands (⌘K)"
                   >
                     <SearchGlyph />
                   </IconButton>
@@ -6393,28 +6380,23 @@ export function EditorWorkspace() {
                     </button>
                   )}
 
-                  {note && (
+                  {/* Only while it is on. A note that takes typing needs no sign
+                  saying so; locking one is in the ⋯ menu. */}
+                  {note && noteLocked && (
                     <IconButton
                       onClick={() => notebook.toggleLocked(note.path)}
-                      label={
-                        noteLocked ? "Allow editing again (⌘⇧L)" : "Make this note read-only (⌘⇧L)"
-                      }
-                      className={
-                        noteLocked
-                          ? "inline-flex bg-[var(--fl-accent-soft)] text-[var(--fl-accent)]"
-                          : "@max-2xl:hidden"
-                      }
+                      label="Allow editing again (⌘⇧L)"
+                      className="inline-flex bg-[var(--fl-accent-soft)] text-[var(--fl-accent)]"
                     >
-                      {noteLocked ? <LockedGlyph /> : <UnlockedGlyph />}
+                      <LockedGlyph />
                     </IconButton>
                   )}
 
-                  <button
-                    data-tour="tools"
-                    type="button"
+                  <IconButton
+                    tour="tools"
                     onClick={() => setDialog("tools")}
-                    title="Every tool in the editor, as buttons"
-                    className="inline-flex @max-2xl:hidden items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12.5px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
+                    label="All tools"
+                    className="@max-2xl:hidden"
                   >
                     <svg
                       viewBox="0 0 16 16"
@@ -6429,13 +6411,7 @@ export function EditorWorkspace() {
                       <rect x="2" y="9" width="5" height="5" rx="1.2" />
                       <rect x="9" y="9" width="5" height="5" rx="1.2" />
                     </svg>
-                    {/* By the header's own width, not the window's: with both side
-                      panels open a wide window still leaves a narrow column,
-                      and labels sized for the window pushed the last buttons
-                      off the edge, so the column scrolled sideways. */}
-                    <span className="hidden @3xl:inline">All tools</span>
-                    <span className="sr-only @3xl:hidden">All tools</span>
-                  </button>
+                  </IconButton>
 
                   {/* Focus mode had no button — only a command-palette entry,
                   which means only the people who already knew it existed ever
@@ -6461,33 +6437,6 @@ export function EditorWorkspace() {
                       </svg>
                     </IconButton>
                   )}
-
-                  <IconButton
-                    tour="help"
-                    onClick={() => setDialog("help")}
-                    label="Help (⌘⇧?)"
-                    className="@max-2xl:hidden"
-                  >
-                    <svg
-                      viewBox="0 0 16 16"
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                    >
-                      <circle cx="8" cy="8" r="6.25" />
-                      <path d="M6.2 6.2a1.9 1.9 0 1 1 2.3 2.2v1.1M8.5 12h.01" />
-                    </svg>
-                  </IconButton>
-
-                  <IconButton
-                    onClick={toggleTheme}
-                    label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-                    className="@max-2xl:hidden"
-                  >
-                    {theme === "dark" ? <SunGlyph /> : <MoonGlyph />}
-                  </IconButton>
 
                   {/* The assistant. One button, in the header where the other
                   panels are toggled, because a feature reachable only from the
@@ -6545,9 +6494,8 @@ export function EditorWorkspace() {
                     </svg>
                   </IconButton>
 
-                  {/* Everything that did not fit. Before this, the buttons ran off
-                  the edge of a phone, and the last of them was the only way to
-                  export a note. */}
+                  {/* The rest: always theme, help and read-only, and on a phone
+                  everything that did not fit. */}
                   <IconButton
                     onClick={(event) => {
                       const box = event.currentTarget.getBoundingClientRect();
@@ -6561,8 +6509,9 @@ export function EditorWorkspace() {
                       );
                     }}
                     label="More"
+                    tour="help"
                     menu
-                    className="relative @2xl:hidden"
+                    className="relative"
                   >
                     <svg viewBox="0 0 16 16" className="h-4 w-4" fill="currentColor">
                       <circle cx="3" cy="8" r="1.4" />
@@ -6572,7 +6521,7 @@ export function EditorWorkspace() {
                     {conversation.unread > 0 && (
                       <span
                         aria-hidden="true"
-                        className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--fl-accent)]"
+                        className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--fl-accent)] @2xl:hidden"
                       />
                     )}
                   </IconButton>
@@ -8778,26 +8727,6 @@ function LockedGlyph() {
   );
 }
 
-/** The same padlock, open. */
-function UnlockedGlyph() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      className="h-4 w-4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="3.25" y="7" width="9.5" height="7" rx="1.5" />
-      <path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.6" />
-      <path d="M8 9.75v1.5" />
-    </svg>
-  );
-}
-
 function SearchGlyph() {
   return (
     <svg
@@ -8810,37 +8739,6 @@ function SearchGlyph() {
     >
       <circle cx="7" cy="7" r="4.25" />
       <path d="m10.2 10.2 3.05 3.05" />
-    </svg>
-  );
-}
-
-function SunGlyph() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      className="h-4 w-4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-    >
-      <circle cx="8" cy="8" r="3" />
-      <path d="M8 1v1.5M8 13.5V15M15 8h-1.5M2.5 8H1M12.95 3.05l-1.06 1.06M4.11 11.89l-1.06 1.06M12.95 12.95l-1.06-1.06M4.11 4.11 3.05 3.05" />
-    </svg>
-  );
-}
-
-function MoonGlyph() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      className="h-4 w-4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinejoin="round"
-    >
-      <path d="M13.5 9.7A6 6 0 0 1 6.3 2.5a6 6 0 1 0 7.2 7.2Z" />
     </svg>
   );
 }

@@ -235,11 +235,6 @@ export function EditorStatusBar({
 
       {workspace && !workspace.isLocal && (
         <>
-          <Marquee
-            text={`${workspace.repo.owner}/${workspace.repo.repo}`}
-            className="hidden max-w-[10rem] shrink sm:block"
-          />
-
           {/* The branch is a control now, not a label: writing documentation
               straight onto a repository's default branch is rarely what anyone
               wants, and there was previously no way to see or change it. */}
@@ -318,13 +313,12 @@ export function EditorStatusBar({
             </span>
           )}
 
-          {/* Facts about the bytes on disk. ForkLeaf always writes UTF-8 with
-              LF endings, so these are statements rather than settings. */}
-          <span className="hidden md:inline">UTF-8</span>
-          <span className="hidden md:inline">LF</span>
-          <span className="hidden md:inline">Markdown</span>
-
-          <span className="shrink-0 tabular-nums">
+          {/* The encoding never changes, so it is a hover away rather than
+              three permanent labels. */}
+          <span
+            className="hidden shrink-0 tabular-nums sm:inline"
+            title="Markdown · UTF-8 · LF line endings"
+          >
             {words.toLocaleString()} {words === 1 ? "word" : "words"}
           </span>
           {checksPaused && (

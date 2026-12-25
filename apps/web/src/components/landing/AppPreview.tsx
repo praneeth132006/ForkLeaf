@@ -332,9 +332,6 @@ function TabStrip({ scene }: { scene: SceneId }) {
   return (
     <div className="flex shrink-0 items-center gap-2 border-b border-[var(--fl-border)] px-3 py-2">
       <div className="flex min-w-0 items-center gap-1.5 rounded-md border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-2 py-1 text-[11.5px]">
-        <span aria-hidden="true" className="text-[var(--fl-muted)]">
-          ▤
-        </span>
         <span className="max-w-[7rem] truncate text-[var(--fl-text)]">
           {scene === "links" ? "2026-08-14" : "Sync engine"}
         </span>
@@ -343,13 +340,13 @@ function TabStrip({ scene }: { scene: SceneId }) {
         </span>
       </div>
 
-      <div className="hidden rounded-md bg-[var(--fl-elevated)] p-0.5 @2xl:flex">
+      <div className="ml-auto hidden rounded-md border border-[var(--fl-border)] p-0.5 @2xl:flex">
         {modes.map((mode) => (
           <span
             key={mode}
             className={`rounded px-2 py-0.5 text-[11.5px] font-medium ${
               mode === active
-                ? "bg-[var(--fl-accent)] text-[var(--fl-accent-contrast)]"
+                ? "bg-[var(--fl-elevated)] text-[var(--fl-text)]"
                 : "text-[var(--fl-muted)]"
             }`}
           >
@@ -358,19 +355,10 @@ function TabStrip({ scene }: { scene: SceneId }) {
         ))}
       </div>
 
-      <div className="ml-auto hidden items-center gap-1.5 rounded-md border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-2 py-1 text-[11px] text-[var(--fl-muted)] @xl:flex">
-        <span aria-hidden="true">⌕</span> Search
-        <span className="rounded bg-[var(--fl-surface)] px-1 font-mono text-[11px]">⌘K</span>
-      </div>
-
       <span className="hidden items-center gap-2 pl-1 text-[12px] text-[var(--fl-muted)] @4xl:flex">
-        {/* The lock is the reading-mode control: it is on when the scene is one
-            you would be reading rather than writing. */}
-        <span className={scene === "links" || scene === "blame" ? "text-[var(--fl-accent)]" : ""}>
-          ⌸
-        </span>
-        <span>?</span>
-        <span>◐</span>
+        <span>⌕</span>
+        <span>▦</span>
+        <span>⋯</span>
         <span>▥</span>
       </span>
     </div>
@@ -391,15 +379,11 @@ function StatusBar({ status, turn, motion }: { status: string; turn: number; mot
         </span>
       </span>
 
-      <span className="hidden shrink-0 @xl:inline">praneeth132006/notes</span>
       <span className="hidden shrink-0 font-mono @2xl:inline">⑂ main</span>
       <span className="hidden shrink-0 @4xl:inline">Sync: automatic</span>
       <span className="hidden shrink-0 @4xl:inline">Propose changes…</span>
 
       <span className="ml-auto hidden shrink-0 items-center gap-3 @5xl:flex">
-        <span>UTF-8</span>
-        <span>LF</span>
-        <span>Markdown</span>
         <span className="tabular-nums">412 words</span>
       </span>
     </div>
