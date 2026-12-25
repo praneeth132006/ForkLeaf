@@ -271,6 +271,22 @@ export function ExportDialog({
         </button>
         <button
           type="button"
+          hidden={typeof navigator === "undefined" || typeof navigator.share !== "function"}
+          onClick={() => {
+            setError(null);
+            navigator.share({ title, text: toPlainText(note.content) }).catch((reason: unknown) => {
+              // Closing the list of apps is not a failure.
+              if ((reason as Error)?.name !== "AbortError")
+                setError("This browser would not share the note.");
+            });
+          }}
+          title="Send the words of this note to another app"
+          className="rounded-md border border-[var(--fl-border)] px-4 py-2 text-sm text-[var(--fl-text)] hover:bg-[var(--fl-elevated)]"
+        >
+          Share as text…
+        </button>
+        <button
+          type="button"
           disabled={busy}
           onClick={() => run("workspace")}
           title="Download every note in this workspace as a .zip"

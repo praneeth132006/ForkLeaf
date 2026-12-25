@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Sharing
+
+On a phone, Export has “Share as text…”, which sends a note to any other app.
+
 ### Argument map
 
 A reply to an objection is drawn as its answer, beside it, instead of as one more reason for the claim. “Answer it” in the list adds one.
