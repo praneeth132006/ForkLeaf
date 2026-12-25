@@ -174,6 +174,7 @@ import { formatCard, withCards } from "@/lib/flashcard-suggestions";
 import { AskDialog } from "@/components/AskDialog";
 import { ContradictionsDialog } from "@/components/ContradictionsDialog";
 import { GlossaryDialog } from "@/components/GlossaryDialog";
+import { ClaimsBar } from "@/components/ClaimsBar";
 import { CalendarDialog } from "@/components/CalendarDialog";
 import { ExamDialog } from "@/components/ExamDialog";
 import { OcrDialog } from "@/components/OcrDialog";
@@ -6545,6 +6546,19 @@ export function EditorWorkspace() {
                   />
                 )}
               </div>
+              {note && checkingClaims && !explaining && (!sealed || opened) && (
+                <ClaimsBar
+                  index={supportIndex}
+                  content={opened ? opened.body : (settledNote?.content ?? note.content)}
+                  path={note.path}
+                  onGo={(line) => setReveal({ path: note.path, line })}
+                  onOpen={(path, line) => {
+                    void notebook.openNote(path);
+                    setReveal({ path, line });
+                  }}
+                  onStop={() => toggleClaims(note.path)}
+                />
+              )}
             </main>
           )}
 

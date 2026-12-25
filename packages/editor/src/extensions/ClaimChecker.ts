@@ -2,6 +2,7 @@ import { Extension } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { sentenceSpans } from "@forkleaf/markdown-engine";
 
 /**
  * The claim checker, as marks in the text being written.
@@ -28,8 +29,6 @@ export interface ClaimCheckerOptions {
 
 export const claimCheckerKey = new PluginKey<DecorationSet>("forkleaf-claims");
 
-/** Sentences end at . ! ? (and any closing quote or bracket), or at a line break. */
-const SENTENCE = /[^.!?\n]+(?:[.!?]+["”’)\]]*|$)/g;
 const SKIPPED = new Set(["codeBlock", "heading", "mermaidBlock"]);
 
 /** A text block's text, with each character's document position. */
@@ -63,15 +62,12 @@ export function claimDecorations(
     if (!node.isTextblock) return true;
 
     const { text, positions } = textOf(node, pos + 1);
-    for (const match of text.matchAll(SENTENCE)) {
-      const raw = match[0];
-      const leading = raw.length - raw.trimStart().length;
-      const sentence = raw.trim();
-      if (!sentence) continue;
+    for (const { start, end } of sentenceSpans(text)) {
+      const sentence = text.slice(start, end);
       const verdict = bridge.check(sentence);
       if (!verdict) continue;
-      const from = positions[match.index! + leading]!;
-      const to = positions[match.index! + leading + sentence.length - 1]! + 1;
+      const from = positions[start]!;
+      const to = positions[end - 1]! + 1;
       decorations.push(
         verdict.status === "unsupported"
           ? Decoration.inline(from, to, {

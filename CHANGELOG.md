@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Claim checker
+
+A bar counts the claims in a note, lists which are backed and by what, and goes to each one, in every view. Sentences are no longer cut at “10 a.m.” or “Dr.”
+
 ### Calendar and decisions
 
 A month of every dated to-do and note, with a file your calendar app can open, and a list of everything that was decided, with open questions first.

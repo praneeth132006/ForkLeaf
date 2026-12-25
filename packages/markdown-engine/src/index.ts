@@ -213,3 +213,5 @@ export {
 } from "./decision";
 
 export { textDirection } from "./direction";
+
+export { sentenceSpans, splitSentences, type SentenceSpan } from "./sentences";
