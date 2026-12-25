@@ -12,4 +12,4 @@
  * editing the script without updating this value fails the test suite rather
  * than silently breaking the theme in production.
  */
-export const THEME_INIT_HASH = "sha256-nyEc7WzUoYHqikdSF9MvHakHey/yPTz944nlQckqqdA=";
+export const THEME_INIT_HASH = "sha256-JD755gFBDKu59PfIEslGbu62BCtiXS9SjcD0v2RpmKI=";

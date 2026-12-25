@@ -416,3 +416,23 @@ describe("FileTree — from the keyboard", () => {
     expect(props.onDeleteFolder).toHaveBeenCalledWith("OSINT");
   });
 });
+
+describe("the branches beside the tree", () => {
+  const open = ["Fieldwork", "OSINT", "OSINT/Sources"];
+  const lit = (label: string) => row(label).querySelector("[data-lit]") !== null;
+  const lines = (label: string) => row(label).querySelector("svg[data-branches]");
+
+  it("carries a folder's line on past everything but the last thing in it", () => {
+    draw({ openFolders: open });
+    expect(lines("osint")?.getAttribute("data-branches")).toBe("1");
+    expect(lines("Sources")?.getAttribute("data-branches")).toBe("0");
+    expect(lines("feeds")?.getAttribute("data-branches")).toBe("00");
+  });
+
+  it("lights the way from the root to the open note, and nothing else", () => {
+    draw({ openFolders: open, activePath: "OSINT/Sources/feeds.md" });
+    // `osint` is only passed by: the lit line runs down beside it.
+    for (const label of ["OSINT", "osint", "Sources", "feeds"]) expect(lit(label)).toBe(true);
+    for (const label of ["Fieldwork", "notes"]) expect(lit(label)).toBe(false);
+  });
+});

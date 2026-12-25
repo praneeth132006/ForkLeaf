@@ -36,9 +36,11 @@
    Every component references these semantic tokens rather than raw hex, so
    the two blocks below re-theme the entire app.
 
-   Light is sea glass: a pale green page, aubergine for the text and for the
-   one thing worth pressing. Dark is graphite, and there the sea glass itself
-   becomes the accent, because aubergine disappears on it. */
+   The dark theme is the reference design: true black, with a muted slate-blue
+   accent that carries emphasis without shouting — a notes app is somewhere
+   people sit for an hour, and a saturated accent is exhausting at that length.
+   Light is fitted to it, never the other way round: the same slate at its deep
+   end for the accent and the text, on paper with a breath of sea glass in it. */
 :root {
   /* The surface ramp.
 
@@ -47,98 +49,104 @@
      the hairline was doing all of the separating on its own. Widened so the
      steps read as steps: a panel is now distinguishable from the page with
      the border covered up. */
-  --fl-bg: #f3f8f6;
+  --fl-bg: #f4f8f8;
   --fl-surface: #ffffff;
-  --fl-elevated: #e5efeb;
+  --fl-elevated: #e7eef0;
   /* Hairlines have to be *seen*. These were #e4e6e0 / #cfd3ca, which on a
      white card is a border you find by squinting — and the dark pair was
      worse. Raised until every panel, field and dialog edge reads at a glance
      without turning the page into a grid. */
-  --fl-border: #c6d8d1;
-  --fl-border-strong: #9bb6ad;
+  --fl-border: #cbd7db;
+  --fl-border-strong: #a2b3ba;
   /* The edge of something to type in or tick. Three to one against the page,
      so the field can be found without the words inside it. */
-  --fl-field: #738c83;
+  --fl-field: #72858d;
   /* Lines that carry meaning rather than separate surfaces: a diagram's
      outlines and arrows. Close to body text, because an arrow you cannot
      follow is not an arrow. */
-  --fl-ink-line: #5b4f62;
-  --fl-text: #25122b;
-  --fl-muted: #605467;
+  --fl-ink-line: #4d5a6b;
+  --fl-text: #111927;
+  --fl-muted: #546070;
 
   /* The accent carries one job: marking the single thing on a screen worth
-     pressing. 11.8:1 on the page, and 12.6:1 under its own label. */
-  --fl-accent: #4b2352;
-  --fl-accent-hover: #391a3f;
+     pressing. 9:1 on the page, and more under its own label. */
+  --fl-accent: #2c4470;
+  --fl-accent-hover: #21355a;
   --fl-accent-contrast: #ffffff;
-  --fl-accent-soft: rgba(75, 35, 82, 0.1);
+  --fl-accent-soft: rgba(44, 68, 112, 0.1);
   /* Selected text, which has to be *seen* — `--fl-accent-soft` is a tint for
      hover states, and at a tenth of an opacity it left a selection you had to
      hunt for. Strong enough to read at a glance, light enough to keep the text
      on top of it legible. */
-  --fl-selection: rgba(69, 173, 155, 0.34);
+  --fl-selection: rgba(92, 132, 190, 0.32);
 
   --fl-warn: #98600a;
   --fl-danger: #c2372d;
   /* Work that has safely landed — saved, synced, committed. The one green in
      the palette, and the only place the leaf in the name is answered by
      anything on screen. Kept for state, never for decoration. */
-  --fl-ok: #2f7a55;
+  --fl-ok: #2a724e;
 
-  --fl-inverse-bg: #1c0f21;
-  --fl-inverse-text: #eef3f1;
+  --fl-inverse-bg: #0b111c;
+  --fl-inverse-text: #eef2f6;
 
-  --fl-shadow: 0 1px 2px rgba(37, 18, 43, 0.05), 0 8px 24px -12px rgba(37, 18, 43, 0.14);
-  --fl-shadow-lg: 0 2px 4px rgba(37, 18, 43, 0.06), 0 24px 48px -20px rgba(37, 18, 43, 0.22);
+  --fl-shadow: 0 1px 2px rgba(17, 25, 39, 0.05), 0 8px 24px -12px rgba(17, 25, 39, 0.14);
+  --fl-shadow-lg: 0 2px 4px rgba(17, 25, 39, 0.06), 0 24px 48px -20px rgba(17, 25, 39, 0.22);
 
   /* The branches on the home page, and the deep panels they run past. The main
      line is the accent, so it follows the colour a reader picks; the branches
      only have to be told apart. */
   --fl-line-a: var(--fl-accent);
-  --fl-line-b: #45ad9b;
-  --fl-line-c: #f08f73;
-  --fl-line-d: #a084dc;
-  --fl-line-e: #dfab3c;
-  --fl-plate: color-mix(in oklab, var(--fl-accent) 86%, #12041a);
+  --fl-line-b: #3fa3a6;
+  --fl-line-c: #e58a66;
+  --fl-line-d: #8f80d8;
+  --fl-line-e: #d8a53a;
+  --fl-plate: color-mix(in oklab, var(--fl-accent) 68%, #04142b);
 
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  /* A ramp of graphite, in steps wide enough that a dialog over a panel over
-     the page reads as three surfaces with the hairlines covered up. */
-  --fl-bg: #0a0a0b;
-  --fl-surface: #141416;
-  --fl-elevated: #1f1f22;
-  --fl-border: #343438;
-  --fl-border-strong: #55555b;
-  --fl-field: #77777e;
-  --fl-ink-line: #a8b3b0;
-  --fl-text: #f3f3f4;
-  --fl-muted: #9c9ca3;
+  /* True black stays — it is the reference design, and it is right for a
+     page of text at night. What changes is everything stacked on it: the
+     ramp was #000 → #0a0a0a → #131313, three values inside 7% luminance, so
+     a dialog over a panel over the page was one flat field held apart by
+     hairlines. The steps below are roughly double each time. */
+  --fl-bg: #000000;
+  --fl-surface: #101010;
+  --fl-elevated: #1a1a1a;
+  --fl-border: #333333;
+  --fl-border-strong: #525252;
+  --fl-field: #737373;
+  --fl-ink-line: #a4adbb;
+  --fl-text: #f0f0f0;
+  --fl-muted: #949494;
 
-  --fl-accent: #7fd0bf;
-  --fl-accent-hover: #9be0d1;
-  --fl-accent-contrast: #08201b;
-  --fl-accent-soft: rgba(127, 208, 191, 0.14);
-  --fl-selection: rgba(127, 208, 191, 0.34);
+  /* Same reasoning as the light pair: enough blue left in it to be a colour
+     rather than another grey. 7.66:1 on the panel surface. */
+  --fl-accent: #7fa8d4;
+  --fl-accent-hover: #9bbde2;
+  --fl-accent-contrast: #08111c;
+  --fl-accent-soft: rgba(127, 168, 212, 0.15);
+  --fl-selection: rgba(127, 168, 212, 0.4);
 
   --fl-warn: #d4b94f;
   --fl-danger: #d4544f;
   --fl-ok: #7fc08f;
 
-  --fl-inverse-bg: #060607;
-  --fl-inverse-text: #f3f3f4;
+  --fl-inverse-bg: #050505;
+  --fl-inverse-text: #f0f0f0;
 
   --fl-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 8px 24px -12px rgba(0, 0, 0, 0.9);
   --fl-shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.7), 0 24px 48px -20px rgba(0, 0, 0, 1);
 
-  --fl-line-a: #f1eef2;
-  --fl-line-b: #6cc9b6;
+  /* See the light theme's note. Copper is the one warm line. */
+  --fl-line-a: var(--fl-accent);
+  --fl-line-b: #6fb9c4;
   --fl-line-c: #e08f63;
   --fl-line-d: #a994e6;
   --fl-line-e: #d9b45c;
-  --fl-plate: color-mix(in oklab, var(--fl-accent) 5%, #1f1526);
+  --fl-plate: color-mix(in oklab, var(--fl-accent) 20%, #04142b);
 
   color-scheme: dark;
 }
@@ -1528,7 +1536,7 @@ summary.fl-callout-title {
    The page's own background washed with sea glass, deepest behind the product
    and gone again before the next section starts. */
 .fl-hero {
-  --fl-hero-wash: color-mix(in oklab, var(--fl-line-b) 24%, var(--fl-bg));
+  --fl-hero-wash: color-mix(in oklab, var(--fl-line-b) 20%, var(--fl-bg));
   background: linear-gradient(
     to bottom,
     var(--fl-bg),
@@ -1538,8 +1546,9 @@ summary.fl-callout-title {
   );
 }
 
+/* Black swallows a tint that would show on paper. */
 [data-theme="dark"] .fl-hero {
-  --fl-hero-wash: color-mix(in oklab, var(--fl-line-b) 9%, #17171a);
+  --fl-hero-wash: color-mix(in oklab, var(--fl-accent) 34%, var(--fl-bg));
 }
 
 /* The accent at full depth, for a section that should stand out. Mixed from it, so a plate follows the colour the reader picked. */
@@ -1630,7 +1639,13 @@ summary.fl-callout-title {
   --tone: color-mix(in oklab, var(--line) 26%, var(--fl-bg));
 }
 
-.fl-map-ahead .fl-map-plate [data-tone] {
+/* True black swallows a faint line that would show on paper. */
+[data-theme="dark"] .fl-map-ahead [data-tone] {
+  --tone: color-mix(in oklab, var(--line) 44%, var(--fl-bg));
+}
+
+.fl-map-ahead .fl-map-plate [data-tone],
+[data-theme="dark"] .fl-map-ahead .fl-map-plate [data-tone] {
   --tone: color-mix(in oklab, var(--line) 30%, var(--fl-plate));
 }
 

@@ -17,7 +17,7 @@
  * the user has not chosen yet. One code path serves both.
  */
 
-export type PaletteId = "seaglass" | "slate" | "lavender" | "sage" | "fog" | "taupe" | "custom";
+export type PaletteId = "slate" | "lavender" | "sage" | "fog" | "taupe" | "custom";
 export type ThemeMode = "light" | "dark";
 
 /** The four variables a palette owns. */
@@ -39,31 +39,14 @@ export interface Palette {
 
 export const PALETTES: Palette[] = [
   {
-    id: "seaglass",
-    name: "Sea Glass",
-    note: "Aubergine by day, sea glass by night. The default.",
-    light: {
-      accent: "#4b2352",
-      hover: "#391a3f",
-      contrast: "#ffffff",
-      soft: "rgba(75, 35, 82, 0.1)",
-    },
-    dark: {
-      accent: "#7fd0bf",
-      hover: "#9be0d1",
-      contrast: "#08201b",
-      soft: "rgba(127, 208, 191, 0.14)",
-    },
-  },
-  {
     id: "slate",
     name: "Slate",
-    note: "Cool blue-grey.",
+    note: "Cool blue-grey. The default.",
     light: {
-      accent: "#3d5a78",
-      hover: "#324a63",
+      accent: "#2c4470",
+      hover: "#21355a",
       contrast: "#ffffff",
-      soft: "rgba(61, 90, 120, 0.1)",
+      soft: "rgba(44, 68, 112, 0.1)",
     },
     dark: {
       accent: "#8a9bb8",
@@ -142,7 +125,7 @@ export const PALETTES: Palette[] = [
   },
 ];
 
-export const DEFAULT_PALETTE: PaletteId = "seaglass";
+export const DEFAULT_PALETTE: PaletteId = "slate";
 
 /** A palette by id, falling back to the default rather than to nothing. */
 export function paletteById(id: string | null | undefined): Palette {

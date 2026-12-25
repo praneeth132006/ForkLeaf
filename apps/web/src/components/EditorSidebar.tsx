@@ -848,7 +848,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
           <button
             type="button"
             onClick={props.onSignIn}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--fl-accent)] px-3 py-2 text-[13px] font-semibold text-[var(--fl-accent-contrast)] transition-colors hover:bg-[var(--fl-accent-hover)]"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--fl-border-strong)] px-3 py-2 text-[13px] font-semibold text-[var(--fl-text)] transition-colors hover:bg-[var(--fl-elevated)]"
           >
             <GitHubGlyph />
             Continue with GitHub

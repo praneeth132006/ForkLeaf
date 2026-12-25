@@ -76,8 +76,8 @@ export const viewport = {
   // Matches --fl-bg in each theme so the mobile browser chrome never flashes a
   // colour the page itself does not use.
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f3f8f6" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0b" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f8f8" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
   ],
 };
 

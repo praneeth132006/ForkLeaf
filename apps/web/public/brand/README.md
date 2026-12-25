@@ -34,10 +34,10 @@ corners itself and fills any gaps.
 | Leaf green   | `#3ecf8e` | The mark, on dark          |
 | Forest green | `#16794c` | The mark, on light         |
 | Ink black    | `#0a0c0a` | Behind the mark            |
-| Aubergine    | `#4b2352` | The app's accent, on light |
-| Sea glass    | `#7fd0bf` | The app's accent, on dark  |
-| Mist         | `#f3f8f6` | The app's light canvas     |
-| Graphite     | `#0a0a0b` | The app's dark canvas      |
+| Deep slate   | `#2c4470` | The app's accent, on light |
+| Slate        | `#8a9bb8` | The app's accent, on dark  |
+| Mist         | `#f4f8f8` | The app's light canvas     |
+| True black   | `#000000` | The app's dark canvas      |
 
 ## Type
 
