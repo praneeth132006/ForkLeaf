@@ -63,7 +63,8 @@ export function GlossaryDialog({
             Write a definition the usual way —{" "}
             <code>**Idempotent** means running it twice changes nothing.</code> — or list{" "}
             <code>- Term: definition</code> lines under a heading called Glossary. The term is then
-            underlined wherever it appears in any note, with the definition on hover.
+            underlined wherever it appears in any note, with the definition on hover. The “means”
+            form is read in English; the list works in any language.
           </p>
         </div>
       )}

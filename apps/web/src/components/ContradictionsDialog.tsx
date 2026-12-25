@@ -80,7 +80,7 @@ export function ContradictionsDialog({
   return (
     <Dialog
       title="Contradictions"
-      subtitle="Sentences in your notes that say nearly the same thing, but not quite"
+      subtitle="Sentences in your notes that say nearly the same thing, but not quite. Understands English."
       onClose={onClose}
       wide
     >

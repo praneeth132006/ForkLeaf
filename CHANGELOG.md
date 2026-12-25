@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Contradictions
+
+“Is” against “is not” is found even in short sentences, and log entries are compared without their dates.
+
 ### Claim checker
 
 A bar counts the claims in a note, lists which are backed and by what, and goes to each one, in every view. Sentences are no longer cut at “10 a.m.” or “Dr.”

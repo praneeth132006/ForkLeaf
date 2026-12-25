@@ -140,3 +140,27 @@ describe("sentencesOf", () => {
     ]);
   });
 });
+
+describe("short and dated sentences", () => {
+  const pair = (a: string, b: string) =>
+    findContradictions([note("a.md", a), note("b.md", b)]).map((each) => each.kind);
+
+  it("hears is and is not", () => {
+    expect(pair("The server is safe.", "The server is not safe.")).toEqual(["negation"]);
+    expect(pair("The launch was approved.", "The launch wasn't approved.")).toEqual(["negation"]);
+  });
+
+  it("compares what a log says, not the day it was written", () => {
+    expect(
+      pair(
+        "- 2026-12-01: The team did approve the new budget",
+        "- 2026-12-08: The team did not approve the new budget",
+      ),
+    ).toEqual(["negation"]);
+    expect(pair("- 1 Dec: The shop is open daily", "- 8 Dec: The shop is open daily")).toEqual([]);
+  });
+
+  it("stays quiet about short sentences that merely resemble each other", () => {
+    expect(pair("The server is safe.", "The client is not safe.")).toEqual([]);
+  });
+});
