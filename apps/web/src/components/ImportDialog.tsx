@@ -454,7 +454,7 @@ export function ImportDialog({
                     const renamed =
                       source === "markdown" &&
                       note.path !==
-                        normalizePath(`${folder}/${note.from.replace(/\.txt$/i, ".md")}`);
+                        normalizePath(`${folder}/${note.from.replace(/\.(?:txt|docx)$/i, ".md")}`);
                     return (
                       <li key={note.path} className="flex items-baseline gap-2 py-0.5">
                         <span className="truncate text-[var(--fl-text)]">{note.path}</span>
