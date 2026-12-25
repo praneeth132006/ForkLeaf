@@ -305,6 +305,7 @@ import { CommandPalette, type Command } from "@/components/CommandPalette";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { BibliographyDialog } from "@/components/BibliographyDialog";
 import { HidePartsDialog } from "@/components/HidePartsDialog";
+import { ReadLinkDialog } from "@/components/ReadLinkDialog";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { keysOf, readShortcuts, saveShortcuts, type Shortcut } from "@/lib/shortcuts";
 import { withReferences } from "@/lib/bibliography";
@@ -806,6 +807,7 @@ export function EditorWorkspace() {
     | "storage"
     | "bibliography"
     | "shortcuts"
+    | "read-link"
     | "hide-parts"
     | "graph"
     | "folder-views"
@@ -4719,6 +4721,14 @@ export function EditorWorkspace() {
             },
           },
           {
+            id: "read-link",
+            label: "Copy a link anyone can read…",
+            group: "Notes",
+            hint: "No account needed; the note is inside the link",
+            keywords: "share send read only review link without github guest view",
+            run: () => setDialog("read-link"),
+          },
+          {
             id: "hide-parts",
             label: "Hide parts of a picture as flashcards…",
             group: "Notes",
@@ -8314,6 +8324,13 @@ export function EditorWorkspace() {
             }}
             onClose={() => setDialog(null)}
             {...(workspace.isLocal ? {} : { onGitHub: () => setDialog("history") })}
+          />
+        )}
+
+        {openDialog === "read-link" && note && (
+          <ReadLinkDialog
+            note={{ title, markdown: note.content }}
+            onClose={() => setDialog(null)}
           />
         )}
 

@@ -693,6 +693,13 @@ export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
         tags: ["new"],
       },
       {
+        id: "read-link",
+        title: "A link anyone can read",
+        summary: "The note travels inside the link: no account, and nothing uploaded.",
+        how: "⌘K → Copy a link anyone can read",
+        tags: ["new"],
+      },
+      {
         id: "hide-parts",
         title: "Hide parts of a picture",
         summary: "Cover the labels on a picture; each one becomes a flashcard.",

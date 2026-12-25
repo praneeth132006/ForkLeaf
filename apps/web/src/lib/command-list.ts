@@ -83,7 +83,16 @@ const GROUPS: Record<string, readonly string[]> = {
     "explain-back",
     "citations",
   ],
-  Share: ["export", "present", "publish", "save-file-as", "review", "suggestions", "share"],
+  Share: [
+    "export",
+    "read-link",
+    "present",
+    "publish",
+    "save-file-as",
+    "review",
+    "suggestions",
+    "share",
+  ],
   Advanced: [
     "lock",
     "encrypt",

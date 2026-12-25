@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### A link anyone can read
+
+Send a note to somebody with no account: the note travels inside the link and nothing is uploaded.
+
 ### Very long notes stay quick
 
 In a note over 200,000 characters the spelling and glossary underlines pause, and the status bar says so.
