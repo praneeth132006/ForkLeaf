@@ -261,6 +261,18 @@ const treeOrderKey = (workspace: string) => `treeOrder:${workspace}`;
 /** When each note and folder ForkLeaf made was made. See `createdAt`. */
 const createdKey = (workspace: string) => `created:${workspace}`;
 
+/** What a notebook looks like, which stays when it moves to another branch. */
+const KEPT_ACROSS_BRANCHES = [
+  openTabsKey,
+  activeTabKey,
+  emptyFoldersKey,
+  pinnedKey,
+  lockedKey,
+  expandedKey,
+  treeOrderKey,
+  createdKey,
+];
+
 /**
  * Shown when the browser will not give ForkLeaf durable local storage at all.
  *
@@ -1899,8 +1911,9 @@ export function useNotebook(request: NotebookRequest = {}) {
    * the same repository for every branch ever opened.
    *
    * A branch left with unpushed edits is kept; see `collapseBranchDuplicates`.
-   * Open notes are cleared because their content and base SHAs belong to the
-   * old branch.
+   * Open notes are read again from the new branch, because their content and
+   * base SHAs belong to the old one. The same tabs come back: somebody who
+   * proposed a change, or tried a rewrite, is still in the middle of it.
    */
   const switchBranch = useCallback(
     async (branch: string, repo?: { owner: string; repo: string }) => {
@@ -1933,6 +1946,13 @@ export function useNotebook(request: NotebookRequest = {}) {
 
       const listed = [...state.workspaces.filter((w) => w.id !== next.id), next];
       const db = dbRef.current;
+
+      // Everything arranged here is about the notes and not about the branch.
+      // Left behind, a locked note came back unlocked. Before the old row goes.
+      for (const keyFor of db ? KEPT_ACROSS_BRANCHES : []) {
+        const value = await db!.getMeta(keyFor(current.id));
+        if (value !== undefined) await db!.putMeta(keyFor(next.id), value);
+      }
 
       const workspaces = db
         ? await collapseBranchDuplicates({

@@ -223,6 +223,25 @@ describe("the same notebook in another tab", () => {
   });
 });
 
+describe("switching branches", () => {
+  it("comes back to the same note, as it is on the other branch", async () => {
+    await db.putNote(saved("a.md"));
+    const notebook = await start();
+    await act(() => notebook.current.openNote("a.md"));
+    await answer("a.md", "on main");
+    act(() => notebook.current.togglePinned("a.md"));
+    act(() => notebook.current.toggleLocked("a.md"));
+    files.clear();
+
+    await act(() => notebook.current.switchBranch("draft"));
+    await answer("a.md", "on the draft");
+    await waitFor(() => expect(notebook.current.note?.content).toBe("on the draft"));
+    expect(notebook.current.activeWorkspace?.repo.branch).toBe("draft");
+    expect(notebook.current.pinnedPaths).toEqual(["a.md"]);
+    expect(notebook.current.lockedPaths).toEqual(["a.md"]);
+  });
+});
+
 describe("renaming a note", () => {
   it("brings links in other notes along, on screen and in storage", async () => {
     await db.putNote(saved("old-name.md"));

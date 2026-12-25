@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Changing branch keeps your place
+
+Proposing changes, trying a rewrite or switching branch brings back the same open notes, with your pins, locks and folder order.
+
 ### Deleting keeps its promise
 
 Deleting, renaming or moving a note is always a commit of its own, so the last text of a note deleted minutes after writing it stays in the repository's history.
