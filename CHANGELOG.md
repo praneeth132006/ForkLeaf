@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Hide parts of a picture
+
+Cover the labels on a picture, and each one becomes a flashcard that shows the picture with that part hidden. The boxes move with the note.
+
 ### Your own shortcuts
 
 Put any command on the keys you choose, from ⌘K → Choose your own shortcuts.

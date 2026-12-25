@@ -304,6 +304,7 @@ import { PromptDialog, type PromptRequest } from "@/components/PromptDialog";
 import { CommandPalette, type Command } from "@/components/CommandPalette";
 import { SettingsDialog } from "@/components/SettingsDialog";
 import { BibliographyDialog } from "@/components/BibliographyDialog";
+import { HidePartsDialog } from "@/components/HidePartsDialog";
 import { ShortcutsDialog } from "@/components/ShortcutsDialog";
 import { keysOf, readShortcuts, saveShortcuts, type Shortcut } from "@/lib/shortcuts";
 import { withReferences } from "@/lib/bibliography";
@@ -805,6 +806,7 @@ export function EditorWorkspace() {
     | "storage"
     | "bibliography"
     | "shortcuts"
+    | "hide-parts"
     | "graph"
     | "folder-views"
     | "flashcards"
@@ -2219,7 +2221,9 @@ export function EditorWorkspace() {
   const settledNote = useSettled(note);
   const noteCardCount = useMemo(
     () =>
-      settledNote && !sealed ? findCards(settledNote.path, "", settledNote.content).length : 0,
+      settledNote && !sealed
+        ? findCards(settledNote.path, "", settledNote.content, { pictures: true }).length
+        : 0,
     [settledNote, sealed],
   );
   /**
@@ -4706,6 +4710,13 @@ export function EditorWorkspace() {
                 `Split into ${split.parts.length} notes. The whole note is under Earlier versions.`,
               );
             },
+          },
+          {
+            id: "hide-parts",
+            label: "Hide parts of a picture as flashcards…",
+            group: "Notes",
+            keywords: "image occlusion labels cover diagram anatomy map cards study",
+            run: () => setDialog("hide-parts"),
           },
           {
             id: "bibliography",
@@ -8197,6 +8208,11 @@ export function EditorWorkspace() {
             onClose={() => setDialog(null)}
             loadCards={async () => cardsInNotes(await notebook.allNotes(), isTemplatePath)}
             autoStart={flashcardsStart}
+            resolvePicture={(path, src) =>
+              mayLoad(src, remoteChoice)
+                ? resolveImageSrc(workspace, path, src, notebook.assetUrls)
+                : waitingPicture(src)
+            }
             ai={cardWriter}
             readLog={() => notebook.readNote(STUDY_LOG_PATH)}
             onImportDeck={async (name, markdown) => {
@@ -8290,6 +8306,19 @@ export function EditorWorkspace() {
             }}
             onClose={() => setDialog(null)}
             {...(workspace.isLocal ? {} : { onGitHub: () => setDialog("history") })}
+          />
+        )}
+
+        {openDialog === "hide-parts" && note && (
+          <HidePartsDialog
+            content={note.content}
+            resolve={(src) => images.resolve?.(src) ?? src}
+            onSave={(content) => {
+              setDialog(null);
+              if (content !== note.content) void replaceText(note.path, content);
+              setNotice("Saved. Study the hidden parts from Flashcards.");
+            }}
+            onClose={() => setDialog(null)}
           />
         )}
 

@@ -56,7 +56,7 @@ export function cardsInNotes(
         entry.path,
         deriveTitle(entry.content, entry.frontmatter.title, entry.path),
         entry.content,
-        { clozes: tagged, diagrams: tagged },
+        { clozes: tagged, diagrams: tagged, pictures: true },
       );
       found.set(entry.path, { content: entry.content, key, cards });
       return cards;

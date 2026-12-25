@@ -693,6 +693,13 @@ export const FEATURE_CATEGORIES: readonly FeatureCategory[] = [
         tags: ["new"],
       },
       {
+        id: "hide-parts",
+        title: "Hide parts of a picture",
+        summary: "Cover the labels on a picture; each one becomes a flashcard.",
+        how: "⌘K → Hide parts of a picture as flashcards",
+        tags: ["new"],
+      },
+      {
         id: "own-shortcuts",
         title: "Your own shortcuts",
         summary: "Puts any command on the keys you choose.",

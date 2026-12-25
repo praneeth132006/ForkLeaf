@@ -93,25 +93,30 @@ const ENCODED: Record<string, string> = {
   ">": "%3E",
 };
 
-/** Ranges of the document that are fenced code, where link syntax is just text. */
+/**
+ * Ranges of the document that are fenced code, where link syntax is just text.
+ *
+ * A `labels` block is not: it names the picture its boxes are drawn on, which
+ * has to stay the same picture when the note moves.
+ */
 function fencedRanges(markdown: string): Array<[number, number]> {
   const ranges: Array<[number, number]> = [];
-  const fence = /^[ \t]*(`{3,}|~{3,})/gm;
+  const fence = /^[ \t]*(`{3,}|~{3,})([^\n]*)/gm;
 
-  let open: { index: number; marker: string } | null = null;
+  let open: { index: number; marker: string; text: boolean } | null = null;
   let match: RegExpExecArray | null;
 
   while ((match = fence.exec(markdown)) !== null) {
     const marker = match[1]!;
     if (!open) {
-      open = { index: match.index, marker: marker[0]! };
+      open = { index: match.index, marker: marker[0]!, text: match[2]!.trim() !== "labels" };
       continue;
     }
     // Only a fence of the same kind closes one; a ``` inside a ~~~ block is
     // content.
     if (marker[0] !== open.marker) continue;
 
-    ranges.push([open.index, match.index + match[0].length]);
+    if (open.text) ranges.push([open.index, match.index + match[0].length]);
     open = null;
   }
 

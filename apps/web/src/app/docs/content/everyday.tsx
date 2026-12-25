@@ -256,6 +256,10 @@ The molecule that carries genetic instructions.`}</Pre>
           [<Code key="2">What is H2O?::Water</Code>, "The same, without spaces"],
           [<Code key="3">Hola ::: Hello</Code>, "Two cards, one each way"],
           [
+            <strong key="picture">⌘K → Hide parts of a picture</strong>,
+            "Cover the labels on a picture; each covered part is a card",
+          ],
+          [
             <Code key="4">Lisbon is the capital of ==Portugal==</Code>,
             "A fill-in-the-blank card, in notes tagged flashcards",
           ],

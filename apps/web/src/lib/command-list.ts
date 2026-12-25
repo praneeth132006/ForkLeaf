@@ -74,7 +74,15 @@ const GROUPS: Record<string, readonly string[]> = {
     "following",
     "borrow",
   ],
-  Study: ["flashcards", "flashcards-study", "flashcards-note", "exam", "explain-back", "citations"],
+  Study: [
+    "flashcards",
+    "flashcards-study",
+    "flashcards-note",
+    "hide-parts",
+    "exam",
+    "explain-back",
+    "citations",
+  ],
   Share: ["export", "present", "publish", "save-file-as", "review", "suggestions", "share"],
   Advanced: [
     "lock",
