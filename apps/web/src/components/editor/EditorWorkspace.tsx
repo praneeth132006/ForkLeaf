@@ -306,6 +306,12 @@ import { useVersions } from "@/hooks/useVersions";
 import { saveBackup } from "@/lib/backup";
 import { keepVersion, versionsOf } from "@/lib/versions";
 import { isEnglish, noteLanguage } from "@/lib/note-language";
+import {
+  PRIVATE_LOCK_MINUTES,
+  onPrivateMode,
+  privateMode,
+  setPrivateMode,
+} from "@/lib/private-mode";
 import { finishCommands } from "@/lib/command-list";
 import { StorageBlocked } from "@/components/StorageBlocked";
 import { BootScreen } from "@/components/BootScreen";
@@ -900,14 +906,16 @@ export function EditorWorkspace() {
 
   // Left alone, open notes lock themselves, and so does this person's key.
   const { lockAll } = encrypted;
+  const hushed = useSyncExternalStore(onPrivateMode, privateMode, () => false);
+  const lockMinutes = hushed ? PRIVATE_LOCK_MINUTES : AUTO_LOCK_MINUTES;
   const lockUnattended = useCallback(() => {
     setIdentity(null);
     void lockAll();
     setNotice(
-      `Locked your encrypted notes after ${AUTO_LOCK_MINUTES} minutes with nobody at the keyboard.`,
+      `Locked your encrypted notes after ${lockMinutes} minutes with nobody at the keyboard.`,
     );
-  }, [lockAll]);
-  useAutoLock(encrypted.anyOpen || identity !== null, lockUnattended);
+  }, [lockAll, lockMinutes]);
+  useAutoLock(encrypted.anyOpen || identity !== null, lockUnattended, lockMinutes);
 
   const countSealed = useCallback(
     async () =>
@@ -1020,7 +1028,10 @@ export function EditorWorkspace() {
    * other tool that opens the file.
    */
   const remoteRaw = useSyncExternalStore(onRemoteChoice, readRemoteChoice, () => "");
-  const remoteChoice = useMemo(() => parseRemoteChoice(remoteRaw), [remoteRaw]);
+  const remoteChoice = useMemo(
+    () => (hushed ? { always: false, hosts: [] } : parseRemoteChoice(remoteRaw)),
+    [remoteRaw, hushed],
+  );
 
   const images = useMemo<ImageBridge>(
     () => ({
@@ -4577,6 +4588,21 @@ export function EditorWorkspace() {
         keywords: "backup back up zip copy space quota size largest biggest full disk safe keep",
         run: () => setDialog("storage"),
       });
+      list.push({
+        id: "private-mode",
+        label: hushed ? "Turn private mode off" : "Turn private mode on",
+        group: "Notes",
+        hint: "No AI, no counting, no pictures from other sites, and unlocked notes lock sooner",
+        keywords: "privacy sensitive source protection confidential secret offline ai analytics",
+        run: () => {
+          setPrivateMode(!hushed);
+          setNotice(
+            hushed
+              ? "Private mode is off."
+              : "Private mode is on: nothing goes to an AI service, to analytics or to other sites’ pictures. Notes kept on GitHub are still saved there.",
+          );
+        },
+      });
       if (note && !sealed) {
         list.push({
           id: "versions",
@@ -5257,8 +5283,12 @@ export function EditorWorkspace() {
       else signIn();
     });
   }, [
+    blockRunner,
+    copyBookmarklet,
+    handleMoveTo,
+    hushed,
+    replaceText,
     blocks,
-    mode,
     signIn,
     startTour,
     claimsOn,
@@ -5724,6 +5754,9 @@ export function EditorWorkspace() {
     title,
     workspace,
     openFlashcards,
+    opened,
+    printNote,
+    sealed,
   ]);
 
   // ── Render ──────────────────────────────────────────────────────────────

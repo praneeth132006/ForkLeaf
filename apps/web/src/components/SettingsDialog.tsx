@@ -21,6 +21,7 @@ import {
   readRemoteChoice,
   writeRemoteChoice,
 } from "@/lib/remote-pictures";
+import { onPrivateMode, privateMode, setPrivateMode } from "@/lib/private-mode";
 import { journalFolder, setNoteFolder, templateFolder } from "@/lib/templates";
 
 /**
@@ -69,6 +70,7 @@ export function SettingsDialog({
   const remote = parseRemoteChoice(
     useSyncExternalStore(onRemoteChoice, readRemoteChoice, () => ""),
   );
+  const hushed = useSyncExternalStore(onPrivateMode, privateMode, () => false);
   const [scheduler, setScheduler] = useState<Scheduler>(readScheduler);
   const [places, setPlaces] = useState({ templates: templateFolder(), journal: journalFolder() });
   const choosePlace = (which: "templates" | "journal", folder: string) => {
@@ -179,6 +181,11 @@ export function SettingsDialog({
         </Section>
 
         <Section title="Privacy">
+          <Toggle
+            label="Private mode: no AI, no counting, no pictures from other sites, and unlocked notes lock after 3 minutes"
+            on={hushed}
+            onChange={() => setPrivateMode(!hushed)}
+          />
           <Toggle
             label="Always show pictures from other sites, which lets those sites see when I open a note"
             on={remote.always}

@@ -1,4 +1,5 @@
 import { isFirebaseConfigured } from "./firebase/config";
+import { privateMode } from "./private-mode";
 
 /**
  * Whether this visitor has agreed to be counted.
@@ -41,7 +42,7 @@ export function analyticsChoice(): AnalyticsChoice {
 }
 
 export function analyticsAllowed(): boolean {
-  return typeof window !== "undefined" && analyticsChoice() === "yes";
+  return typeof window !== "undefined" && !privateMode() && analyticsChoice() === "yes";
 }
 
 export function chooseAnalytics(choice: "yes" | "no"): void {

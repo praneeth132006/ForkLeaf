@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Private mode
+
+One switch, in Settings or ⌘K, that stops AI, visit counting and pictures from other sites, and locks unlocked notes after 3 minutes.
+
 ### Notes in other languages
 
 A note with a `lang` property, such as `lang: fr`, is no longer underlined by the English dictionary, and its exports say what language they are in.
