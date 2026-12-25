@@ -197,7 +197,25 @@ describe("commitChanges", () => {
     expect(ref.force).toBe(true);
   });
 
+  it("still calls a note new after more was written in it", async () => {
+    const { calls, fetchImpl } = fakeGitHub({
+      "GET /repos/octo/notes/git/commits/head-sha": {
+        sha: "head-sha",
+        tree: { sha: "head-tree" },
+        parents: [{ sha: "parent-sha" }],
+        message: "forkleaf: create a.md",
+        committer: { date: new Date().toISOString() },
+      },
+    });
+    const client = new GitHubClient({ token: "t", fetch: fetchImpl });
+    const change = { op: "upsert", path: "a.md", content: "x" } as const;
+    await client.commitChanges(repo, [change], { message: "update a.md", squashWindowMs: 60_000 });
+    const commit = calls.find((c) => c.url.endsWith("/git/commits") && c.method === "POST");
+    expect((commit?.body as { message: string }).message).toBe("forkleaf: create a.md");
+  });
+
   it.each([
+    ["update b.md", { op: "upsert", path: "a.md", content: "x" }],
     ["update a.md", { op: "delete", path: "a.md" }],
     ["update a.md", { op: "rename", path: "a.md", toPath: "b.md", content: "x" }],
     ["rename a.md to b.md", { op: "upsert", path: "b.md", content: "x" }],
@@ -214,7 +232,7 @@ describe("commitChanges", () => {
     });
     const client = new GitHubClient({ token: "t", fetch: fetchImpl });
 
-    const options = { message: "next", squashWindowMs: 60_000 };
+    const options = { message: "update a.md", squashWindowMs: 60_000 };
     expect((await client.commitChanges(repo, [change], options)).squashed).toBe(false);
   });
 

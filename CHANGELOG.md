@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Each note has its own commits
+
+Quick saves are combined only when they are about the same note, so the history never files one note's changes under another's name.
+
 ### Adding a block no longer erases selected words
 
 A table, diagram, card, picture or other block goes after the selected text. In Source, Code block fences the selection.

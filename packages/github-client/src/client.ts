@@ -384,7 +384,18 @@ const COMMIT_MARKER = "forkleaf:";
 const FILE_MODE = "100644";
 
 /** What we call a commit that did nothing but write notes. */
-const ONLY_EDITS = /^\S+ (?:create|update) [^,\n]+$/;
+const ONLY_EDITS = /^\S+ (create|update) ([^,\n]+)$/;
+
+/**
+ * What the last commit and the next are called as one, or null when they are
+ * about different notes: a commit named after one must not hold another.
+ */
+function asOne(last: string, next: string): string | null {
+  const [before, after] = [last, `${COMMIT_MARKER} ${next}`].map((each) => ONLY_EDITS.exec(each));
+  if (!before || !after || before[2] !== after[2]) return null;
+  // A note written a moment ago and then added to is still a new note.
+  return `${before[1]} ${after[2]}`;
+}
 
 /** The most blobs `readBlobs` reads at once. */
 export const MAX_BLOBS = 50;
@@ -1608,10 +1619,10 @@ export class GitHubClient {
     // wrote the note would take its last text out of the history, which is
     // where we say it is kept, and folding into a removal or a rename would
     // take away the only record of it.
-    const squash =
-      changes.every((change) => change.op === "upsert") &&
-      ONLY_EDITS.test(headCommit.message) &&
-      this.canSquash(headCommit, options.squashWindowMs);
+    const together = changes.every((change) => change.op === "upsert")
+      ? asOne(headCommit.message, options.message)
+      : null;
+    const squash = together !== null && this.canSquash(headCommit, options.squashWindowMs);
 
     // When squashing we keep HEAD's tree as the base (so nothing HEAD added is
     // lost) but adopt HEAD's parent, which collapses the two into one commit.
@@ -1681,7 +1692,7 @@ export class GitHubClient {
     const newTreeSha = await this.createTree(repo, baseTreeSha, entries);
 
     const commitSha = await this.createCommit(repo, {
-      message: `${COMMIT_MARKER} ${options.message}`,
+      message: `${COMMIT_MARKER} ${squash ? together : options.message}`,
       tree: newTreeSha,
       parents,
     });
