@@ -233,4 +233,56 @@ describe("argumentCanvas", () => {
       "Traffic was as fast in the trial.",
     ]);
   });
+
+  it.each([
+    [
+      "Spanish",
+      "# Las ciudades necesitan más carriles bici\n\nPorque separan a los ciclistas de los coches. Según el ayuntamiento, hay menos heridos. Sin embargo, ocupan espacio.",
+    ],
+    [
+      "French",
+      "# Les villes ont besoin de pistes cyclables\n\nParce qu'elles séparent les vélos des voitures. Selon la mairie, il y a moins de blessés. Cependant, elles prennent de la place.",
+    ],
+    [
+      "German",
+      "# Städte brauchen mehr sichere Radwege\n\nWeil sie Räder von Autos trennen. Laut der Stadt gibt es weniger Verletzte. Allerdings brauchen sie Platz.",
+    ],
+    [
+      "Portuguese",
+      "# As cidades precisam de mais ciclovias\n\nPorque separam as bicicletas dos carros. De acordo com a prefeitura, há menos feridos. No entanto, ocupam espaço.",
+    ],
+    [
+      "Hindi",
+      "# शहरों को और साइकिल लेन की ज़रूरत है\n\nक्योंकि वे साइकिलों को कारों से अलग रखती हैं। नगर निगम के अनुसार घायल कम हुए हैं। हालांकि वे जगह लेती हैं।",
+    ],
+    [
+      "Japanese",
+      "# 都市にはもっと自転車道が必要である\n\nなぜなら自転車と車を分けるからだ。市の発表によるとけが人は減った。しかし場所を取る。",
+    ],
+    [
+      "Chinese",
+      "# 城市需要更多的自行车专用道\n\n因为它们把自行车和汽车分开。根据市政府的说法，受伤的人减少了。然而它们占用空间。",
+    ],
+  ])("reads an argument in %s", (_language, note) => {
+    const shape = readArgument(note);
+    expect(shape.claim.line).toBe(1);
+    expect(shape.reasons).toHaveLength(1);
+    expect(shape.evidence).toHaveLength(1);
+    expect(shape.objections).toHaveLength(1);
+  });
+
+  it("does not take an English word for a foreign one", () => {
+    const shape = readArgument("# Cities need bike lanes\n\nCar parks are full.\n\nWant a bike?");
+    expect(shape.reasons).toEqual([]);
+  });
+
+  it("takes labels and headings in other languages", () => {
+    const shape = readArgument(
+      "Tesis: Leer ayuda.\nRazón: Enseña palabras.\nPrueba: Lo dice la maestra.\nObjeción: Lleva tiempo.\nRespuesta: Merece la pena.\n\n## Bibliografía\n\nPérez, 2020.",
+    );
+    expect(shape.claim.text).toBe("Leer ayuda.");
+    expect(
+      [shape.reasons, shape.evidence, shape.objections, shape.replies].map((x) => x.length),
+    ).toEqual([1, 1, 1, 1]);
+  });
 });

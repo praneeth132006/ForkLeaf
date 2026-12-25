@@ -191,7 +191,10 @@ export function ArgumentMap() {
             "The claim (purple)",
             "A Claim: or Thesis: line, else a sentence such as “this essay argues…”, else the # title (or the first sentence, when the title is a word or two)",
           ],
-          ["Reasons", "Each ## section, or sentences starting Because, First, Moreover, Also…"],
+          [
+            "Reasons",
+            "Each ## section, or sentences starting Because, First, Moreover, Also… Such words are also known in Spanish, French, German, Portuguese, Italian, Dutch, Hindi, Chinese and Japanese",
+          ],
           [
             "Evidence (cyan)",
             "Sentences with a link, a citation, a figure, a quotation, or “a study found…”",

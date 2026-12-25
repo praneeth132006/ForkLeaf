@@ -8,6 +8,7 @@ import {
   type CanvasEdge,
   type CanvasNode,
 } from "@forkleaf/markdown-engine";
+import { FOREIGN, FOREIGN_HEADING, readLabel } from "@/lib/argument-words";
 import { plainText } from "@/lib/mind";
 import { noteMapMarkdown } from "@/lib/note-map";
 
@@ -80,7 +81,22 @@ const REASON =
   /^(because|since|first(?:ly)?|second(?:ly)?|third(?:ly)?|finally|also|moreover|furthermore|in addition|additionally|another reason|the main reason|this is because)\b|\b(because|the reason is|which means)\b/i;
 const EVIDENCE =
   /\[\d+(?:,\s*\d+)*\]|!\[[^\]]*\]\(|\[[^\]]+\]\([^)]+\)|\[\[[^\]]+\]\]|\[\^[^\]]+\]|\(\s*[\p{Lu}][\p{L}-]+(?: et al\.?)?,? \d{4}\s*\)|\b\d+(?:[.,]\d+)?\s?%|\b(?:19|20)\d{2}\b|\b\d{2,}\b|\b(according to|a study|studies|research|survey|data|found that|showed that|reported|measured|experiment|evidence)\b|https?:\/\//iu;
-const EXPLICIT = /^(claim|thesis|reason|evidence|objection|rebuttal|counter-?argument)\s*:\s*/i;
+const either =
+  (...patterns: RegExp[]) =>
+  (text: string) =>
+    patterns.some((pattern) => pattern.test(text));
+const isObjectionHeading = either(OBJECTION_HEADING, FOREIGN_HEADING.objection);
+const isFrameHeading = either(FRAME_HEADING, FOREIGN_HEADING.frame);
+const isSourcesHeading = either(SOURCES_HEADING, FOREIGN_HEADING.sources);
+const isThesis = either(THESIS, FOREIGN.thesis);
+const isConclusion = either(CONCLUSION, FOREIGN.conclusion);
+const isObjection = either(OBJECTION, FOREIGN.objection);
+const isReason = either(REASON, FOREIGN.reason);
+const isEvidence = either(EVIDENCE, FOREIGN.evidence);
+
+/** A title that names a subject rather than claiming anything about it. */
+const isShort = (text: string) =>
+  /[\u3040-\u30ff\u4e00-\u9fff]/.test(text) ? text.length < 9 : text.split(/\s+/).length < 4;
 
 const MAX_TEXT = 320;
 
@@ -157,10 +173,13 @@ function proseLines(content: string): { title: string | null; lines: Line[] } {
   return { title, lines };
 }
 
+/** A new sentence opens with a capital, where the script has capitals. */
+const SENTENCE_END = /(?<=[.!?])\s+(?=[\p{Lu}\p{Lo}"“«¿¡\[(])|(?<=[।؟])\s+|(?<=[。！？])(?!$)/u;
+
 /** Splits prose into sentences, keeping links and citations whole. */
 function sentences(text: string): string[] {
   const found: string[] = [];
-  for (const part of text.split(/(?<=[.!?])\s+(?=[\p{Lu}"“\[(])/u)) {
+  for (const part of text.split(SENTENCE_END)) {
     const sentence = part.trim();
     if (!sentence) continue;
     // "It failed. [1]" is one sentence with its citation, not a second one
@@ -201,13 +220,13 @@ export function readArgument(content: string, fallbackTitle = "This note"): Argu
         h1 = { text, line: entry.line };
         continue;
       }
-      if (OBJECTION_HEADING.test(text)) {
+      if (isObjectionHeading(text)) {
         section = "objection";
         currentReason = -1;
         continue;
       }
-      if (SOURCES_HEADING.test(text) || FRAME_HEADING.test(text)) {
-        section = SOURCES_HEADING.test(text) ? "sources" : null;
+      if (isSourcesHeading(text) || isFrameHeading(text)) {
+        section = isSourcesHeading(text) ? "sources" : null;
         currentReason = -1;
         continue;
       }
@@ -227,17 +246,17 @@ export function readArgument(content: string, fallbackTitle = "This note"): Argu
     const quoted = /^\s*>/.test(entry.text);
 
     for (const sentence of sentences(body)) {
-      const explicit = EXPLICIT.exec(sentence);
-      const text = explicit ? sentence.slice(explicit[0].length) : sentence;
-      const label = explicit?.[1]?.toLowerCase();
+      const explicit = readLabel(sentence);
+      const text = explicit?.rest ?? sentence;
+      const label = explicit?.role;
       // Nothing left to show: a rule, stray marks.
       if (!/[\p{L}\p{N}]/u.test(tidy(text))) continue;
 
-      if (label === "claim" || label === "thesis") {
+      if (label === "claim") {
         claim = { role: "claim", text: tidy(text), line: entry.line };
         continue;
       }
-      if (label === "objection" || label?.startsWith("counter")) {
+      if (label === "objection") {
         objections.push({ role: "objection", text: tidy(text), line: entry.line });
         continue;
       }
@@ -262,21 +281,21 @@ export function readArgument(content: string, fallbackTitle = "This note"): Argu
         continue;
       }
       if (!label && !quoted) {
-        if (!thesis && THESIS.test(sentence)) {
+        if (!thesis && isThesis(sentence)) {
           thesis = { role: "claim", text: tidy(text), line: entry.line };
           continue;
         }
-        if (CONCLUSION.test(sentence)) continue;
+        if (isConclusion(sentence)) continue;
         if (
           section === null &&
-          OBJECTION.test(sentence) &&
+          isObjection(sentence) &&
           !/^(?:but|although|though|yet)\b/i.test(sentence)
         ) {
           objections.push({ role: "objection", text: tidy(text), line: entry.line });
           continue;
         }
       }
-      if (label === "evidence" || quoted || EVIDENCE.test(sentence)) {
+      if (label === "evidence" || quoted || isEvidence(sentence)) {
         if (section === "objection") {
           objections.push({ role: "objection", text: tidy(text), line: entry.line });
         } else {
@@ -289,11 +308,11 @@ export function readArgument(content: string, fallbackTitle = "This note"): Argu
         }
         continue;
       }
-      if (section === "objection" || OBJECTION.test(sentence)) {
+      if (section === "objection" || isObjection(sentence)) {
         objections.push({ role: "objection", text: tidy(text), line: entry.line });
         continue;
       }
-      if (section === null && REASON.test(sentence)) {
+      if (section === null && isReason(sentence)) {
         reasons.push({ role: "reason", text: tidy(text), line: entry.line });
         currentReason = reasons.length - 1;
         continue;
@@ -301,7 +320,7 @@ export function readArgument(content: string, fallbackTitle = "This note"): Argu
       const named = section === "reason" ? reasons[currentReason] : undefined;
       // Under a heading, the first thing said is what the heading means, and any
       // further "Because…" or "Second…" is more of the same reason.
-      if (named && (!named.detail || REASON.test(sentence))) {
+      if (named && (!named.detail || isReason(sentence))) {
         named.detail = [named.detail, tidy(text)].filter(Boolean).join(" ");
         continue;
       }
@@ -313,7 +332,7 @@ export function readArgument(content: string, fallbackTitle = "This note"): Argu
 
   claim ??= thesis;
   // "# Positioning" names the subject; the first sentence says what is claimed.
-  const names = h1 !== null && tidy(h1.text).split(/\s+/).length < 4 && firstParagraph !== null;
+  const names = h1 !== null && isShort(tidy(h1.text)) && firstParagraph !== null;
   claim ??=
     h1 && !names
       ? { role: "claim", text: tidy(h1.text), line: h1.line }
