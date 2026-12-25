@@ -435,4 +435,10 @@ describe("the branches beside the tree", () => {
     for (const label of ["OSINT", "osint", "Sources", "feeds"]) expect(lit(label)).toBe(true);
     for (const label of ["Fieldwork", "notes"]) expect(lit(label)).toBe(false);
   });
+
+  it("marks a note in no folder with a dot and no line", () => {
+    draw({ nodes: [{ kind: "file", name: "loose.md", path: "loose.md" }], openFolders: [] });
+    expect(lines("loose")?.querySelectorAll("circle")).toHaveLength(1);
+    expect(lines("loose")?.querySelector("path")?.getAttribute("d")).toBe("");
+  });
 });

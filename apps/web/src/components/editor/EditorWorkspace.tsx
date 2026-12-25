@@ -219,6 +219,7 @@ import {
 } from "@/lib/canvas";
 import { surveyNotebook } from "@/lib/notebook-freshness";
 import { ConnectAssistantDialog } from "@/components/ConnectAssistantDialog";
+import { closedShapes } from "@forkleaf/editor";
 import type { InsertAction } from "@forkleaf/editor";
 import { isSavedOnGitHub, mindItemsFromSaves, type SavesListing } from "@/lib/saved-items";
 import { voiceNoteMarkdown } from "@/lib/voice";
@@ -6040,8 +6041,22 @@ export function EditorWorkspace() {
       })
     : [];
 
+  /** Whether the open note takes a drawing: it is on screen, and can be typed in. */
+  const canDraw = Boolean(note && !noteLocked && !explaining && (!sealed || opened));
+
   const headerItems: MenuItem[] = [
     { label: "All tools", onSelect: () => setDialog("tools") },
+    ...(canDraw
+      ? [{ label: "Add a diagram", onSelect: () => blockRunner.current?.("diagram") }]
+      : []),
+    ...(note && noteCardCount > 0
+      ? [
+          {
+            label: `Study ${noteCardCount === 1 ? "the card" : `the ${noteCardCount} cards`} in this note`,
+            onSelect: () => openFlashcards(note.path),
+          },
+        ]
+      : []),
     ...(note
       ? [
           ...noteActions.map(({ label, run }) => ({ label, onSelect: run })),
@@ -6400,18 +6415,17 @@ export function EditorWorkspace() {
                     </button>
                   )}
 
-                  {/* Only on a note that has cards: one click from reading them
-                  to being asked them. */}
-                  {note && noteCardCount > 0 && (
+                  {/* A drawing at the cursor, one click from the writing. Not in a
+                  note that takes no typing. */}
+                  {note && canDraw && (
                     <button
                       type="button"
-                      onClick={() => openFlashcards(note.path)}
-                      title={`Study the ${noteCardCount === 1 ? "card" : `${noteCardCount} cards`} in this note`}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12.5px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
+                      onClick={() => blockRunner.current?.("diagram")}
+                      title="Add a diagram to this note"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12.5px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)] @max-2xl:hidden"
                     >
-                      <HeaderIcon name="study" />
-                      <span className="hidden @3xl:inline">Study {noteCardCount}</span>
-                      <span className="sr-only @3xl:hidden">Study this note&apos;s cards</span>
+                      <HeaderIcon name="diagram" />
+                      <span className="sr-only @3xl:not-sr-only">Diagram</span>
                     </button>
                   )}
 
@@ -8705,6 +8719,7 @@ function ExtraGlyph({ d }: { d: string }) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
+      <path className="fl-tint" d={closedShapes(d)} stroke="none" />
       <path d={d} />
     </svg>
   );

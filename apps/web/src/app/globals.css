@@ -578,6 +578,25 @@ select:not([multiple]):not([size]) {
   }
 }
 
+/* A picture made for one theme. */
+.fl-only-dark,
+[data-theme="dark"] .fl-only-light {
+  display: none;
+}
+
+[data-theme="dark"] .fl-only-dark {
+  display: contents;
+}
+
+/* The wash of accent inside an icon's shape. */
+.fl-tint {
+  fill: color-mix(in srgb, var(--fl-accent) 18%, transparent);
+}
+
+[data-theme="dark"] .fl-tint {
+  fill: color-mix(in srgb, var(--fl-accent) 26%, transparent);
+}
+
 /* Faint dot grid behind the landing hero. Purely decorative. */
 .fl-dotgrid {
   background-image: radial-gradient(circle at 1px 1px, var(--fl-border-strong) 1px, transparent 0);

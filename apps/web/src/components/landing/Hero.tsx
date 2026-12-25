@@ -68,11 +68,12 @@ export function Hero({ githubAvailable }: { githubAvailable: boolean }) {
           </h1>
 
           <p className="mx-auto mt-7 max-w-[39rem] text-balance text-[17px] leading-[1.55] text-[var(--fl-muted)] sm:text-[18px]">
-            A Markdown notebook that needs no account. Connect GitHub and{" "}
+            A Markdown notebook that maps your arguments, finds where your notes disagree and dates
+            every paragraph. Start without an account, or connect GitHub and{" "}
             <span className="text-[var(--fl-text)]">
-              every note is a plain file in a repository you own
+              keep each note as a plain file in a repository you own
             </span>
-            , never stored on our servers.
+            .
           </p>
 
           {/* ── Call to action ──────────────────────────────────────────── */}

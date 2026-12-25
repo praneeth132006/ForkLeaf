@@ -971,7 +971,7 @@ function CopyGlyph() {
       strokeWidth="1.5"
       strokeLinejoin="round"
     >
-      <rect x="5.5" y="5.5" width="8" height="8" rx="1.75" />
+      <rect className="fl-tint" x="5.5" y="5.5" width="8" height="8" rx="1.75" />
       <path d="M10.5 5.5v-1a1.75 1.75 0 0 0-1.75-1.75H4.25A1.75 1.75 0 0 0 2.5 4.5v4.5c0 .97.78 1.75 1.75 1.75h1" />
     </svg>
   );
@@ -988,7 +988,10 @@ function FileGlyph() {
       strokeWidth="1.5"
       strokeLinejoin="round"
     >
-      <path d="M9 1.75H4.5A1.75 1.75 0 0 0 2.75 3.5v9c0 .97.78 1.75 1.75 1.75h7a1.75 1.75 0 0 0 1.75-1.75V6z" />
+      <path
+        className="fl-tint"
+        d="M9 1.75H4.5A1.75 1.75 0 0 0 2.75 3.5v9c0 .97.78 1.75 1.75 1.75h7a1.75 1.75 0 0 0 1.75-1.75V6z"
+      />
       <path d="M9 1.75V6h4.25" />
     </svg>
   );
@@ -1050,7 +1053,10 @@ function FileLinkGlyph() {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d="M9 1.75H4.5A1.75 1.75 0 0 0 2.75 3.5v9c0 .97.78 1.75 1.75 1.75h7a1.75 1.75 0 0 0 1.75-1.75V6z" />
+      <path
+        className="fl-tint"
+        d="M9 1.75H4.5A1.75 1.75 0 0 0 2.75 3.5v9c0 .97.78 1.75 1.75 1.75h7a1.75 1.75 0 0 0 1.75-1.75V6z"
+      />
       <path d="M9 1.75V6h4.25" />
       <path d="M7.1 11.4a1.2 1.2 0 0 0 1.7.1l.9-.9a1.2 1.2 0 0 0-1.7-1.7l-.4.4" />
       <path d="M8.4 10.1a1.2 1.2 0 0 0-1.7-.1l-.9.9a1.2 1.2 0 0 0 1.7 1.7l.4-.4" />
@@ -1101,7 +1107,10 @@ function ReviewGlyph() {
       strokeLinejoin="round"
     >
       <path d="M2.25 3.25h7.5M2.25 5.75h5" />
-      <path d="M6.75 8.75h6.5a1 1 0 0 1 1 1v2.75a1 1 0 0 1-1 1H9.5l-2.25 1.5v-1.5h-.5a1 1 0 0 1-1-1V9.75a1 1 0 0 1 1-1Z" />
+      <path
+        className="fl-tint"
+        d="M6.75 8.75h6.5a1 1 0 0 1 1 1v2.75a1 1 0 0 1-1 1H9.5l-2.25 1.5v-1.5h-.5a1 1 0 0 1-1-1V9.75a1 1 0 0 1 1-1Z"
+      />
     </svg>
   );
 }

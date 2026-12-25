@@ -50,6 +50,7 @@ export {
   fitSvgToContainer,
   toStandaloneSvg,
   LIGHT_THEME,
+  accentTheme,
   DARK_THEME,
   type MermaidTheme,
   type RenderResult,

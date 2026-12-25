@@ -236,7 +236,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
             strokeWidth="1.6"
             strokeLinecap="round"
           >
-            <circle cx="8" cy="8" r="6.25" />
+            <circle className="fl-tint" cx="8" cy="8" r="6.25" />
             <path d="M6.2 6.2a1.9 1.9 0 1 1 2.3 2.2v1.1M8.5 12h.01" />
           </svg>
         </RailButton>
@@ -879,10 +879,10 @@ function DashboardGlyph({ className = "h-4 w-4" }: { className?: string }) {
       strokeWidth="1.5"
       strokeLinejoin="round"
     >
-      <rect x="2" y="2" width="5" height="5" rx="1.25" />
-      <rect x="9" y="2" width="5" height="5" rx="1.25" />
-      <rect x="2" y="9" width="5" height="5" rx="1.25" />
-      <rect x="9" y="9" width="5" height="5" rx="1.25" />
+      <rect className="fl-tint" x="2" y="2" width="5" height="5" rx="1.25" />
+      <rect className="fl-tint" x="9" y="2" width="5" height="5" rx="1.25" />
+      <rect className="fl-tint" x="2" y="9" width="5" height="5" rx="1.25" />
+      <rect className="fl-tint" x="9" y="9" width="5" height="5" rx="1.25" />
     </svg>
   );
 }
@@ -932,7 +932,7 @@ function HelpGlyph() {
       strokeWidth="1.6"
       strokeLinecap="round"
     >
-      <circle cx="8" cy="8" r="6.25" />
+      <circle className="fl-tint" cx="8" cy="8" r="6.25" />
       <path d="M6.2 6.2a1.9 1.9 0 1 1 2.3 2.2v1.1M8.5 12h.01" />
     </svg>
   );
@@ -951,7 +951,7 @@ function SupportGlyph() {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <rect x="2" y="3.5" width="12" height="9" rx="1.4" />
+      <rect className="fl-tint" x="2" y="3.5" width="12" height="9" rx="1.4" />
       <path d="m2.6 4.6 4.6 3.5a1.3 1.3 0 0 0 1.6 0l4.6-3.5" />
     </svg>
   );
@@ -1075,7 +1075,7 @@ function SearchGlyph() {
       strokeWidth="1.7"
       strokeLinecap="round"
     >
-      <circle cx="7" cy="7" r="4.5" />
+      <circle className="fl-tint" cx="7" cy="7" r="4.5" />
       <path d="m10.5 10.5 3 3" />
     </svg>
   );
@@ -1102,7 +1102,7 @@ function GearGlyph({ className = "" }: { className?: string }) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <circle cx="8" cy="8" r="4.15" />
+      <circle className="fl-tint" cx="8" cy="8" r="4.15" />
       <circle cx="8" cy="8" r="1.55" />
       <path d="M8 3.85V2.1M8 12.15V13.9M3.85 8H2.1M12.15 8H13.9" />
       <path d="M5.07 5.07 3.83 3.83M10.93 10.93l1.24 1.24M10.93 5.07l1.24-1.24M5.07 10.93l-1.24 1.24" />

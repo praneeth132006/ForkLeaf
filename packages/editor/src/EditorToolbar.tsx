@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { closedShapes } from "./closed-shapes";
 
 import { readRecents, rememberBlock } from "./block-recents";
 import { COMFORTABLE_WIDTH, hiddenTools } from "./toolbar-fit";
@@ -934,6 +935,7 @@ function Glyph({ d }: { d: string }) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
+      <path className="fl-tint" d={closedShapes(d)} stroke="none" />
       <path d={d} />
     </svg>
   );

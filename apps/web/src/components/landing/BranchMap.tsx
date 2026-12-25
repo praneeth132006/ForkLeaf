@@ -17,13 +17,21 @@ import { branchMap, route, type Drawing, type Tone } from "./branch-map";
 
 /** What each slide of the hero's preview is, as a branch. */
 const SLIDES: Record<string, { branch: string; commits: string[] }> = {
-  write: { branch: "write", commits: ["Draft in rich text", "Check the source", "Save"] },
-  links: { branch: "links", commits: ["Link two notes", "Preview on hover", "List the backlinks"] },
-  blame: { branch: "blame", commits: ["Read the history", "Date each line", "Name the author"] },
-  run: { branch: "run-code", commits: ["Add a code block", "Run it", "Keep the output"] },
-  search: { branch: "search", commits: ["Index every word", "Rank the matches", "Work offline"] },
+  argument: {
+    branch: "argument",
+    commits: ["State the claim", "Add the evidence", "Mark the gaps"],
+  },
+  map: { branch: "map", commits: ["Follow the links", "Lay out the notes", "Keep the canvas"] },
+  contradictions: {
+    branch: "contradictions",
+    commits: ["Read every note", "Pair the sentences", "Show both sides"],
+  },
+  blame: {
+    branch: "blame",
+    commits: ["Read the history", "Date each paragraph", "Name the author"],
+  },
   diagram: { branch: "diagram", commits: ["Draw the boxes", "Join them up", "Save as text"] },
-  publish: { branch: "publish", commits: ["Pick a folder", "Build the page", "Put it online"] },
+  exam: { branch: "exam", commits: ["Collect the cards", "Start the clock", "Mark the answers"] },
 };
 
 const TONES: Tone[] = ["b", "c", "d", "e"];
@@ -61,7 +69,7 @@ function measure(page: HTMLElement): Measured | null {
 
   const wide = window.innerWidth >= WIDE;
   const frame = box(app);
-  const slide = scene.getAttribute("data-scene") ?? "write";
+  const slide = scene.getAttribute("data-scene") ?? "argument";
   const tabs = [...scene.querySelectorAll('[role="tab"]')];
   const at = tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true");
 
@@ -81,7 +89,7 @@ function measure(page: HTMLElement): Measured | null {
       heroRow: box(row).bottom - (wide ? 78 : 40),
       frame,
       slide: {
-        ...(SLIDES[slide] ?? SLIDES.write!),
+        ...(SLIDES[slide] ?? SLIDES.argument!),
         tone: TONES[Math.max(0, at) % TONES.length]!,
       },
       jobsRow: box(tour).top + 4,

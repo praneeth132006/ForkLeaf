@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   clearDiagramCache,
+  accentTheme,
   fitSvgToContainer,
   renderDiagram,
   LIGHT_THEME,
@@ -163,4 +164,35 @@ describe("fitSvgToContainer", () => {
     expect(fitSvgToContainer("<p>not a diagram</p>")).toBe("<p>not a diagram</p>");
     expect(fitSvgToContainer(svg('viewBox="0 0 0 0"'))).toBe(svg('viewBox="0 0 0 0"'));
   });
+});
+
+describe("accentTheme", () => {
+  it("draws the lines in the reader's accent, with a wash of it in the boxes", () => {
+    const theme = accentTheme(DARK_THEME, "#9b93c2", "Hanken Grotesk");
+    expect(theme).toMatchObject({
+      line: "#9b93c2",
+      primaryBorder: "#9b93c2",
+      primary: "#212025",
+      background: DARK_THEME.background,
+      fontFamily: "Hanken Grotesk",
+    });
+  });
+
+  it("keeps the app's own colours for an accent it cannot read", () => {
+    expect(accentTheme(LIGHT_THEME, "rebeccapurple")).toEqual(LIGHT_THEME);
+  });
+});
+
+it("draws one at a time, so two sets of colours never mix", async () => {
+  const mermaid = (await import("mermaid")).default;
+  const order: string[] = [];
+  vi.mocked(mermaid.initialize).mockImplementation((config) => {
+    order.push(String(config.themeVariables?.lineColor));
+  });
+  renderSpy.mockImplementation((_id, code) => order.push(code));
+  await Promise.all([
+    renderDiagram("graph TD; A", LIGHT_THEME),
+    renderDiagram("graph TD; B", DARK_THEME),
+  ]);
+  expect(order.slice(-3)).toEqual(["graph TD; A", DARK_THEME.line, "graph TD; B"]);
 });

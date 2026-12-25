@@ -930,15 +930,6 @@ const TreeRow = memo(function TreeRow({
           />
         )}
 
-        {/* The selected note gets a bar rather than a fill alone: at sidebar
-            width, a slightly lighter row is easy to lose track of. */}
-        {active && (
-          <span
-            aria-hidden="true"
-            className="absolute inset-y-[3px] left-0 w-[2.5px] rounded-full bg-[var(--fl-accent)]"
-          />
-        )}
-
         <button
           type="button"
           tabIndex={-1}
@@ -1061,7 +1052,8 @@ const Branches = memo(function Branches({
   trailGoesOn?: boolean;
 }) {
   const depth = branches.length;
-  if (depth === 0 && !opens) return null;
+  // A note in no folder is a commit on no branch: a dot, and no line.
+  if (depth === 0 && !opens && end !== "note") return null;
 
   const width = chevronAt(depth) + 9;
   const middle = ROW / 2;
@@ -1094,7 +1086,7 @@ const Branches = memo(function Branches({
     >
       <path d={quiet} stroke="var(--fl-border-strong)" />
       {lit && <path d={lit} stroke="var(--fl-accent)" data-lit="" />}
-      {end === "note" && depth > 0 && (
+      {end === "note" && (
         <circle
           cx={chevronAt(depth)}
           cy={middle}
@@ -1126,7 +1118,10 @@ function FolderGlyph({ open }: { open: boolean }) {
           silhouette and a different optical weight, so expanding a folder made
           the row visibly jump. The chevron beside it already says which state
           it is in; the icon only has to say "folder". */}
-      <path d="M2 12.4V4.4a.9.9 0 0 1 .9-.9h2.7l1.4 1.6h6.1a.9.9 0 0 1 .9.9v6.4a.9.9 0 0 1-.9.9H2.9a.9.9 0 0 1-.9-.9Z" />
+      <path
+        className="fl-tint"
+        d="M2 12.4V4.4a.9.9 0 0 1 .9-.9h2.7l1.4 1.6h6.1a.9.9 0 0 1 .9.9v6.4a.9.9 0 0 1-.9.9H2.9a.9.9 0 0 1-.9-.9Z"
+      />
       {open && <path d="M2.3 6.9h11.4" />}
     </svg>
   );
@@ -1158,7 +1153,10 @@ function PdfGlyph() {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d="M3.6 2.6h5.3l3.5 3.5v7.3a.9.9 0 0 1-.9.9H3.6a.9.9 0 0 1-.9-.9V3.5a.9.9 0 0 1 .9-.9Z" />
+      <path
+        className="fl-tint"
+        d="M3.6 2.6h5.3l3.5 3.5v7.3a.9.9 0 0 1-.9.9H3.6a.9.9 0 0 1-.9-.9V3.5a.9.9 0 0 1 .9-.9Z"
+      />
       <path d="M8.9 2.6v3.5h3.5" />
       {/* Dense ruling: a typeset page, rather than a note's two written lines. */}
       <path d="M5.2 8.4h5.6M5.2 10.3h5.6M5.2 12.2h3.6" />
@@ -1183,7 +1181,10 @@ function FileGlyph() {
           is a file and the only useful thing an icon can say is what kind. Two
           ruled lines say "a note" at 15px, which is the distinction that
           matters next to a folder. */}
-      <path d="M3.6 2.6h5.3l3.5 3.5v7.3a.9.9 0 0 1-.9.9H3.6a.9.9 0 0 1-.9-.9V3.5a.9.9 0 0 1 .9-.9Z" />
+      <path
+        className="fl-tint"
+        d="M3.6 2.6h5.3l3.5 3.5v7.3a.9.9 0 0 1-.9.9H3.6a.9.9 0 0 1-.9-.9V3.5a.9.9 0 0 1 .9-.9Z"
+      />
       <path d="M8.9 2.6v3.5h3.5" />
       <path d="M5.4 9.1h5.2M5.4 11.4h3.4" />
     </svg>

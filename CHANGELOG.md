@@ -17,6 +17,14 @@ The note is one page, with the notes list resting on the background beside it an
 
 One clear blue across the site, the editor, the logo and the app icons. It takes the place of Slate and Fog Blue, and a browser set to either now shows Ocean.
 
+### Diagrams in the app's colours
+
+Diagrams take the app's background, typeface and the accent you chose, and change when you change it. A **Diagram** button at the top of the note adds one. Drawings are no longer cut off for people whose device asks for less motion, and two in one note no longer swap colours.
+
+### Icons with a wash of colour
+
+The editor's icons share one drawing style, with a light tint of the accent inside. Settings shows the accent colours themselves instead of a list of names. A note in no folder is a dot in the list.
+
 ### The note as a branch
 
 Down the right side of a note is a branch with a commit for each heading, filled as far as you have read. Point at it for the names, click one to go there. A note without headings shows the notes in its folder. It steps aside when the side panel is open.
