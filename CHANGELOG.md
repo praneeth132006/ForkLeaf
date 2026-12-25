@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Swipe a note for its actions
+
+On a phone or tablet, swipe a note or folder to the left in the list to open its actions.
+
 ### Lists keep their bullets
 
 A list written with * or + stays that way when you change it in Rich view. Settings has the bullet for a note's first list.

@@ -392,6 +392,19 @@ describe("FileTree — from the keyboard", () => {
     expect(onMoveTo).toHaveBeenCalledWith("Fieldwork/notes.md", "file");
   });
 
+  it("opens a row's actions on a swipe to the left, and not on a scroll", () => {
+    draw({ openFolders: ["Fieldwork"] });
+    const swipe = (x: number, y: number) => {
+      fireEvent.touchStart(button("notes"), { touches: [{ clientX: 200, clientY: 50 }] });
+      fireEvent.touchEnd(button("notes"), { changedTouches: [{ clientX: x, clientY: y }] });
+    };
+    swipe(170, 140);
+    swipe(290, 50);
+    expect(screen.queryByRole("menu")).toBeNull();
+    swipe(110, 58);
+    expect(screen.getByRole("menuitem", { name: "Delete note" })).toBeTruthy();
+  });
+
   it("renames and deletes with the usual keys", () => {
     const props = { onRename: vi.fn(), onDeleteFolder: vi.fn() };
     draw({ ...props, openFolders: ["Fieldwork"] });

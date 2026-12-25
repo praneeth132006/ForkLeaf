@@ -689,6 +689,9 @@ interface TreeRowProps {
   onDropBeside: (target: string, position: "before" | "after") => void;
 }
 
+/** How far a finger goes sideways, in pixels, for it to be a swipe. */
+const SWIPE = 60;
+
 /**
  * Memoised, and told only about itself.
  *
@@ -721,6 +724,8 @@ const TreeRow = memo(function TreeRow({
   onDropBeside,
 }: TreeRowProps) {
   const isFolder = node.kind === "folder";
+  /** Where a finger came down, to tell a swipe from a scroll. */
+  const touch = useRef<{ x: number; y: number } | null>(null);
   const dropFolder = isFolder ? node.path : dirnameOf(node.path);
 
   /**
@@ -802,6 +807,26 @@ const TreeRow = memo(function TreeRow({
               : "hover:bg-[var(--fl-elevated)]"
         }`}
         style={{ paddingLeft: `${indent}rem` }}
+        // A swipe to the left opens what the three dots open.
+        onTouchStart={(event) => {
+          const finger = event.touches[0];
+          touch.current =
+            finger && event.touches.length === 1 ? { x: finger.clientX, y: finger.clientY } : null;
+        }}
+        onTouchEnd={(event) => {
+          const from = touch.current;
+          const finger = event.changedTouches[0];
+          touch.current = null;
+          if (!from || !finger) return;
+          const across = from.x - finger.clientX;
+          if (across < SWIPE || Math.abs(finger.clientY - from.y) > across / 2) return;
+          // Otherwise the lifted finger also counts as a tap on the row.
+          event.preventDefault();
+          onContextMenu(
+            { clientX: finger.clientX, clientY: finger.clientY, preventDefault: () => undefined },
+            node,
+          );
+        }}
         // Both kinds drag. `dataTransfer` still carries the path, because a
         // drag that sets nothing is refused outright by some browsers and
         // because it makes the payload legible to anything else listening.
