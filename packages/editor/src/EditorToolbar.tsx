@@ -142,7 +142,9 @@ const MARKS: { mark: FormatMark; label: string; hint: string; render: React.Reac
     label: "Highlight",
     hint: "==text==",
     render: (
-      <span className="rounded-sm bg-[var(--fl-warn)]/40 px-0.5 text-[var(--fl-text)]">H</span>
+      <span className="rounded-sm bg-[var(--fl-warn)]/25 px-0.5 font-medium text-[var(--fl-text)]">
+        H
+      </span>
     ),
   },
 ];
