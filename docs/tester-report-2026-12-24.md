@@ -6,28 +6,36 @@
 
 ### Still open
 
-| Point                         | Why                                                                                                                           |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| No proof that others use it   | Needs real quotes, numbers or screenshots from real users. None were made up                                                  |
-| Very large tables             | Pasting 1,500 rows now takes about 0.3 s, but every row is still drawn, so typing beside a table of thousands of rows is slow |
-| Text tools in other languages | The argument map reads nine more languages. Claims and Explain it back say that they know English best                        |
-| .docx import                  | .txt files are accepted, Word files are not                                                                                   |
+| Point                       | Why                                                                          |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| No proof that others use it | Needs real quotes, numbers or screenshots from real users. None were made up |
+
+Long tables, Word import and the text tools beyond English, open in the last update, are done.
+
+### Ideas built since
+
+- A link anyone can read without an account: the note travels inside the link, and nothing is uploaded
+- Shortcuts people choose themselves
+- Hiding parts of a picture as flashcards
+- Looking up a reference by its DOI
+- An import that shows changed lines and broken links, can be paused, and keeps an Obsidian vault's own folders
+- Lists that keep the bullets a note uses, swiping a note for its actions, and underlines that pause in very long notes
+- Keeping the whole notebook on a device, with a "Ready for offline" sign
 
 ### Ideas not built
 
-- A translated interface
-- A read-only review link for people without GitHub (needs a server to hold the note)
-- Custom shortcuts and Vim keys
-- Hiding labels on a picture as cards
-- Looking up a reference by its DOI (BibTeX works; a lookup would send the DOI to another service)
-- Reading Obsidian’s own settings, a line-by-line preview of an import, and an import that can be paused (it can be stopped)
-- Formatting preferences for Rich view, and swipe actions
-- One saved index of the whole notebook, and a long-note mode that pauses live checks
-- A repair list of broken links after an import, and a “ready for offline” sign
+- A translated interface: every sentence in the app would need translating and checking by speakers
+- Vim keys: they need a new package
+- One saved index of the whole notebook: parts of the reading are remembered, but there is no single index
+- Comments from people without GitHub: the new link is for reading only
+
+### Tested behind the GitHub sign-in
+
+In two repositories made for it, with made-up notes: connecting, saving, conflicts, changes from another device, history, restoring, renaming, moving, deleting, offline writing, proposing and merging changes, review comments, conversations, pictures, publishing a page and a book, trying a rewrite, and following a notebook. The faults found there are fixed.
 
 ### Never checked
 
-Anything behind a GitHub sign-in, a real phone, a screen reader, a Japanese or Hindi keyboard, and files opened in Word. The privacy page has been corrected but not read by a lawyer.
+Shared decks and study rooms (they make a new repository), live notifications, archiving a captured page, comments on a published page, a real phone, a screen reader, a Japanese or Hindi keyboard, and files saved by Microsoft Word itself (files from LibreOffice and TextEdit were). The privacy page has been corrected but not read by a lawyer.
 
 **As first reported:** 11 critical, 43 high, 64 medium and 31 small points.
 
