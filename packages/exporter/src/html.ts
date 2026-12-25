@@ -134,6 +134,10 @@ export async function toHtml(
     forPrinting(withoutRepeatedTitle(body, options.title)),
     options.theme,
     options.suggestUrl ?? null,
+    // A screen reader takes the voice, and the browser the hyphens, from this.
+    /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(String(frontmatter.lang ?? ""))
+      ? String(frontmatter.lang)
+      : "en",
   );
   return options.sectionPages
     ? page.replace("</head>", "<style>@media print { h2 { break-before: page; } }</style></head>")
@@ -592,9 +596,10 @@ function document(
   body: string,
   theme: "light" | "dark",
   suggestUrl: string | null,
+  lang: string,
 ): string {
   return `<!doctype html>
-<html lang="en" data-theme="${theme}">
+<html lang="${lang}" data-theme="${theme}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

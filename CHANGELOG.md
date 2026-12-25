@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Notes in other languages
+
+A note with a `lang` property, such as `lang: fr`, is no longer underlined by the English dictionary, and its exports say what language they are in.
+
 ### Exam planning
 
 Give the date of the real exam to see how many questions a day cover everything, and print them all with the answers on their own pages.

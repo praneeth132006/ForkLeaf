@@ -305,6 +305,7 @@ import { VersionsDialog } from "@/components/VersionsDialog";
 import { useVersions } from "@/hooks/useVersions";
 import { saveBackup } from "@/lib/backup";
 import { keepVersion, versionsOf } from "@/lib/versions";
+import { isEnglish, noteLanguage } from "@/lib/note-language";
 import { finishCommands } from "@/lib/command-list";
 import { StorageBlocked } from "@/components/StorageBlocked";
 import { BootScreen } from "@/components/BootScreen";
@@ -2247,7 +2248,10 @@ export function EditorWorkspace() {
    * is remembered by this browser.
    */
   const [spellingOn, setSpellingOn] = useState(spellingEnabled);
-  const spellingBridge = useSpelling(spellingOn, settledNote?.content);
+  // The dictionary is English; in a note marked as another language it would
+  // underline every word. The browser's own checker takes over there.
+  const language = noteLanguage(note?.frontmatter);
+  const spellingBridge = useSpelling(spellingOn && isEnglish(language), settledNote?.content);
   const toggleSpelling = useCallback(() => {
     setSpellingOn((on) => {
       setSpellingEnabled(!on);
@@ -6659,45 +6663,49 @@ export function EditorWorkspace() {
                     onClose={() => setExplainingPath(null)}
                   />
                 ) : note ? (
-                  <MarkdownEditor
-                    key={opened ? `${note.id}:unlocked` : `${note.id}:${replacements}`}
-                    readOnly={noteLocked}
-                    extraActions={editorExtras}
-                    onExtraAction={runEditorAction}
-                    slashTools={slashTools}
-                    onBlocks={setBlocks}
-                    runActionRef={blockRunner}
-                    value={opened ? opened.body : note.content}
-                    onChange={
-                      opened ? (text: string) => encrypted.save(note.path, text) : notebook.saveNote
-                    }
-                    {...(opened ? {} : { onProperties: takeProperties })}
-                    mode={mode}
-                    theme={theme}
-                    onCursorChange={setCursor}
-                    revealLine={reveal && reveal.path === note.path ? reveal.line : followLine}
-                    images={images}
-                    links={linkBridge}
-                    canvas={canvasBridge}
-                    {...(readingBridge ? { reading: readingBridge } : {})}
-                    {...(courseBridge ? { course: courseBridge } : {})}
-                    deck={deckBridge}
-                    claims={claimBridge}
-                    {...(spellingBridge ? { spelling: spellingBridge } : {})}
-                    {...(glossaryBridge ? { glossary: glossaryBridge } : {})}
-                    liveCode={liveCodeBridge}
-                    runner={runBridge}
-                    savePicture={saveDiagram}
-                    {...(flashcardBridge ? { flashcards: flashcardBridge } : {})}
-                    imageDestination={
-                      workspace && !workspace.isLocal
-                        ? `Committed to ${workspace.repo.owner}/${workspace.repo.repo}`
-                        : "Saved to assets/ on this device"
-                    }
-                    hideModeSwitcher
-                    placeholder="Type / for headings, lists, tables and diagrams…"
-                    className="min-h-0 flex-1"
-                  />
+                  <div lang={language ?? undefined} className="contents">
+                    <MarkdownEditor
+                      key={opened ? `${note.id}:unlocked` : `${note.id}:${replacements}`}
+                      readOnly={noteLocked}
+                      extraActions={editorExtras}
+                      onExtraAction={runEditorAction}
+                      slashTools={slashTools}
+                      onBlocks={setBlocks}
+                      runActionRef={blockRunner}
+                      value={opened ? opened.body : note.content}
+                      onChange={
+                        opened
+                          ? (text: string) => encrypted.save(note.path, text)
+                          : notebook.saveNote
+                      }
+                      {...(opened ? {} : { onProperties: takeProperties })}
+                      mode={mode}
+                      theme={theme}
+                      onCursorChange={setCursor}
+                      revealLine={reveal && reveal.path === note.path ? reveal.line : followLine}
+                      images={images}
+                      links={linkBridge}
+                      canvas={canvasBridge}
+                      {...(readingBridge ? { reading: readingBridge } : {})}
+                      {...(courseBridge ? { course: courseBridge } : {})}
+                      deck={deckBridge}
+                      claims={claimBridge}
+                      {...(spellingBridge ? { spelling: spellingBridge } : {})}
+                      {...(glossaryBridge ? { glossary: glossaryBridge } : {})}
+                      liveCode={liveCodeBridge}
+                      runner={runBridge}
+                      savePicture={saveDiagram}
+                      {...(flashcardBridge ? { flashcards: flashcardBridge } : {})}
+                      imageDestination={
+                        workspace && !workspace.isLocal
+                          ? `Committed to ${workspace.repo.owner}/${workspace.repo.repo}`
+                          : "Saved to assets/ on this device"
+                      }
+                      hideModeSwitcher
+                      placeholder="Type / for headings, lists, tables and diagrams…"
+                      className="min-h-0 flex-1"
+                    />
+                  </div>
                 ) : notebookLoading ? (
                   <NotebookLoading
                     label={
