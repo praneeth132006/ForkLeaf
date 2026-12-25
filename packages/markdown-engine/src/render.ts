@@ -6,6 +6,8 @@ import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
+// `\ce{H2O}` and `\pu{…}`, for chemistry.
+import "katex/contrib/mhchem";
 import remarkRehype from "remark-rehype";
 import rehypeHighlight from "rehype-highlight";
 import { all as allLanguages } from "lowlight";

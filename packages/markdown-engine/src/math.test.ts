@@ -9,6 +9,13 @@ describe("maths", () => {
     expect(block).toContain("katex-display");
   });
 
+  it("typesets chemistry", () => {
+    const html = markdownToHtml("Water is $\\ce{H2O}$ and $\\ce{2H2 + O2 -> 2H2O}$.");
+    expect(html).toContain('class="katex"');
+    expect(html).not.toContain("katex-error");
+    expect(html).not.toMatch(/color:\s*#cc0000/i);
+  });
+
   it("leaves money alone", () => {
     const html = markdownToHtml("It costs $5 and $10 today.");
     expect(html).toContain("It costs $5 and $10 today.");

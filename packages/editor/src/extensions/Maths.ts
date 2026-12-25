@@ -4,6 +4,7 @@ import { NodeSelection } from "@tiptap/pm/state";
 import type { NodeView } from "@tiptap/pm/view";
 import type { Editor } from "@tiptap/core";
 import katex from "katex";
+import "katex/contrib/mhchem";
 import { teach, type MarkdownIt } from "./PlainMarkdown";
 
 /**
@@ -18,7 +19,8 @@ import { teach, type MarkdownIt } from "./PlainMarkdown";
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     maths: {
-      insertEquation: () => ReturnType;
+      /** An empty formula to fill in, or one to start from. */
+      insertEquation: (tex?: string) => ReturnType;
     };
   }
 }
@@ -325,9 +327,9 @@ export const MathsBlock = Node.create({
   addCommands() {
     return {
       insertEquation:
-        () =>
+        (tex = "") =>
         ({ commands }) =>
-          commands.insertContent({ type: this.name, attrs: { tex: "" } }),
+          commands.insertContent({ type: this.name, attrs: { tex } }),
     };
   },
   addStorage() {

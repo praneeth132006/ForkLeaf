@@ -397,6 +397,15 @@ export const INSERT_DEFINITIONS: InsertDefinition[] = [
     markdown: { text: "$$\n\n$$\n", cursor: 3 },
   },
   {
+    id: "chemistry",
+    keywords: ["chemical", "formula", "reaction", "molecule", "ion", "mhchem", "science"],
+    label: "Chemical formula",
+    hint: "A reaction such as 2H2 + O2 -> 2H2O, drawn in the note",
+    icon: <TextGlyph>H₂</TextGlyph>,
+    rich: (editor) => editor.chain().focus().insertEquation("\\ce{2H2 + O2 -> 2H2O}").run(),
+    markdown: { text: "$$\n\\ce{2H2 + O2 -> 2H2O}\n$$\n", cursor: 7 },
+  },
+  {
     id: "divider",
     keywords: ["hr", "separator", "line", "rule"],
     label: "Divider",
