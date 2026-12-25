@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Spaced reading
+
+Highlights in your own notes come back too, not only those in PDFs and saved pages.
+
 ### Exams
 
 Answers from your notes are shown formatted, you can change any mark yourself, and a term is asked once, as a question.

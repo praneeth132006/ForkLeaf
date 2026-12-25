@@ -71,15 +71,17 @@ describe("passagesIn", () => {
     ]);
   });
 
-  it("leaves ordinary notes alone", () => {
-    expect(
-      passagesIn({
-        path: "notes/plan.md",
-        title: "Plan",
-        frontmatter: {},
-        content: "An ==important highlight in my own words== here.",
-      }),
-    ).toEqual([]);
+  it("brings back highlights from your own notes, unless they are flashcard blanks", () => {
+    const note = {
+      path: "notes/plan.md",
+      title: "Plan",
+      frontmatter: {},
+      content: "An ==important highlight in my own words== here.",
+    };
+    expect(passagesIn(note).map((passage) => passage.text)).toEqual([
+      "important highlight in my own words",
+    ]);
+    expect(passagesIn({ ...note, frontmatter: { tags: ["flashcards"] } })).toEqual([]);
   });
 });
 

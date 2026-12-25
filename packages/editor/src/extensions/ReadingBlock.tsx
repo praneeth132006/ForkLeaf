@@ -158,8 +158,8 @@ function ReadingNodeView({ extension, selected }: NodeViewProps) {
           {load.kind === "error" && <p className="text-[var(--fl-danger)]">{load.message}</p>}
           {load.kind === "ready" && passages.length === 0 && (
             <p className="leading-relaxed text-[var(--fl-muted)]">
-              Nothing to reread today. Highlight passages in a PDF, or save quotes from the web, and
-              they come back here a few at a time.
+              Nothing to reread today. Highlight a sentence in a note or a PDF, or save a quote from
+              the web, and it comes back here.
             </p>
           )}
           {load.kind === "ready" && passages.length > 0 && (
