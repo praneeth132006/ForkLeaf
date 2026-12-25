@@ -95,6 +95,10 @@ interface PlanRequest {
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
+/** By path, as the notebook will list them, with 2 before 10. */
+const inOrder = <T extends { path: string }>(notes: readonly T[]): T[] =>
+  [...notes].sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
+
 /** How many planned notes the dialog lists by name before summarising. */
 const LISTED = 200;
 
@@ -258,7 +262,7 @@ export function ImportDialog({
               </ul>
             </div>
           )}
-          <div className="flex gap-2">
+          <div className="flex flex-row-reverse justify-start gap-2">
             {first && (
               <button
                 type="button"
@@ -444,21 +448,24 @@ export function ImportDialog({
                 aria-label="Where each note goes"
                 className="max-h-44 overflow-y-auto rounded-lg border border-[var(--fl-border)] p-2 font-mono text-[12px]"
               >
-                {plan.notes.slice(0, LISTED).map((note) => {
-                  const renamed =
-                    source === "markdown" &&
-                    note.path !== normalizePath(`${folder}/${note.from.replace(/\.txt$/i, ".md")}`);
-                  return (
-                    <li key={note.path} className="flex items-baseline gap-2 py-0.5">
-                      <span className="truncate text-[var(--fl-text)]">{note.path}</span>
-                      {renamed && (
-                        <span className="shrink-0 font-sans text-[11px] text-[var(--fl-warn)]">
-                          renamed — that name is taken or not allowed
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
+                {inOrder(plan.notes)
+                  .slice(0, LISTED)
+                  .map((note) => {
+                    const renamed =
+                      source === "markdown" &&
+                      note.path !==
+                        normalizePath(`${folder}/${note.from.replace(/\.txt$/i, ".md")}`);
+                    return (
+                      <li key={note.path} className="flex items-baseline gap-2 py-0.5">
+                        <span className="truncate text-[var(--fl-text)]">{note.path}</span>
+                        {renamed && (
+                          <span className="shrink-0 font-sans text-[11px] text-[var(--fl-warn)]">
+                            renamed — that name is taken or not allowed
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
                 {plan.notes.length > LISTED && (
                   <li className="pt-1 font-sans text-[var(--fl-muted)]">
                     and {plural(plan.notes.length - LISTED, "more note")}
@@ -514,7 +521,7 @@ export function ImportDialog({
               </div>
             )}
 
-            <div className="flex gap-2">
+            <div className="flex flex-row-reverse justify-start gap-2">
               <button
                 type="button"
                 disabled={importing || !ready || plan.notes.length === 0}
