@@ -37,6 +37,8 @@ export interface ArgumentPoint {
   line: number;
   /** For evidence: the reason it backs, by index into `reasons`; -1 for the claim. */
   backs?: number;
+  /** For a reply: the objection it answers, by index into `objections`. */
+  answers?: number;
 }
 
 export interface ArgumentShape {
@@ -44,6 +46,8 @@ export interface ArgumentShape {
   reasons: ArgumentPoint[];
   evidence: ArgumentPoint[];
   objections: ArgumentPoint[];
+  /** Replies to an objection, which are not further reasons for the claim. */
+  replies: ArgumentPoint[];
 }
 
 export interface ArgumentStats {
@@ -176,6 +180,7 @@ export function readArgument(content: string, fallbackTitle = "This note"): Argu
   const reasons: ArgumentPoint[] = [];
   const evidence: ArgumentPoint[] = [];
   const objections: ArgumentPoint[] = [];
+  const replies: ArgumentPoint[] = [];
 
   let claim: ArgumentPoint | null = null;
   let section: "reason" | "objection" | "sources" | null = null;
@@ -237,7 +242,16 @@ export function readArgument(content: string, fallbackTitle = "This note"): Argu
         continue;
       }
       if (label === "rebuttal") {
-        // A reply to the last objection is a reason in its own right.
+        // It answers the last objection; with none before it, it is a reason.
+        if (objections.length > 0) {
+          replies.push({
+            role: "reason",
+            text: tidy(text),
+            line: entry.line,
+            answers: objections.length - 1,
+          });
+          continue;
+        }
         reasons.push({ role: "reason", text: tidy(text), line: entry.line });
         currentReason = reasons.length - 1;
         continue;
@@ -307,7 +321,7 @@ export function readArgument(content: string, fallbackTitle = "This note"): Argu
         ? { role: "claim", text: tidy(firstParagraph.text), line: firstParagraph.line }
         : { role: "claim", text: tidy(title ?? fallbackTitle), line: 1 };
 
-  return { claim, reasons, evidence, objections };
+  return { claim, reasons, evidence, objections, replies };
 }
 
 export function argumentStats(shape: ArgumentShape): ArgumentStats {
@@ -369,9 +383,14 @@ export function argumentCanvas(shape: ArgumentShape): Canvas {
     const id = add("evidence", point.text, ARGUMENT_COLORS.evidence);
     link(id, reasonIds[point.backs ?? -1] ?? claimId, "evidence");
   }
-  for (const point of shape.objections) {
+  const objectionIds = shape.objections.map((point) => {
     const id = add("objection", point.text, ARGUMENT_COLORS.objection);
     link(id, claimId, "objects", ARGUMENT_COLORS.objection);
+    return id;
+  });
+  for (const point of shape.replies) {
+    const id = add("reason", point.text, ARGUMENT_COLORS.supported);
+    link(id, objectionIds[point.answers!]!, "answers");
   }
 
   return layoutArgument({ ...emptyCanvas(), nodes, edges });

@@ -139,4 +139,20 @@ describe("an argument on a board", () => {
     expect(written).toContain("After");
     expect(documentStats(note).words).toBe(4);
   });
+
+  it("reads a reason joined to an objection as the answer to it", () => {
+    const objection = readArgumentBoard(board())!.objections[0]!.id;
+    const added = addToArgument(layoutArgument(board()), "reason", "It was checked", objection);
+    const read = readArgumentBoard(added.canvas)!;
+    expect(read.reasons).toHaveLength(2);
+    expect(read.objections[0]!.answers!.map((each) => each.text)).toEqual(["It was checked"]);
+    const laid = layoutArgument(added.canvas);
+    expect(readArgumentBoard(laid)).toEqual(read);
+    expect(overlapping(laid)).toBe(false);
+    const card = laid.nodes.find((node) => node.id === added.id) as { text: string; x: number };
+    expect(card.text).not.toContain("No evidence yet");
+    expect(card.x).toBeLessThan(laid.nodes.find((node) => node.id === objection)!.x);
+    const written = writeOutCanvases(`\`\`\`canvas\n${JSON.stringify(laid)}\n\`\`\`\n`);
+    expect(written).toContain("  - **Answer:** It was checked");
+  });
 });

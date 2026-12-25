@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Argument map
+
+A reply to an objection is drawn as its answer, beside it, instead of as one more reason for the claim. “Answer it” in the list adds one.
+
 ### Linked notes
 
 The side panel lists each note once, with how many times it links. “Copy as Markdown” leaves out the times you wrote it.

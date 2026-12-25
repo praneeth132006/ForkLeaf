@@ -42,7 +42,8 @@ export function ArgumentOutline({
 
   const { claim, reasons, objections, loose, others } = argument;
   const weak = reasons.filter((card) => card.evidence.length === 0).length;
-  const evidence = [claim, ...reasons, ...objections].reduce(
+  const answers = objections.flatMap((card) => card.answers ?? []);
+  const evidence = [claim, ...reasons, ...objections, ...answers].reduce(
     (sum, card) => sum + card.evidence.length,
     loose.length,
   );
@@ -187,6 +188,14 @@ export function ArgumentOutline({
               <li key={card.id}>
                 {point(card)}
                 {card.evidence.length > 0 && evidenceOf(card)}
+                {(card.answers ?? []).map((answer) => (
+                  <div key={answer.id} className="mt-2 border-l-2 border-[#30a46c] pl-3">
+                    <p className="text-[12px] font-medium text-[var(--fl-muted)]">Answer</p>
+                    {point(answer)}
+                    {answer.evidence.length > 0 && evidenceOf(answer)}
+                  </div>
+                ))}
+                <div className="mt-1">{adder("reason", card.id, "Answer it")}</div>
               </li>
             ))}
           </ul>

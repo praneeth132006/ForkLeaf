@@ -164,6 +164,10 @@ export function ArgumentMap() {
           <strong>Objection</strong> to give it a part in the argument, or a different one.
         </LI>
         <LI>
+          <strong>Answer it</strong>, in the list, replies to an objection. A{" "}
+          <strong>Rebuttal:</strong> line in the note is drawn the same way.
+        </LI>
+        <LI>
           <strong>Tidy up</strong> lays the cards out again after you have moved or added some. It
           also straightens maps made before this layout.
         </LI>

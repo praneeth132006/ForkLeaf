@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseCanvas } from "@forkleaf/markdown-engine";
+import { parseCanvas, readArgumentBoard } from "@forkleaf/markdown-engine";
 import { argumentCanvas, argumentStats, mapArgument, readArgument } from "./argument-map";
 import { noteMapMarkdown } from "./note-map";
 
@@ -82,10 +82,8 @@ describe("readArgument", () => {
       "Claim: Tests save time.\nReason: Bugs are caught early.\nEvidence: The 2024 incident log shows it.\nObjection: Tests take time to write.\nRebuttal: Less than debugging takes.",
     );
     expect(shape.claim.text).toBe("Tests save time.");
-    expect(shape.reasons.map((reason) => reason.text)).toEqual([
-      "Bugs are caught early.",
-      "Less than debugging takes.",
-    ]);
+    expect(shape.reasons.map((reason) => reason.text)).toEqual(["Bugs are caught early."]);
+    expect(shape.replies[0]).toMatchObject({ answers: 0, text: "Less than debugging takes." });
     expect(shape.evidence[0]).toMatchObject({ backs: 0, text: "The 2024 incident log shows it." });
     expect(shape.objections[0]!.text).toBe("Tests take time to write.");
   });
@@ -218,5 +216,21 @@ describe("argumentCanvas", () => {
     );
     expect(markdown).not.toContain("/argument");
     expect(notice).toContain("Mapped 1 reason,");
+  });
+
+  it("draws a rebuttal as the answer to its objection", () => {
+    const note = [
+      "# Bike lanes make a city safer",
+      "",
+      "Reason: They keep cars away.",
+      "Objection: They slow traffic down.",
+      "Rebuttal: Traffic was as fast in the trial.",
+    ].join("\n");
+    const shape = readArgument(note);
+    expect(shape.reasons).toHaveLength(1);
+    const board = readArgumentBoard(argumentCanvas(shape))!;
+    expect(board.objections[0]!.answers!.map((each) => each.text)).toEqual([
+      "Traffic was as fast in the trial.",
+    ]);
   });
 });

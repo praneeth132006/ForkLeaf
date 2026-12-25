@@ -25,6 +25,8 @@ export interface ArgumentCard {
   /** The card's words, without the role on its first line. */
   text: string;
   evidence: ArgumentCard[];
+  /** On an objection: the reasons given in reply to it. */
+  answers?: ArgumentCard[];
 }
 
 export interface ArgumentBoard {
@@ -91,9 +93,10 @@ export function readArgumentBoard(canvas: Canvas): ArgumentBoard | null {
   const target = new Map<string, string>();
   for (const edge of canvas.edges) {
     const to = roles.get(edge.toNode);
-    if (to && to !== "evidence" && !target.has(edge.fromNode)) {
-      target.set(edge.fromNode, edge.toNode);
-    }
+    if (!to || to === "evidence") continue;
+    // A reason joined to an objection answers it, whatever else it points at.
+    const answers = to === "objection" && roles.get(edge.fromNode) === "reason";
+    if (answers || !target.has(edge.fromNode)) target.set(edge.fromNode, edge.toNode);
   }
   // Evidence in a group belongs to whatever the group's arrow points at.
   const groups = canvas.nodes.filter(
@@ -111,14 +114,18 @@ export function readArgumentBoard(canvas: Canvas): ArgumentBoard | null {
     const role = roles.get(node.id);
     if (!role || node.id === claimId) continue;
     const card = cards.get(node.id)!;
-    if (role === "reason") board.reasons.push(card);
-    else if (role === "objection") board.objections.push(card);
+    if (role === "reason") {
+      const about = target.get(node.id);
+      const objection = about && roles.get(about) === "objection" ? cards.get(about) : undefined;
+      if (objection) (objection.answers ??= []).push(card);
+      else board.reasons.push(card);
+    } else if (role === "objection") board.objections.push(card);
     else if (role === "evidence") {
       const group = groups.find((each) => isInside(node, each));
       const owner = target.get(node.id) ?? (group && target.get(group.id));
       const list = owner ? cards.get(owner)?.evidence : undefined;
       (list ?? board.loose).push(card);
-    } else {
+    } else if (role === "claim") {
       // A second claim is still something being argued.
       board.reasons.push(card);
     }
@@ -126,11 +133,16 @@ export function readArgumentBoard(canvas: Canvas): ArgumentBoard | null {
   return board;
 }
 
+const answersOf = (board: ArgumentBoard) =>
+  board.objections.flatMap((objection) => objection.answers ?? []);
+
 /** Keeps "no evidence yet" and its red true to what the board now holds. */
 export function refreshArgument(canvas: Canvas): Canvas {
   const board = readArgumentBoard(canvas);
   if (!board) return canvas;
   const weak = new Map(board.reasons.map((card) => [card.id, card.evidence.length === 0]));
+  // A reply is complete as it stands; it is not a reason waiting for evidence.
+  for (const card of answersOf(board)) weak.set(card.id, false);
   const ours = (color: string | undefined) =>
     color === ARGUMENT_COLORS.weak || color === ARGUMENT_COLORS.supported;
 
@@ -189,7 +201,7 @@ export function layoutArgument(input: Canvas): Canvas {
 
   // Frames from an earlier layout are drawn again from what they hold.
   const evidenceIds = new Set(
-    [board.claim, ...board.reasons, ...board.objections].flatMap((card) =>
+    [board.claim, ...board.reasons, ...board.objections, ...answersOf(board)].flatMap((card) =>
       card.evidence.map((each) => each.id),
     ),
   );
@@ -292,14 +304,25 @@ export function layoutArgument(input: Canvas): Canvas {
 
   put(board.claim.id, 0, middle - heights.get(board.claim.id)! / 2);
 
-  const objections = board.objections.flatMap((card) => [card, ...card.evidence]);
-  const total =
-    objections.reduce((sum, card) => sum + heights.get(card.id)!, 0) +
-    GAP * Math.max(0, objections.length - 1);
-  let top = middle - total / 2;
-  for (const card of objections) {
-    put(card.id, -(WIDTH + GUTTER), top);
-    top += heights.get(card.id)! + GAP;
+  // Each objection with what backs it, and its answers beside it further left.
+  const withEvidence = (cards: ArgumentCard[]) => cards.flatMap((card) => [card, ...card.evidence]);
+  const stackHeight = (cards: ArgumentCard[]) =>
+    cards.reduce((sum, card) => sum + heights.get(card.id)! + GAP, 0);
+  const rows = board.objections.map((card) => {
+    const own = withEvidence([card]);
+    const answers = withEvidence(card.answers ?? []);
+    return { own, answers, height: Math.max(stackHeight(own), stackHeight(answers)) };
+  });
+  let top = middle - (rows.reduce((sum, row) => sum + row.height, 0) - GAP) / 2;
+  for (const row of rows) {
+    [row.own, row.answers].forEach((cards, column) => {
+      let at = top;
+      for (const card of cards) {
+        put(card.id, -(WIDTH + GUTTER) * (column + 1), at);
+        at += heights.get(card.id)! + GAP;
+      }
+    });
+    top += row.height;
   }
   const placed = canvas.nodes.map((node) => {
     const at = place.get(node.id);
@@ -325,6 +348,7 @@ export function layoutArgument(input: Canvas): Canvas {
 
   const ids = new Set(board.reasons.map((card) => card.id));
   const against = new Set(board.objections.map((card) => card.id));
+  const replies = new Set(answersOf(board).map((card) => card.id));
   return {
     ...canvas,
     nodes: [
@@ -334,6 +358,9 @@ export function layoutArgument(input: Canvas): Canvas {
       ...frames,
     ],
     edges: edges.map((edge) => {
+      if (replies.has(edge.fromNode) && against.has(edge.toNode)) {
+        return { ...edge, fromSide: "right", toSide: "left" };
+      }
       if (edge.toNode !== board.claim.id) return edge;
       if (ids.has(edge.fromNode)) return { ...edge, fromSide: "left", toSide: "right" };
       if (against.has(edge.fromNode)) return { ...edge, fromSide: "right", toSide: "left" };
@@ -343,6 +370,7 @@ export function layoutArgument(input: Canvas): Canvas {
 }
 
 const LABEL = { reason: "supports", evidence: "evidence", objection: "objects" } as const;
+const ANSWERS = "answers";
 
 /**
  * Gives a card a part in the argument, or a different one. A reason or an
@@ -360,9 +388,11 @@ export function setArgumentRole(
 
   const text = argumentCardText(role, argumentText(node.text));
   const color = role === "reason" ? ARGUMENT_COLORS.weak : ARGUMENT_COLORS[role];
+  const objections = new Set(board.objections.map((card) => card.id));
   const edges = canvas.edges.map((edge) => {
     if (edge.fromNode !== id) return edge;
-    const rest = { ...edge, label: LABEL[role] };
+    const answers = role === "reason" && objections.has(edge.toNode);
+    const rest = { ...edge, label: answers ? ANSWERS : LABEL[role] };
     delete rest.color;
     return role === "objection" ? { ...rest, color } : rest;
   });
@@ -400,7 +430,11 @@ export function addToArgument(
 
   const full = argumentCardText(role, text);
   const height = argumentCardHeight(full);
-  const x = role === "objection" ? about.x - WIDTH - GUTTER : about.x + about.width + GUTTER;
+  // A reason given to an objection is the answer to it.
+  const answers =
+    role === "reason" && about.type === "text" && argumentRole(about.text) === "objection";
+  const leftwards = role === "objection" || answers;
+  const x = leftwards ? about.x - WIDTH - GUTTER : about.x + about.width + GUTTER;
   let y = about.y;
   // Straight down until it is clear, so it stays in its own column.
   for (;;) {
@@ -419,16 +453,18 @@ export function addToArgument(
       ? ARGUMENT_COLORS.evidence
       : role === "objection"
         ? ARGUMENT_COLORS.objection
-        : ARGUMENT_COLORS.weak;
+        : answers
+          ? ARGUMENT_COLORS.supported
+          : ARGUMENT_COLORS.weak;
   const node: TextNode = { id, type: "text", text: full, x, y, width: WIDTH, height, color };
   const edge: CanvasEdge = {
     id: newId({ ...canvas, nodes: [...canvas.nodes, node] }),
     fromNode: id,
-    fromSide: role === "objection" ? "right" : "left",
+    fromSide: leftwards ? "right" : "left",
     toNode: owner,
-    toSide: role === "objection" ? "left" : "right",
+    toSide: leftwards ? "left" : "right",
     toEnd: "arrow",
-    label: LABEL[role],
+    label: answers ? ANSWERS : LABEL[role],
     ...(role === "objection" ? { color } : {}),
   };
   return {

@@ -43,6 +43,10 @@ function canvasToMarkdown(canvas: Canvas): string {
   for (const card of board.objections) {
     lines.push(`- **Objection:** ${plain(card.text)}`);
     evidence(card, "  ");
+    for (const answer of card.answers ?? []) {
+      lines.push(`  - **Answer:** ${plain(answer.text)}`);
+      evidence(answer, "    ");
+    }
   }
   for (const card of [...board.loose, ...board.others]) lines.push(`- ${plain(card.text)}`);
   return lines.join("\n");
