@@ -626,6 +626,11 @@ export function WysiwygEditor({
       if (applyingExternal.current) return;
 
       const markdown = keeper.current?.source.write(instance.state.doc) ?? markdownOf(instance);
+      // Room made to write in, after a card, is not a change to the note: saying
+      // so saved a note for being opened. Both have to agree, since the value
+      // here can be a keystroke behind what was last reported.
+      const reported = emitted.current.at(-1);
+      if (markdown === valueRef.current && (reported ?? markdown) === markdown) return;
       remember(markdown);
       onChangeRef.current(markdown);
     },
@@ -690,6 +695,14 @@ export function WysiwygEditor({
     // Mount only. Re-running as the document changes would drag the caret back
     // to the top every time the note synced.
   }, [editor]);
+
+  // The notebook has been read, or a note was made or renamed: a link that was
+  // missing may work now. Repaints without a transaction, see `Wikilink`.
+  const resolveLink = links?.resolve;
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.view.updateState(editor.state);
+  }, [editor, resolveLink]);
 
   // The claim checker was switched, or has a newer notebook to check against:
   // repaint its marks. A meta-only transaction, so the note does not change.

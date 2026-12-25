@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Links and notes that end in a card
+
+A [[link]] in Rich view no longer stays marked missing until you type, and opening a note that ends in a card no longer saves it.
+
 ### Who wrote what shows only your writing
 
 The properties at the top of a note, which change with every save, are left out.

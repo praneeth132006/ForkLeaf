@@ -75,19 +75,27 @@ export const Wikilink = Extension.create<WikilinkOptions>({
   addProseMirrorPlugins() {
     const bridge = this.options.bridge;
 
+    // Worked out again only for another document or another answer to "which
+    // note is that?": this is asked on every cursor move, and the answers
+    // arrive after the note does. Not plugin state, so a new answer needs only
+    // a repaint and not a transaction, which could count as an edit.
+    let painted: {
+      doc: EditorState["doc"];
+      resolve: LinkBridge["resolve"] | undefined;
+      set: DecorationSet;
+    } | null = null;
+
     return [
       new Plugin({
         key,
-        state: {
-          init: (_config, state) => decorate(state, bridge()),
-          // Recomputed only when the document actually changed. Decorations
-          // are cheap to build but not free, and a plain cursor move through a
-          // long note fires this on every keypress otherwise.
-          apply: (transaction, previous, _old, state) =>
-            transaction.docChanged ? decorate(state, bridge()) : previous,
-        },
         props: {
-          decorations: (state) => key.getState(state) as DecorationSet | undefined,
+          decorations: (state) => {
+            const links = bridge();
+            if (painted?.doc !== state.doc || painted.resolve !== links?.resolve) {
+              painted = { doc: state.doc, resolve: links?.resolve, set: decorate(state, links) };
+            }
+            return painted.set;
+          },
 
           /**
            * Opens the note on a modifier-click, the way every editor that has
