@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Calendar and decisions
+
+A month of every dated to-do and note, with a file your calendar app can open, and a list of everything that was decided, with open questions first.
+
 ### Pasting a whole note
 
 The block of properties at its top becomes this note's properties, instead of a line and headings.

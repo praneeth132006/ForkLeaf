@@ -174,6 +174,7 @@ import { formatCard, withCards } from "@/lib/flashcard-suggestions";
 import { AskDialog } from "@/components/AskDialog";
 import { ContradictionsDialog } from "@/components/ContradictionsDialog";
 import { GlossaryDialog } from "@/components/GlossaryDialog";
+import { CalendarDialog } from "@/components/CalendarDialog";
 import { ExamDialog } from "@/components/ExamDialog";
 import { OcrDialog } from "@/components/OcrDialog";
 import { BookQuoteDialog } from "@/components/BookQuoteDialog";
@@ -759,6 +760,8 @@ export function EditorWorkspace() {
     | "citations"
     | "freshness"
     | "tasks"
+    | "calendar"
+    | "decisions"
     | "deleted"
     | "recently-deleted"
     | "graph"
@@ -4610,6 +4613,22 @@ export function EditorWorkspace() {
         run: () => setDialog("tasks"),
       });
       list.push({
+        id: "calendar",
+        label: "Calendar",
+        group: "Notes",
+        hint: "To-dos and notes with a date, a month at a time",
+        keywords: "calendar month schedule timeline agenda dates due ics google outlook",
+        run: () => setDialog("calendar"),
+      });
+      list.push({
+        id: "decisions",
+        label: "Show every decision",
+        group: "Notes",
+        hint: "What the notes say was decided, and what is still open",
+        keywords: "decisions decided chosen log register choices",
+        run: () => setDialog("decisions"),
+      });
+      list.push({
         id: "resurface",
         label: "Open a note worth revisiting",
         group: "Notes",
@@ -5326,6 +5345,8 @@ export function EditorWorkspace() {
         insert: () => `- [ ] Task 📅 ${dateStamp(new Date(Date.now() + 86_400_000))}`,
       },
       ...tool("tasks", "Plan", TOOL_ICONS.check, "Every unticked box in the notebook"),
+      ...tool("calendar", "Plan", TOOL_ICONS.calendar, "Everything with a date, by month"),
+      ...tool("decisions", "Plan", TOOL_ICONS.check, "Everything that was decided"),
       ...tool("today", "Plan", TOOL_ICONS.calendar),
       ...tool("weekly-review", "Plan", TOOL_ICONS.calendar),
       ...tool(
@@ -7843,6 +7864,27 @@ export function EditorWorkspace() {
               if (landed) setNotice(`Brought back ${landed}`);
               return landed;
             }}
+            onOpenNote={(path) => {
+              setDialog(null);
+              notebook.openNote(path);
+            }}
+          />
+        )}
+
+        {(openDialog === "calendar" || openDialog === "decisions") && workspace && (
+          <CalendarDialog
+            view={openDialog}
+            onClose={() => setDialog(null)}
+            loadNotes={async () =>
+              (await notebook.allNotes())
+                .filter((entry) => isMarkdown(entry.path) && !isTemplatePath(entry.path))
+                .map((entry) => ({
+                  path: entry.path,
+                  title: deriveTitle(entry.content, entry.frontmatter.title, entry.path),
+                  content: entry.content,
+                  frontmatter: entry.frontmatter,
+                }))
+            }
             onOpenNote={(path) => {
               setDialog(null);
               notebook.openNote(path);
