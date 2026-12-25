@@ -4097,7 +4097,11 @@ export function EditorWorkspace() {
     };
   }, [canvasPath, listAllNotes]);
 
-  const runBlockRef = useRef<((id: string) => void) | null>(null);
+  // A box rather than a ref: the commands below are built while rendering, and
+  // only open it when one is chosen.
+  const [blockRunner] = useState<{ current: ((id: string) => void) | null }>(() => ({
+    current: null,
+  }));
   const [blocks, setBlocks] = useState<InsertAction[]>([]);
   const commands = useMemo<Command[]>(() => {
     const list: Command[] = [
@@ -5143,7 +5147,7 @@ export function EditorWorkspace() {
           searchOnly: true,
           // Once the palette has closed and the note has the caret again.
           run: () => {
-            setTimeout(() => runBlockRef.current?.(action.id), 0);
+            setTimeout(() => blockRunner.current?.(action.id), 0);
           },
         });
       }
@@ -5390,7 +5394,7 @@ export function EditorWorkspace() {
         group: "Plan",
         keywords: ["task", "due", "deadline", "reminder", "todo"],
         icon: <ExtraGlyph d={TOOL_ICONS.check} />,
-        insert: () => `- [ ] Task 📅 ${dateStamp(new Date(Date.now() + 86_400_000))}`,
+        insert: () => `- [ ] Task 📅 ${tomorrowStamp()}`,
       },
       ...tool("tasks", "Plan", TOOL_ICONS.check, "Every unticked box in the notebook"),
       ...tool("calendar", "Plan", TOOL_ICONS.calendar, "Everything with a date, by month"),
@@ -6558,7 +6562,7 @@ export function EditorWorkspace() {
                     onExtraAction={runEditorAction}
                     slashTools={slashTools}
                     onBlocks={setBlocks}
-                    runActionRef={runBlockRef}
+                    runActionRef={blockRunner}
                     value={opened ? opened.body : note.content}
                     onChange={
                       opened ? (text: string) => encrypted.save(note.path, text) : notebook.saveNote
@@ -8197,6 +8201,7 @@ function EmptyState({
 /** Icons for the `/` menu's tools, on the same 16px grid as the editor's own. */
 /** Notes the claim checker is on for, on this device. */
 const CLAIMS_KEY = "forkleaf:claims-on";
+const tomorrowStamp = () => dateStamp(new Date(Date.now() + 86_400_000));
 const GLOSSARY_KEY = "forkleaf:glossary";
 
 /**
