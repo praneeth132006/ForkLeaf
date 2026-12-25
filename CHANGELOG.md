@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Website
+
+A missing page says so and offers a way on. /login, /signin, /signup and /register lead to sign-in.
+
 ### Analytics
 
 Nothing used for counting is downloaded until you say yes.

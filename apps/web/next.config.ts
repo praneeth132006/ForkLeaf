@@ -45,6 +45,15 @@ const nextConfig: NextConfig = {
    * value — Content-Security-Policy with its nonce, HSTS, the cross-origin
    * isolation headers — lives in the proxy instead.
    */
+  /** Addresses people guess. */
+  async redirects() {
+    return ["/login", "/signin", "/signup", "/register"].map((source) => ({
+      source,
+      destination: "/sign-in",
+      permanent: false,
+    }));
+  },
+
   async headers() {
     return [
       {
