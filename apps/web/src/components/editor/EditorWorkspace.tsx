@@ -227,7 +227,7 @@ import {
   isSaveRequest,
   parseSaveRequest,
 } from "@/lib/inbox";
-import { setTaskDone } from "@/lib/tasks";
+import { setTaskDone, setTaskText } from "@/lib/tasks";
 import { formatValue } from "@/lib/folder-views";
 import {
   dailyTemplate,
@@ -8095,6 +8095,16 @@ export function EditorWorkspace() {
             onToggle={(path, task, done) =>
               notebook.rewriteNote(path, (content) => setTaskDone(content, task, done) ?? content)
             }
+            onReword={(path, task, text) =>
+              notebook.rewriteNote(path, (content) => setTaskText(content, task, text) ?? content)
+            }
+            onStatus={(statusTitle, content) => {
+              void notebook.createNote(statusTitle, "status", content).then((created) => {
+                if (!created) return;
+                setDialog(null);
+                setNotice(`Written to ${created.path}`);
+              });
+            }}
             onOpenNote={(path) => {
               setDialog(null);
               notebook.openNote(path);

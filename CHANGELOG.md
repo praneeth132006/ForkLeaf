@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### To-dos
+
+Put a to-do off or give it to someone from the list. “Write a status note” sums up what is overdue, next and done, for a folder or a person.
+
 ### Picture descriptions
 
 Click a picture to say what it shows. “What has gone stale” lists the pictures that have no description.

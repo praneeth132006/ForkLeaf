@@ -136,3 +136,13 @@ export function writtenOn(path: string, created?: unknown): string | null {
   if (created instanceof Date) return created.toISOString().slice(0, 10);
   return typeof created === "string" ? (/^\d{4}-\d{2}-\d{2}/.exec(created)?.[0] ?? null) : null;
 }
+
+const PATTERNS = [ISO, CJK, DOTTED, SLASHED, MONTH_FIRST, DAY_FIRST, SPOKEN];
+
+/** A to-do's words with a new date in place of the one it had, or at the end. */
+export function withDue(text: string, date: string): string {
+  const marked = `📅 ${date}`;
+  const old = PATTERNS.map((pattern) => pattern.exec(text)).find((match) => match !== null);
+  if (!old) return `${text.trimEnd()} ${marked}`;
+  return text.slice(0, old.index) + marked + text.slice(old.index + old[0].length);
+}

@@ -85,6 +85,21 @@ export function findTasks(content: string, context: DueContext = {}): Task[] {
  * is worse than asking somebody to look again.
  */
 export function setTaskDone(content: string, task: Task, done: boolean): string | null {
+  return changeTask(content, task, (open, _mark, close, rest) => {
+    return `${open}${done ? "x" : " "}${close}${rest}`;
+  });
+}
+
+/** Rewrites the words of one task, or returns null when it cannot be found. */
+export function setTaskText(content: string, task: Task, text: string): string | null {
+  return changeTask(content, task, (open, mark, close) => `${open}${mark}${close}${text}`);
+}
+
+function changeTask(
+  content: string,
+  task: Task,
+  change: (open: string, mark: string, close: string, rest: string) => string,
+): string | null {
   const lines = content.split("\n");
 
   const matches = (index: number) => {
@@ -99,9 +114,8 @@ export function setTaskDone(content: string, task: Task, done: boolean): string 
     index = candidates[0]!;
   }
 
-  lines[index] = lines[index]!.replace(
-    TASK_LINE,
-    (_, open, _mark, close, rest) => `${open}${done ? "x" : " "}${close}${rest}`,
+  lines[index] = lines[index]!.replace(TASK_LINE, (_, open, mark, close, rest) =>
+    change(open, mark, close, rest),
   );
   return lines.join("\n");
 }
@@ -160,6 +174,12 @@ const PERSON = /(?:^|[\s(])@([\p{L}\p{N}][\p{L}\p{M}\p{N}._-]*[\p{L}\p{M}\p{N}]|
 /** Who a to-do names: `@sam` once each, in the order written. */
 export function peopleIn(text: string): string[] {
   return [...new Set([...text.matchAll(PERSON)].map((match) => match[1]!))];
+}
+
+/** The words of a to-do given to someone else, or to someone at all. */
+export function withPerson(text: string, name: string): string {
+  const [holder] = peopleIn(text);
+  return holder ? text.replace(`@${holder}`, () => `@${name}`) : `${text.trimEnd()} @${name}`;
 }
 
 /** To-dos of one person, or in one folder. An empty filter lets everything through. */

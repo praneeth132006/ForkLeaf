@@ -9,12 +9,15 @@ import {
   collectOpenTasks,
   dueState,
   filterTasks,
+  withPerson,
   peopleIn,
   readableTask,
   type NoteTasks,
   type Task,
   type TaskSource,
 } from "@/lib/tasks";
+import { withDue } from "@/lib/due-date";
+import { statusNote } from "@/lib/status-note";
 import { dateStamp } from "@/lib/templates";
 
 /**
@@ -32,13 +35,19 @@ export interface TasksDialogProps {
   loadNotes: () => Promise<TaskSource[]>;
   /** Writes one box; false when the task could not be found in the note. */
   onToggle: (path: string, task: Task, done: boolean) => Promise<boolean>;
+  /** Rewrites one to-do's words; false when it could not be found. */
+  onReword?: (path: string, task: Task, text: string) => Promise<boolean>;
+  /** Makes a note of where things stand. */
+  onStatus?: (title: string, content: string) => void;
   onOpenNote: (path: string) => void;
   /** For tests; defaults to the clock. */
   now?: Date;
 }
 
 type State =
-  { kind: "reading" } | { kind: "done"; notes: NoteTasks[] } | { kind: "error"; message: string };
+  | { kind: "reading" }
+  | { kind: "done"; notes: NoteTasks[]; sources: TaskSource[] }
+  | { kind: "error"; message: string };
 
 const choice =
   "max-w-56 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] px-2 py-1 text-[var(--fl-text)]";
@@ -55,6 +64,8 @@ function TaskRow({
   onToggle,
   from,
   onOpen,
+  people = [],
+  onReword,
 }: {
   task: Task;
   today: string;
@@ -63,7 +74,14 @@ function TaskRow({
   /** The note's title, where the list is not already grouped by note. */
   from?: string;
   onOpen?: () => void;
+  people?: readonly string[];
+  onReword?: (text: string) => void;
 }) {
+  const inDays = (days: number) => {
+    const day = new Date(`${today}T12:00:00`);
+    day.setDate(day.getDate() + days);
+    return dateStamp(day);
+  };
   const state = task.due ? dueState(task.due, today) : null;
   return (
     <li className="flex items-start gap-2">
@@ -104,6 +122,34 @@ function TaskRow({
           </span>
         )}
       </label>
+      {onReword && !done && (
+        <select
+          aria-label={`Move or give away: ${readableTask(task.text)}`}
+          value=""
+          onChange={(event) => {
+            const [kind, value] = event.target.value.split(/:([\s\S]*)/) as [string, string];
+            onReword(kind === "day" ? withDue(task.text, value) : withPerson(task.text, value));
+          }}
+          className="w-[4.6rem] shrink-0 rounded border border-[var(--fl-border)] bg-[var(--fl-surface)] px-1 py-0.5 text-[11.5px] text-[var(--fl-muted)]"
+        >
+          <option value="" disabled>
+            Later…
+          </option>
+          <option value={`day:${inDays(1)}`}>Tomorrow</option>
+          <option value={`day:${inDays(3)}`}>In 3 days</option>
+          <option value={`day:${inDays(7)}`}>In a week</option>
+          <option value={`day:${inDays(30)}`}>In a month</option>
+          {people.length > 0 && (
+            <optgroup label="Give to">
+              {people.map((name) => (
+                <option key={name} value={`to:${name}`}>
+                  @{name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+      )}
       {from && (
         <button
           type="button"
@@ -117,7 +163,15 @@ function TaskRow({
   );
 }
 
-export function TasksDialog({ onClose, loadNotes, onToggle, onOpenNote, now }: TasksDialogProps) {
+export function TasksDialog({
+  onClose,
+  loadNotes,
+  onToggle,
+  onReword,
+  onStatus,
+  onOpenNote,
+  now,
+}: TasksDialogProps) {
   const [state, setState] = useState<State>({ kind: "reading" });
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [problem, setProblem] = useState<string | null>(null);
@@ -140,7 +194,7 @@ export function TasksDialog({ onClose, loadNotes, onToggle, onOpenNote, now }: T
     let live = true;
     loadRef.current().then(
       (sources) => {
-        if (live) setState({ kind: "done", notes: collectOpenTasks(sources) });
+        if (live) setState({ kind: "done", notes: collectOpenTasks(sources), sources });
       },
       (error: unknown) => {
         if (!live) return;
@@ -177,6 +231,15 @@ export function TasksDialog({ onClose, loadNotes, onToggle, onOpenNote, now }: T
       else next.delete(key);
       return next;
     });
+  };
+
+  const reword = async (path: string, task: Task, text: string) => {
+    setProblem(null);
+    if (text === task.text) return;
+    if (!(await onReword!(path, task, text)))
+      setProblem("That to-do has changed since this list was read, so nothing was changed.");
+    // Read again in place: it may belong somewhere else in the list now.
+    setGeneration((value) => value + 1);
   };
 
   const [person, setPerson] = useState("");
@@ -310,6 +373,19 @@ export function TasksDialog({ onClose, loadNotes, onToggle, onOpenNote, now }: T
                   ))}
                 </select>
               )}
+              {onStatus && state.kind === "done" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const made = statusNote(state.sources, { person, folder }, now);
+                    onStatus(made.title, made.content);
+                  }}
+                  title="A note of what is overdue, next and done, for the person and folder chosen here"
+                  className="ml-auto rounded-lg border border-[var(--fl-border)] px-2 py-1 text-[var(--fl-text)] hover:bg-[var(--fl-elevated)]"
+                >
+                  Write a status note
+                </button>
+              )}
             </div>
           }
 
@@ -328,6 +404,10 @@ export function TasksDialog({ onClose, loadNotes, onToggle, onOpenNote, now }: T
                   today={today}
                   done={ticked.has(keyOf(note.path, task))}
                   onToggle={() => void toggle(note.path, task)}
+                  people={people}
+                  {...(onReword
+                    ? { onReword: (text: string) => void reword(note.path, task, text) }
+                    : {})}
                   from={note.title}
                   onOpen={() => onOpenNote(note.path)}
                 />
@@ -361,6 +441,10 @@ export function TasksDialog({ onClose, loadNotes, onToggle, onOpenNote, now }: T
                           today={today}
                           done={ticked.has(keyOf(note.path, task))}
                           onToggle={() => void toggle(note.path, task)}
+                          people={people}
+                          {...(onReword
+                            ? { onReword: (text: string) => void reword(note.path, task, text) }
+                            : {})}
                         />
                       ))}
                     </ul>
