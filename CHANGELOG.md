@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Very long notes stay quick
+
+In a note over 200,000 characters the spelling and glossary underlines pause, and the status bar says so.
+
 ### Swipe a note for its actions
 
 On a phone or tablet, swipe a note or folder to the left in the list to open its actions.

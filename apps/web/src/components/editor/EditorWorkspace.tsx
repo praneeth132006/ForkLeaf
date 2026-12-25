@@ -969,7 +969,11 @@ export function EditorWorkspace() {
     !notebook.ready || (workspace !== null && notebook.treeFor !== workspace.id);
   const user = notebook.session?.user ?? null;
 
-  const words = useMemo(() => (note ? countWords(note.content) : 0), [note]);
+  // Counted once the page has caught up: never at the cost of a keystroke.
+  const countable = useDeferredValue(note?.content ?? "");
+  const words = useMemo(() => countWords(countable), [countable]);
+  /** Long enough that checks reading all of it at each pause would be felt. */
+  const longNote = (note?.content.length ?? 0) > LONG_NOTE;
 
   const notePath = note?.path ?? null;
   // Read when a `/` tool runs, not on every render: the tool list is rebuilt
@@ -2286,7 +2290,10 @@ export function EditorWorkspace() {
   // The dictionary is English; in a note marked as another language it would
   // underline every word. The browser's own checker takes over there.
   const language = noteLanguage(note?.frontmatter);
-  const spellingBridge = useSpelling(spellingOn && isEnglish(language), settledNote?.content);
+  const spellingBridge = useSpelling(
+    spellingOn && !longNote && isEnglish(language),
+    settledNote?.content,
+  );
   const toggleSpelling = useCallback(() => {
     setSpellingOn((on) => {
       setSpellingEnabled(!on);
@@ -6922,7 +6929,7 @@ export function EditorWorkspace() {
                       deck={deckBridge}
                       claims={claimBridge}
                       {...(spellingBridge ? { spelling: spellingBridge } : {})}
-                      {...(glossaryBridge ? { glossary: glossaryBridge } : {})}
+                      {...(glossaryBridge && !longNote ? { glossary: glossaryBridge } : {})}
                       liveCode={liveCodeBridge}
                       runner={runBridge}
                       query={queryBridge}
@@ -7267,6 +7274,7 @@ export function EditorWorkspace() {
             localFile={note ? localFiles.fileFor(note.path) : null}
             cursor={cursor}
             words={words}
+            checksPaused={longNote && (spellingOn || glossaryOn)}
             syncPreference={notebook.syncPreference}
             onSyncModeChange={notebook.setSyncMode}
             onSyncNow={() => void retrySync()}
@@ -8663,6 +8671,9 @@ function EmptyState({
  */
 /** Icons for the `/` menu's tools, on the same 16px grid as the editor's own. */
 /** Notes the claim checker is on for, on this device. */
+/** Characters in a note past which spelling and glossary underlines wait. */
+const LONG_NOTE = 200_000;
+
 const CLAIMS_KEY = "forkleaf:claims-on";
 const tomorrowStamp = () => dateStamp(new Date(Date.now() + 86_400_000));
 const GLOSSARY_KEY = "forkleaf:glossary";

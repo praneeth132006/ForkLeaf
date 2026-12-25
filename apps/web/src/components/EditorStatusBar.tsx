@@ -37,6 +37,8 @@ export interface EditorStatusBarProps {
   cursor: CursorPosition | null;
   /** Word count of the open note. */
   words: number;
+  /** True while a very long note goes without spelling and glossary underlines. */
+  checksPaused?: boolean;
   /**
    * True when the open note is locked against editing.
    *
@@ -97,6 +99,7 @@ export function EditorStatusBar({
   localFile,
   cursor,
   words,
+  checksPaused = false,
   locked = false,
   syncPreference,
   onSyncModeChange,
@@ -324,6 +327,14 @@ export function EditorStatusBar({
           <span className="shrink-0 tabular-nums">
             {words.toLocaleString()} {words === 1 ? "word" : "words"}
           </span>
+          {checksPaused && (
+            <span
+              className="shrink-0"
+              title="Spelling and glossary underlines are paused in a note this long, to keep typing quick"
+            >
+              Long note: underlines paused
+            </span>
+          )}
         </div>
       )}
     </footer>
