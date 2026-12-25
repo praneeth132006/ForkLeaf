@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { GitHubClient, buildTree } from "./client";
+import { GitHubClient, buildTree, type FileChange } from "./client";
 import { GitHubError } from "./errors";
 import { encodeBase64, decodeBase64 } from "./base64";
 import type { RepoRef } from "@forkleaf/types";
@@ -195,6 +195,27 @@ describe("commitChanges", () => {
 
     const ref = calls.find((c) => c.method === "PATCH")?.body as { force: boolean };
     expect(ref.force).toBe(true);
+  });
+
+  it.each([
+    ["update a.md", { op: "delete", path: "a.md" }],
+    ["update a.md", { op: "rename", path: "a.md", toPath: "b.md", content: "x" }],
+    ["rename a.md to b.md", { op: "upsert", path: "b.md", content: "x" }],
+    ["update 2 notes, delete 1", { op: "upsert", path: "b.md", content: "x" }],
+  ] as [string, FileChange][])("keeps %s apart from the next change", async (message, change) => {
+    const { fetchImpl } = fakeGitHub({
+      "GET /repos/octo/notes/git/commits/head-sha": {
+        sha: "head-sha",
+        tree: { sha: "head-tree" },
+        parents: [{ sha: "parent-sha" }],
+        message: `forkleaf: ${message}`,
+        committer: { date: new Date().toISOString() },
+      },
+    });
+    const client = new GitHubClient({ token: "t", fetch: fetchImpl });
+
+    const options = { message: "next", squashWindowMs: 60_000 };
+    expect((await client.commitChanges(repo, [change], options)).squashed).toBe(false);
   });
 
   it("does not squash a commit older than the window", async () => {

@@ -333,6 +333,10 @@ export function Sync() {
         <LI>Only if the head commit carries ForkLeaf&rsquo;s own marker in its message.</LI>
         <LI>Only within a short time window.</LI>
         <LI>Only if the author matches.</LI>
+        <LI>
+          Only edits. Deleting, renaming or moving a note is always a commit of its own, so what the
+          note last said stays in the history.
+        </LI>
         <LI>Never if anyone else has pushed in the meantime.</LI>
       </UL>
       <Note kind="danger">

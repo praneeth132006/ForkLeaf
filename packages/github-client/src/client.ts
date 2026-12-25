@@ -382,6 +382,9 @@ const COMMIT_MARKER = "forkleaf:";
 /** Regular non-executable file mode. */
 const FILE_MODE = "100644";
 
+/** What we call a commit that did nothing but write notes. */
+const ONLY_EDITS = /^\S+ (?:create|update) [^,\n]+$/;
+
 /** The most blobs `readBlobs` reads at once. */
 export const MAX_BLOBS = 50;
 
@@ -1590,7 +1593,14 @@ export class GitHubClient {
     const headCommit = await this.getCommit(repo, headSha);
 
     // Decide whether to rewrite the previous commit or add a new one.
-    const squash = this.canSquash(headCommit, options.squashWindowMs);
+    // Only an edit on top of edits. Folding a removal into the commit that
+    // wrote the note would take its last text out of the history, which is
+    // where we say it is kept, and folding into a removal or a rename would
+    // take away the only record of it.
+    const squash =
+      changes.every((change) => change.op === "upsert") &&
+      ONLY_EDITS.test(headCommit.message) &&
+      this.canSquash(headCommit, options.squashWindowMs);
 
     // When squashing we keep HEAD's tree as the base (so nothing HEAD added is
     // lost) but adopt HEAD's parent, which collapses the two into one commit.

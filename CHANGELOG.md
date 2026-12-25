@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Deleting keeps its promise
+
+Deleting, renaming or moving a note is always a commit of its own, so the last text of a note deleted minutes after writing it stays in the repository's history.
+
 ### Links and notes that end in a card
 
 A [[link]] in Rich view no longer stays marked missing until you type, and opening a note that ends in a card no longer saves it.
