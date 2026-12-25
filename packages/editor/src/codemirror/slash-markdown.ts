@@ -77,7 +77,7 @@ export function markdownSlashCommands(
   context: CompletionContext,
   actions: ActionContext = {},
 ): CompletionResult | null {
-  const match = context.matchBefore(/\/[a-zA-Z0-9]*/);
+  const match = context.matchBefore(/\/(?:[a-zA-Z0-9]+(?: [a-zA-Z0-9]+){0,2})?/);
   if (!match) return null;
 
   // An explicit invocation (Ctrl-Space) should still open on a bare slash;

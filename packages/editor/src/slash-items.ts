@@ -122,7 +122,10 @@ function scoreSlashItem(item: SlashItem, needle: string): number | null {
   if (item.group.toLowerCase().startsWith(needle)) return 25;
   if (keywords.some((keyword) => keyword.includes(needle))) return 20;
   if (id.includes(needle)) return 15;
-  return null;
+  const words = needle.split(/\s+/);
+  if (words.length === 1) return null;
+  const all = [label, id, ...keywords].join(" ").split(/[\s-]+/);
+  return words.every((word) => all.some((each) => each.startsWith(word))) ? 10 : null;
 }
 
 /** The heading over what was chosen last. */

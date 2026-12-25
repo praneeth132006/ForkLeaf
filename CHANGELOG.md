@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### The / menu
+
+It keeps looking after a space, so /numbered list finds the numbered list. A sentence still closes it.
+
 ### Bold, highlights and the rest
 
 Typing `**bold**`, `*italic*`, `~~struck~~` or `==highlight==` works on every line and inside brackets, not only on the first line of a paragraph.

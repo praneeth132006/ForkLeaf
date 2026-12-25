@@ -44,6 +44,16 @@ describe("readSlashState", () => {
     expect(readSlashState(fakeEditor("/diag"))).toMatchObject({ active: true, query: "diag" });
   });
 
+  it("takes a name of up to three words, and stops at prose", () => {
+    expect(readSlashState(fakeEditor("/numbered list"))).toMatchObject({
+      active: true,
+      query: "numbered list",
+    });
+    expect(readSlashState(fakeEditor("/ or")).active).toBe(false);
+    expect(readSlashState(fakeEditor("/table ")).active).toBe(false);
+    expect(readSlashState(fakeEditor("/one two three four")).active).toBe(false);
+  });
+
   it("opens after a space, so a slash mid-sentence still works", () => {
     expect(readSlashState(fakeEditor("see /tab"))).toMatchObject({ active: true, query: "tab" });
   });
@@ -56,8 +66,8 @@ describe("readSlashState", () => {
     expect(readSlashState(fakeEditor("and/or")).active).toBe(false);
   });
 
-  it("closes once the user types a space — they moved on to prose", () => {
-    expect(readSlashState(fakeEditor("/diagram of")).active).toBe(false);
+  it("closes when a sentence follows — they moved on to prose", () => {
+    expect(readSlashState(fakeEditor("/diagram of the whole thing")).active).toBe(false);
   });
 
   it("stays shut when there is no slash at all", () => {
