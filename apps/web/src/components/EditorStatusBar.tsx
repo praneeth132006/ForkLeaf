@@ -141,7 +141,11 @@ export function EditorStatusBar({
         }
       : workspace?.isLocal && !failing
         ? // Nothing here is ever pushed, so no word about pushing.
-          { label: "Saved on this device", className: "", dot: "bg-[var(--fl-ok,#2f9e6e)]" }
+          {
+            label: "Saved on this device, not backed up",
+            className: "",
+            dot: "bg-[var(--fl-ok,#2f9e6e)]",
+          }
         : describe(sync, expired, failing);
 
   // Every autosave would be a constant murmur. Trouble is worth interrupting
@@ -354,8 +358,8 @@ function describe(
         // working, so the wording stops implying something is running late.
         label:
           sync.mode === "manual"
-            ? `Saved locally · ${sync.pendingCount} waiting for you`
-            : `Saved locally · ${sync.pendingCount} to push`,
+            ? `Saved on this device · ${sync.pendingCount} not backed up`
+            : `Saved on this device · backing up ${sync.pendingCount}`,
         className: "",
         dot: "bg-[var(--fl-warn)]",
       };
@@ -394,7 +398,11 @@ function describe(
       };
 
     case "local":
-      return { label: "Saved on this device", className: "", dot: "bg-[var(--fl-muted)]" };
+      return {
+        label: "Saved on this device, not backed up",
+        className: "",
+        dot: "bg-[var(--fl-muted)]",
+      };
 
     case "conflict":
       return {

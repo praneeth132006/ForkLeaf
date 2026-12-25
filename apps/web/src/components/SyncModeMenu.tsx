@@ -177,8 +177,8 @@ export function SyncModeMenu({ preference, onChange, onSyncNow, pendingCount }: 
                 disabled={pendingCount === 0}
               >
                 {pendingCount === 0
-                  ? "Nothing to push"
-                  : `Push ${pendingCount} change${pendingCount === 1 ? "" : "s"} now`}
+                  ? "Everything is backed up"
+                  : `Back up ${pendingCount} change${pendingCount === 1 ? "" : "s"} now`}
               </button>
             )}
           </div>

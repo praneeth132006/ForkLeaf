@@ -551,7 +551,11 @@ export function useLibrary() {
       words: entries.reduce((sum, entry) => sum + entry.words, 0),
       diagrams: entries.reduce((sum, entry) => sum + entry.diagrams, 0),
       read: entries.filter((entry) => entry.indexed).length,
-      pending: state.workspaces.reduce((sum, slice) => sum + slice.pending, 0),
+      // Waiting to be sent, and notes in a notebook that is never sent.
+      unbacked: state.workspaces.reduce(
+        (sum, slice) => sum + (slice.workspace.isLocal ? slice.entries.length : slice.pending),
+        0,
+      ),
     };
   }, [state.workspaces]);
 

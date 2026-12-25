@@ -289,7 +289,7 @@ export function Sync() {
             "Local and GitHub agree. Nothing is pending.",
           ],
           [
-            <strong key="b">Saved locally · 2 to push</strong>,
+            <strong key="b">Saved on this device · backing up 2</strong>,
             "Two notes are safely on this device but have not reached GitHub yet. Click to push now.",
           ],
           [<strong key="c">Saving to GitHub…</strong>, "A push is in flight."],

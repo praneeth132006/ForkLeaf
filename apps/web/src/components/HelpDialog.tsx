@@ -590,8 +590,9 @@ export function HelpDialog({
           <Item title="How saving actually works">
             Every keystroke goes to this browser first, which is why the editor works with no
             network. A background queue then pushes the changes to GitHub as commits. The status bar
-            names both halves — “Saved locally · 2 to push” means nothing is lost, it just has not
-            landed in the repo yet. <Mono>⌘S</Mono> pushes immediately instead of waiting.
+            names both halves — “Saved on this device · 2 not backed up” means nothing is lost, it
+            just has not landed in the repo yet. <Mono>⌘S</Mono> pushes immediately instead of
+            waiting.
           </Item>
           <Item title="Where your notes live on GitHub">
             {workspace && !workspace.isLocal ? (

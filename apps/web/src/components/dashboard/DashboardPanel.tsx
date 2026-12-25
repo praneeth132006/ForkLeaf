@@ -377,9 +377,13 @@ export function DashboardPanel({
             hint={coverage(library.totals.read, library.totals.notes)}
           />
           <Stat
-            label="Waiting to push"
-            value={library.totals.pending.toLocaleString()}
-            hint={library.totals.pending === 0 ? "Everything is pushed" : "Opens in the editor"}
+            label="Not backed up"
+            value={library.totals.unbacked.toLocaleString()}
+            hint={
+              library.totals.unbacked === 0
+                ? "Everything is on GitHub"
+                : "Saved on this device only"
+            }
           />
         </section>
 

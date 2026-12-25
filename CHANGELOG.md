@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Is it backed up?
+
+The status bar, dashboard and profile say “Saved on this device, not backed up” or “Everything is on GitHub”, and count notes that live only on this device.
+
 ### Faster public pages
 
 Every public page is made once and served from a cache. The home page is shorter: the full list of features is on its own page.

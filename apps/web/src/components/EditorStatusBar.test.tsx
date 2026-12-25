@@ -59,7 +59,7 @@ describe("the status bar", () => {
       workspace: { isLocal: true, repo: {} } as never,
       sync: { status: "pending", pendingCount: 2, conflicts: [], mode: "auto" } as never,
     });
-    expect(screen.getByText("Saved on this device")).toBeTruthy();
+    expect(screen.getByText("Saved on this device, not backed up")).toBeTruthy();
     expect(screen.queryByText(/push/)).toBeNull();
   });
 

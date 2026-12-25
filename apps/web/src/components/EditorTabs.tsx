@@ -125,7 +125,7 @@ export function EditorTabs({ notes, activePath, onSelect, onClose, className }: 
                 <span className="truncate">{label}</span>
                 {note.dirty && (
                   <span
-                    aria-label="Unpushed changes"
+                    aria-label="Not backed up yet"
                     title="Saved on this device, not yet pushed"
                     className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--fl-warn)]"
                   />
