@@ -92,3 +92,23 @@ describe("compareRecall", () => {
     expect(report.score).toBe(0);
   });
 });
+
+describe("figures", () => {
+  const note = "One glucose molecule yields 34 ATP in the mitochondria.";
+
+  it("does not pass a wrong one, and says what the note has", () => {
+    const report = compareRecall(note, "One glucose molecule yields 100 ATP in the mitochondria.");
+    expect(report.sentences[0]!.status).toBe("partly");
+    expect(report.attempt[0]).toMatchObject({
+      inNote: false,
+      wrong: { said: ["100"], noteSays: ["34"] },
+    });
+    expect(compareRecall(note, note).sentences[0]!.status).toBe("remembered");
+  });
+
+  it("asks for neither to-dos nor formulas", () => {
+    expect(
+      sentencesOf("- [ ] revise chapter two\n\n$$\nE = mc^2\n$$\n\nEnergy is $E$ here."),
+    ).toEqual(["Energy is here."]);
+  });
+});

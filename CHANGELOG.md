@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Explain it back
+
+A wrong figure is caught and set beside the one in your note. To-dos and formulas are no longer asked for.
+
 ### Contradictions
 
 “Is” against “is not” is found even in short sentences, and log entries are compared without their dates.

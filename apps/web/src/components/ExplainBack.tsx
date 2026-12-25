@@ -229,7 +229,9 @@ export function ExplainBack({
                         {sentence.text}
                         {!sentence.inNote && (
                           <span className="mt-1 block text-[11.5px] text-[var(--fl-muted)]">
-                            Not in the note — check it is right
+                            {sentence.wrong
+                              ? `You said ${sentence.wrong.said.join(", ")}; the note says ${sentence.wrong.noteSays.join(", ")}`
+                              : "Not in the note — check it is right"}
                           </span>
                         )}
                       </p>
