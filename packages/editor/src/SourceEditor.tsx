@@ -35,6 +35,8 @@ import { indentOnInput, bracketMatching, foldGutter, foldKeymap } from "@codemir
 import { searchKeymap, highlightSelectionMatches } from "@codemirror/search";
 import { lintKeymap } from "@codemirror/lint";
 import { editorTheme } from "./codemirror/theme";
+import { canvasFolding } from "./codemirror/canvas-fold";
+import { pastedProperties } from "./paste-properties";
 import { imagesFrom } from "./images";
 import { linkCompletionSource } from "./codemirror/link-complete";
 import { markdownSlashSource } from "./codemirror/slash-markdown";
@@ -251,7 +253,10 @@ export function SourceEditor({
         EditorView.baseTheme({ ".cm-line": { unicodeBidi: "plaintext" } }),
         ...(showLineNumbers ? [lineNumbers(), highlightActiveLineGutter(), foldGutter()] : []),
         ...(language === "markdown"
-          ? [markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: true })]
+          ? [
+              markdown({ base: markdownLanguage, codeLanguages: languages, addKeymap: true }),
+              canvasFolding(),
+            ]
           : []),
         // Accepting a completion has to outrank `defaultKeymap`, which binds
         // both of these to something else and silently won the race.

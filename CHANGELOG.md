@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Boards in Source
+
+A board's data is folded to one line, so your writing is not lost in it.
+
 ### Printing
 
 ⌘P prints the open note, laid out as its PDF is, not the whole app around it.
