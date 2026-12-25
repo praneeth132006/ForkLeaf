@@ -784,7 +784,7 @@ function OverflowMenu({
             {rows.map((row, index) => (
               <React.Fragment key={row.action.id}>
                 {row.heading && (
-                  <p className="px-2 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-wide text-[var(--fl-muted)]">
+                  <p className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--fl-muted)]">
                     {row.heading}
                   </p>
                 )}

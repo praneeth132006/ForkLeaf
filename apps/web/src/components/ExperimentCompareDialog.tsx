@@ -172,7 +172,7 @@ function FilePicker({
             >
               <span className="font-mono">{fileName(file.path)}</span>
               {file.status !== "modified" && (
-                <span className="ml-1.5 text-[10.5px] uppercase tracking-wide">{file.status}</span>
+                <span className="ml-1.5 text-[11px] uppercase tracking-wide">{file.status}</span>
               )}
             </button>
           </li>

@@ -45,7 +45,7 @@ export function NoteGrid({
               {entry.title}
             </span>
             {entry.dirty && (
-              <span className="shrink-0 rounded-full bg-[var(--fl-warn)]/12 px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--fl-warn)]">
+              <span className="shrink-0 rounded-full bg-[var(--fl-warn)]/12 px-1.5 py-0.5 text-[11px] font-medium text-[var(--fl-warn)]">
                 unpushed
               </span>
             )}

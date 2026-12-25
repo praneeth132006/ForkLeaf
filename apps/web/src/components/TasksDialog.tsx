@@ -172,7 +172,7 @@ export function TasksDialog({ onClose, loadNotes, onToggle, onOpenNote, now }: T
                 >
                   {note.title}
                 </button>
-                <span className="block truncate font-mono text-[10.5px] text-[var(--fl-muted)]">
+                <span className="block truncate font-mono text-[11px] text-[var(--fl-muted)]">
                   {note.path}
                 </span>
 
@@ -199,7 +199,7 @@ export function TasksDialog({ onClose, loadNotes, onToggle, onOpenNote, now }: T
                           </span>
                           {state && !done && (
                             <span
-                              className={`shrink-0 rounded px-1.5 py-0.5 text-[10.5px] font-medium ${
+                              className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${
                                 state === "overdue"
                                   ? "bg-[var(--fl-danger)] text-white"
                                   : state === "today"

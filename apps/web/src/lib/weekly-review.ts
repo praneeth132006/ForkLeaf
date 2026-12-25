@@ -1,6 +1,6 @@
 import { countWords, stripExtension } from "@forkleaf/markdown-engine";
 import { findTasks } from "@/lib/tasks";
-import { dateStamp, isTemplatePath, JOURNAL_FOLDER } from "@/lib/templates";
+import { dateStamp, isTemplatePath, journalFolder } from "@/lib/templates";
 
 /**
  * A week of the notebook, written down as a note.
@@ -124,7 +124,7 @@ export function weeklyReviewTitle(now: Date): string {
 }
 
 export function weeklyReviewPath(now: Date): string {
-  return `${JOURNAL_FOLDER}/${weeklyReviewTitle(now).toLowerCase()}.md`;
+  return `${journalFolder()}/${weeklyReviewTitle(now).toLowerCase()}.md`;
 }
 
 /** Not the week's own business: templates, earlier reviews, the flashcard schedule. */

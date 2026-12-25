@@ -523,7 +523,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
             role="menu"
             className="absolute left-2 right-2 top-full z-30 mt-1 overflow-hidden rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-1 shadow-[var(--fl-shadow-lg)]"
           >
-            <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+            <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
               New note in
             </p>
             {/* The root is a destination like any other, and now that the
@@ -588,7 +588,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
           onClick={props.onOpenPalette}
           title="Search every note by title, open or not (⌘K)"
           aria-label="Search every note by title (⌘K)"
-          className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded border border-[var(--fl-border)] px-1 py-px font-sans text-[10px] text-[var(--fl-muted)] transition-colors hover:border-[var(--fl-border-strong)] hover:text-[var(--fl-text)]"
+          className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded border border-[var(--fl-border)] px-1 py-px font-sans text-[11px] text-[var(--fl-muted)] transition-colors hover:border-[var(--fl-border-strong)] hover:text-[var(--fl-text)]"
         >
           ⌘K
         </button>
@@ -605,7 +605,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
             preferences rather than committed. */}
         {pinned.length > 0 && (
           <>
-            <p className="px-2 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+            <p className="px-2 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
               Pinned
             </p>
             <ul className="mb-2 space-y-px">
@@ -659,7 +659,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
             Buried in a settings screen it would be a preference nobody found;
             here it is next to the thing it changes. */}
         <div className="relative flex items-center gap-1 px-2 pb-1.5 pt-1" ref={sortRef}>
-          <p className="min-w-0 flex-1 truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+          <p className="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
             {props.activeWorkspace?.isLocal ? "Notes" : "Repository"}
           </p>
 
@@ -709,7 +709,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
               role="menu"
               className="absolute right-1 top-full z-30 w-64 rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-1 shadow-xl"
             >
-              <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+              <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
                 Sort by
               </p>
 
@@ -841,7 +841,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
               >
                 <DashboardGlyph className="h-3.5 w-3.5 shrink-0" />
                 <span className="min-w-0 flex-1 truncate text-left">Dashboard</span>
-                <kbd className="shrink-0 rounded border border-[var(--fl-border)] px-1 py-px font-sans text-[10px]">
+                <kbd className="shrink-0 rounded border border-[var(--fl-border)] px-1 py-px font-sans text-[11px]">
                   ⌘⇧D
                 </kbd>
               </Link>

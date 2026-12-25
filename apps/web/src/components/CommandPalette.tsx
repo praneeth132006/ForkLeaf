@@ -11,7 +11,7 @@ import {
 } from "react";
 import type { SearchSnippet } from "@forkleaf/store";
 import type { Note, PdfTextEntry, TreeNode, Workspace } from "@forkleaf/types";
-import { foldForSearch } from "@forkleaf/markdown-engine";
+import { rankCommands } from "@/lib/command-list";
 import { entryForSearch, entryFromPath, queryIndex } from "@/lib/library";
 import { searchNotes } from "@/lib/note-search";
 import { searchDocuments } from "@/lib/pdf-index";
@@ -38,6 +38,10 @@ export interface Command {
   hint?: string;
   /** Extra words to match on, for commands whose label is not what you'd type. */
   keywords?: string;
+  /** What is missing for it to work, such as a GitHub notebook. */
+  needs?: string;
+  /** Left out while browsing; only a search finds it. */
+  searchOnly?: boolean;
   run: () => void | Promise<void>;
 }
 
@@ -168,14 +172,7 @@ export function CommandPalette({
     [documents, query, onOpenDocument],
   );
 
-  const commandResults = useMemo(() => {
-    const needle = foldForSearch(query.trim());
-    if (!needle) return commands;
-
-    return commands.filter((command) =>
-      `${command.label} ${command.group} ${command.keywords ?? ""}`.toLowerCase().includes(needle),
-    );
-  }, [commands, query]);
+  const commandResults = useMemo(() => rankCommands(commands, query), [commands, query]);
 
   // One flat list, because that is what the arrow keys move through.
   const rows = useMemo(
@@ -285,13 +282,14 @@ export function CommandPalette({
           {rows.map((row, index) => {
             const isActive = index === selected;
             const previous = rows[index - 1];
-            const group = groupOf(row);
-            const previousGroup = previous == null ? null : groupOf(previous);
+            const searching = query.trim() !== "";
+            const group = groupOf(row, searching);
+            const previousGroup = previous == null ? null : groupOf(previous, searching);
 
             return (
               <li key={keyOf(row, index)}>
                 {group !== previousGroup && (
-                  <p className="px-2.5 pb-1 pt-2.5 text-[10.5px] font-semibold uppercase tracking-[0.13em] text-[var(--fl-muted)]">
+                  <p className="px-2.5 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-[0.13em] text-[var(--fl-muted)]">
                     {group}
                   </p>
                 )}
@@ -329,6 +327,11 @@ export function CommandPalette({
                           : (row.command.hint ?? "")}
                     </span>
                   </span>
+                  {row.kind === "command" && (row.command.needs || query.trim()) && (
+                    <span className="shrink-0 text-[11.5px] text-[var(--fl-muted)]">
+                      {row.command.needs ?? row.command.group}
+                    </span>
+                  )}
                 </button>
               </li>
             );
@@ -350,10 +353,11 @@ type Row =
   | { kind: "document"; hit: { path: string; page: number; snippet: string } }
   | { kind: "command"; command: Command };
 
-function groupOf(row: Row): string {
+/** Best match first cuts across the groups, so a search has one heading for them all. */
+function groupOf(row: Row, searching: boolean): string {
   if (row.kind === "note") return "Notes";
   if (row.kind === "document") return "Documents";
-  return row.command.group;
+  return searching ? "Commands" : row.command.group;
 }
 
 function keyOf(row: Row, index: number): string {
@@ -389,7 +393,7 @@ const filename = (path: string) => path.split("/").pop() ?? path;
 function Key({ children }: { children: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-1">
-      <kbd className="rounded border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-1.5 py-0.5 font-sans text-[10.5px]">
+      <kbd className="rounded border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-1.5 py-0.5 font-sans text-[11px]">
         {children}
       </kbd>
     </span>

@@ -123,7 +123,7 @@ export function SidePanelTabs({
             <span className="truncate">{item.label}</span>
             {badge && (
               <span
-                className="min-w-[1.1rem] rounded-full bg-[var(--fl-accent)] px-1 text-center text-[10px] leading-[1.1rem] font-semibold text-[var(--fl-accent-contrast)]"
+                className="min-w-[1.1rem] rounded-full bg-[var(--fl-accent)] px-1 text-center text-[11px] leading-[1.1rem] font-semibold text-[var(--fl-accent-contrast)]"
                 aria-label={`${unread} unread`}
               >
                 {unread > 99 ? "99+" : unread}

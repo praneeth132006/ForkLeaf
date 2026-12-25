@@ -21,15 +21,15 @@ function open(commands: Command[]) {
 describe("ToolsDialog", () => {
   const commands = [
     command({ id: "docs", label: "Go to documentation", group: "Go to" }),
-    command({ id: "new-note", label: "New note", group: "Notes", hint: "⌘⇧N" }),
+    command({ id: "new-note", label: "New note", group: "Write", hint: "⌘⇧N" }),
     command({ id: "focus", label: "Focus mode", group: "View", keywords: "zen distraction" }),
   ];
 
   it("shows every command as a button, grouped, with its shortcut", () => {
     open(commands);
     const headings = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
-    expect(headings).toEqual(["Notes · 1", "View · 1", "Go to · 1"]);
-    const notes = screen.getByRole("region", { name: "Notes" });
+    expect(headings).toEqual(["Write · 1", "View · 1", "Go to · 1"]);
+    const notes = screen.getByRole("region", { name: "Write" });
     expect(within(notes).getByRole("button", { name: /New note/ }).textContent).toContain("⌘⇧N");
   });
 
@@ -38,7 +38,7 @@ describe("ToolsDialog", () => {
       command({
         id: "import",
         label: "Import notes",
-        group: "Notes",
+        group: "Write",
         hint: "A vault or an unzipped Notion export",
       }),
     ]);

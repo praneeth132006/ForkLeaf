@@ -223,9 +223,9 @@ import {
 } from "@/lib/inbox";
 import { setTaskDone } from "@/lib/tasks";
 import {
-  DAILY_TEMPLATE,
-  JOURNAL_FOLDER,
-  TEMPLATE_FOLDER,
+  dailyTemplate,
+  journalFolder,
+  templateFolder,
   dailyNotePath,
   dateStamp,
   defaultDailyNote,
@@ -282,6 +282,8 @@ import { CaptureDialog } from "@/components/CaptureDialog";
 import { Dialog } from "@/components/Dialog";
 import { PromptDialog, type PromptRequest } from "@/components/PromptDialog";
 import { CommandPalette, type Command } from "@/components/CommandPalette";
+import { SettingsDialog } from "@/components/SettingsDialog";
+import { finishCommands } from "@/lib/command-list";
 import { StorageBlocked } from "@/components/StorageBlocked";
 import { BootScreen } from "@/components/BootScreen";
 import { LocalOnlyBanner } from "@/components/LocalOnlyBanner";
@@ -746,6 +748,7 @@ export function EditorWorkspace() {
     | "voice"
     | "import"
     | "tools"
+    | "settings"
     | "connect-assistant"
     | "time-machine"
     | "notebook-replay"
@@ -3524,8 +3527,8 @@ export function EditorWorkspace() {
     }
 
     const title = dateStamp(now);
-    const raw = takenPaths.includes(DAILY_TEMPLATE)
-      ? await notebook.readDocument(DAILY_TEMPLATE)
+    const raw = takenPaths.includes(dailyTemplate())
+      ? await notebook.readDocument(dailyTemplate())
       : null;
     const made =
       raw !== null
@@ -3534,7 +3537,7 @@ export function EditorWorkspace() {
 
     const created = await notebook.createNote(
       title,
-      JOURNAL_FOLDER,
+      journalFolder(),
       made.content,
       made.frontmatter,
     );
@@ -3648,7 +3651,7 @@ export function EditorWorkspace() {
 
     const created = await notebook.createNote(
       weeklyReviewTitle(now),
-      JOURNAL_FOLDER,
+      journalFolder(),
       formatWeeklyReview(summariseWeek(notes, now, deleted, stale)),
     );
     if (!created) return;
@@ -3687,7 +3690,7 @@ export function EditorWorkspace() {
       });
     const created = await notebook.createNote(
       path.replace(/^.*\//, "").replace(/\.md$/, ""),
-      JOURNAL_FOLDER,
+      journalFolder(),
       formatMonthlyPage(summariseMonth(notes, schedule, now)),
     );
     if (!created) return;
@@ -3769,7 +3772,7 @@ export function EditorWorkspace() {
   const saveAsTemplate = useCallback(async () => {
     if (!note) return;
     const path = uniquePath(
-      joinPath(TEMPLATE_FOLDER, `${slugifyFilename(title || "template")}.md`),
+      joinPath(templateFolder(), `${slugifyFilename(title || "template")}.md`),
       takenPaths,
     );
     // An empty body would write nothing at all, which is not a template.
@@ -3969,6 +3972,8 @@ export function EditorWorkspace() {
     };
   }, [canvasPath, listAllNotes]);
 
+  const runBlockRef = useRef<((id: string) => void) | null>(null);
+  const [blocks, setBlocks] = useState<InsertAction[]>([]);
   const commands = useMemo<Command[]>(() => {
     const list: Command[] = [
       {
@@ -4860,7 +4865,7 @@ export function EditorWorkspace() {
           id: "save-template",
           label: "Save this note as a template",
           group: "Templates",
-          hint: `A copy in ${TEMPLATE_FOLDER}/ — {{title}} and {{date}} are filled in on use`,
+          hint: `A copy in ${templateFolder()}/ — {{title}} and {{date}} are filled in on use`,
           keywords: "template reuse skeleton copy",
           run: () => void saveAsTemplate(),
         });
@@ -4959,8 +4964,41 @@ export function EditorWorkspace() {
       }
     }
 
-    return list;
+    list.push({
+      id: "settings",
+      label: "Settings",
+      group: "Go to",
+      hint: "Text size, theme, spelling, folders, study and privacy",
+      keywords:
+        "preferences options text size font bigger zoom theme dark accent colour analytics privacy pictures templates daily folder scheduler",
+      run: () => setDialog("settings"),
+    });
+
+    if (note && !noteLocked && (!sealed || opened)) {
+      for (const action of blocks) {
+        list.push({
+          id: `insert-${action.id}`,
+          label: `Insert: ${action.label}`,
+          group: "Insert",
+          hint: action.hint,
+          keywords: `insert block add ${action.id}`,
+          searchOnly: true,
+          // Once the palette has closed and the note has the caret again.
+          run: () => {
+            setTimeout(() => runBlockRef.current?.(action.id), 0);
+          },
+        });
+      }
+    }
+
+    return finishCommands(list, () => {
+      if (user) setDialog("connect");
+      else signIn();
+    });
   }, [
+    blocks,
+    mode,
+    signIn,
     startTour,
     claimsOn,
     toggleClaims,
@@ -5075,7 +5113,7 @@ export function EditorWorkspace() {
     const byId = new Map(commands.map((command) => [command.id, command]));
     const tool = (id: string, group: string, icon: string, hint?: string): InsertAction[] => {
       const command = byId.get(id);
-      if (!command) return [];
+      if (!command || command.needs) return [];
       const described = command.hint && !/[⌘⇧⌥⌃]/.test(command.hint) ? command.hint : null;
       return [
         {
@@ -5657,7 +5695,7 @@ export function EditorWorkspace() {
                   >
                     <SearchGlyph />
                     <span>Search</span>
-                    <kbd className="rounded border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-1 py-0.5 font-sans text-[10.5px]">
+                    <kbd className="rounded border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-1 py-0.5 font-sans text-[11px]">
                       ⌘K
                     </kbd>
                   </button>
@@ -6191,6 +6229,8 @@ export function EditorWorkspace() {
                     extraActions={editorExtras}
                     onExtraAction={runEditorAction}
                     slashTools={slashTools}
+                    onBlocks={setBlocks}
+                    runActionRef={runBlockRef}
                     value={opened ? opened.body : note.content}
                     onChange={
                       opened ? (text: string) => encrypted.save(note.path, text) : notebook.saveNote
@@ -6998,6 +7038,26 @@ export function EditorWorkspace() {
 
         {openDialog === "connect-assistant" && (
           <ConnectAssistantDialog onClose={() => setDialog(null)} />
+        )}
+
+        {openDialog === "settings" && (
+          <SettingsDialog
+            onClose={() => setDialog(null)}
+            spelling={{ on: spellingOn, toggle: toggleSpelling }}
+            glossary={{ on: glossaryOn, toggle: toggleGlossary }}
+            pdf={{
+              placement: pdfPlacement,
+              options: PLACEMENTS,
+              choose: (value) => writePdfPlacement(value as PdfPlacement),
+              following,
+              setFollowing: writeFollow,
+            }}
+            folders={collectFolders(notebook.tree)}
+            onErase={() => {
+              setDialog(null);
+              void commands.find((command) => command.id === "erase-local")?.run();
+            }}
+          />
         )}
 
         {openDialog === "tools" && (

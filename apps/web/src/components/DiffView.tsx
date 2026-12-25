@@ -63,7 +63,7 @@ export function DiffView({
       </div>
 
       {mode === "split" && (
-        <div className="mb-1 grid shrink-0 grid-cols-2 gap-px text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+        <div className="mb-1 grid shrink-0 grid-cols-2 gap-px text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
           <span className="px-3">{oldLabel}</span>
           <span className="px-3">{newLabel}</span>
         </div>
@@ -109,10 +109,10 @@ function Row({ line }: { line: DiffLine }) {
 
   return (
     <div className={`flex ${tone}`}>
-      <span className="w-10 shrink-0 select-none px-2 text-right text-[10.5px] text-[var(--fl-muted)]">
+      <span className="w-10 shrink-0 select-none px-2 text-right text-[11px] text-[var(--fl-muted)]">
         {line.oldNumber ?? ""}
       </span>
-      <span className="w-10 shrink-0 select-none px-2 text-right text-[10.5px] text-[var(--fl-muted)]">
+      <span className="w-10 shrink-0 select-none px-2 text-right text-[11px] text-[var(--fl-muted)]">
         {line.newNumber ?? ""}
       </span>
       <span
@@ -212,7 +212,7 @@ function SplitCell({
 
   return (
     <div className={`flex ${tone}`}>
-      <span className="w-9 shrink-0 select-none px-1.5 text-right text-[10.5px] text-[var(--fl-muted)]">
+      <span className="w-9 shrink-0 select-none px-1.5 text-right text-[11px] text-[var(--fl-muted)]">
         {(side === "left" ? line.oldNumber : line.newNumber) ?? ""}
       </span>
       <span className="min-w-0 flex-1 whitespace-pre-wrap break-words pr-3 text-[var(--fl-inverse-text)]">

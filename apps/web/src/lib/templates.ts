@@ -4,8 +4,8 @@ import type { NoteFrontmatter } from "@forkleaf/types";
 /**
  * Note templates, and the note for today.
  *
- * A template is an ordinary markdown file in `templates/` — no settings page,
- * no hidden store. It is in the repository, so it syncs to every device, it
+ * A template is an ordinary markdown file in `templates/`, or the folder chosen
+ * in Settings — no hidden store. It is in the repository, so it syncs to every device, it
  * has history, and anybody can edit one with any tool. The placeholders are the
  * `{{date}}` spelling most note tools already share.
  *
@@ -13,9 +13,30 @@ import type { NoteFrontmatter } from "@forkleaf/types";
  * `templates/daily.md` when there is one.
  */
 
-export const TEMPLATE_FOLDER = "templates";
-export const JOURNAL_FOLDER = "journal";
-export const DAILY_TEMPLATE = `${TEMPLATE_FOLDER}/daily.md`;
+const FOLDERS = { templates: "templates", journal: "journal" };
+const folderKey = (which: keyof typeof FOLDERS) => `forkleaf:folder:${which}`;
+
+/** The folder chosen in Settings. Notebooks from other apps have their own. */
+function noteFolder(which: keyof typeof FOLDERS): string {
+  try {
+    return window.localStorage.getItem(folderKey(which)) || FOLDERS[which];
+  } catch {
+    // No window on the server, or storage blocked: the usual folder.
+    return FOLDERS[which];
+  }
+}
+
+export function setNoteFolder(which: keyof typeof FOLDERS, folder: string): void {
+  try {
+    window.localStorage.setItem(folderKey(which), folder.replace(/^\/+|\/+$/g, ""));
+  } catch {
+    // Blocked storage: the usual folder stays.
+  }
+}
+
+export const templateFolder = () => noteFolder("templates");
+export const journalFolder = () => noteFolder("journal");
+export const dailyTemplate = () => `${templateFolder()}/daily.md`;
 
 export interface Template {
   path: string;
@@ -24,7 +45,7 @@ export interface Template {
 }
 
 export function isTemplatePath(path: string): boolean {
-  return path.startsWith(`${TEMPLATE_FOLDER}/`);
+  return path.startsWith(`${templateFolder()}/`);
 }
 
 export function templatesIn(paths: readonly string[]): Template[] {
@@ -48,7 +69,7 @@ function shiftDays(now: Date, days: number): Date {
 }
 
 export function dailyNotePath(now: Date): string {
-  return `${JOURNAL_FOLDER}/${dateStamp(now)}.md`;
+  return `${journalFolder()}/${dateStamp(now)}.md`;
 }
 
 /**

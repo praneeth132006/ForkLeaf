@@ -1109,7 +1109,7 @@ export function VisualBuilder({ graph, onChange }: VisualBuilderProps) {
                     x={nearStart.x + 8}
                     y={nearStart.y - 6}
                     textAnchor="middle"
-                    className="fill-[var(--fl-muted)] text-[10.5px]"
+                    className="fill-[var(--fl-muted)] text-[11px]"
                     style={{ paintOrder: "stroke", stroke: "var(--fl-bg)", strokeWidth: 4 }}
                   >
                     {edge.fromCardinality}
@@ -1120,7 +1120,7 @@ export function VisualBuilder({ graph, onChange }: VisualBuilderProps) {
                     x={nearEnd.x + 8}
                     y={nearEnd.y - 6}
                     textAnchor="middle"
-                    className="fill-[var(--fl-muted)] text-[10.5px]"
+                    className="fill-[var(--fl-muted)] text-[11px]"
                     style={{ paintOrder: "stroke", stroke: "var(--fl-bg)", strokeWidth: 4 }}
                   >
                     {edge.toCardinality}

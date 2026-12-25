@@ -396,7 +396,7 @@ function CommitRow({
             {commit.byForkLeaf && !commit.message ? "Autosaved" : commit.message || "(no message)"}
           </span>
           {isNewest && (
-            <span className="shrink-0 rounded bg-[var(--fl-accent)]/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--fl-accent)]">
+            <span className="shrink-0 rounded bg-[var(--fl-accent)]/15 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--fl-accent)]">
               Latest
             </span>
           )}
@@ -418,7 +418,7 @@ function CommitRow({
             {relativeTime(commit.date)}
           </time>
           <span aria-hidden="true">·</span>
-          <span className="font-mono text-[10.5px]">{commit.sha.slice(0, 7)}</span>
+          <span className="font-mono text-[11px]">{commit.sha.slice(0, 7)}</span>
           {commit.byForkLeaf && (
             <>
               <span aria-hidden="true">·</span>

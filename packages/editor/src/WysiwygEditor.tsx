@@ -1291,7 +1291,7 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
             aria-label={section.group || "Results"}
           >
             {section.group && (
-              <div className="px-2 pb-1 pt-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[var(--fl-muted)]">
+              <div className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--fl-muted)]">
                 {section.group}
               </div>
             )}

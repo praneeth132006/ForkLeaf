@@ -412,7 +412,7 @@ export function DashboardPanel({
                         {slice.workspace.name}
                       </span>
                       {slice.workspace.isLocal && (
-                        <span className="shrink-0 rounded bg-[var(--fl-elevated)] px-1.5 py-0.5 text-[10.5px] uppercase tracking-wide text-[var(--fl-muted)]">
+                        <span className="shrink-0 rounded bg-[var(--fl-elevated)] px-1.5 py-0.5 text-[11px] uppercase tracking-wide text-[var(--fl-muted)]">
                           this device
                         </span>
                       )}

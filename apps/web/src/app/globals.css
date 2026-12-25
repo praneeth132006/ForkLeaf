@@ -450,7 +450,7 @@ select:focus-visible {
   line-height: 1.7;
   /* Slightly larger than the sans it replaced: a serif at the same nominal
      size reads smaller, because its lowercase is shorter relative to the em. */
-  font-size: 1.125rem;
+  font-size: calc(1.125rem * var(--fl-reading-scale, 1));
 }
 
 /* Interface type inside a document stays interface type. Code is code, and a
@@ -591,19 +591,19 @@ select:focus-visible {
 }
 
 .fl-prose h1 {
-  font-size: 2rem;
+  font-size: calc(2rem * var(--fl-reading-scale, 1));
 }
 
 .fl-prose h2 {
-  font-size: 1.5rem;
+  font-size: calc(1.5rem * var(--fl-reading-scale, 1));
 }
 
 .fl-prose h3 {
-  font-size: 1.25rem;
+  font-size: calc(1.25rem * var(--fl-reading-scale, 1));
 }
 
 .fl-prose h4 {
-  font-size: 1.0625rem;
+  font-size: calc(1.0625rem * var(--fl-reading-scale, 1));
 }
 
 .fl-prose h1:first-child,
@@ -1711,4 +1711,88 @@ mark.fl-hl-orange {
 .fl-slide .fl-prose {
   font-size: clamp(1.1rem, 1.8vw, 1.9rem);
   line-height: 1.5;
+}
+
+/* ── Text size ─────────────────────────────────────────────────────────────
+   Chosen in Settings and set on <html> before the first paint. The interface
+   uses fixed sizes throughout, so each has its larger twin here. Outside any
+   layer on purpose, which is what lets these win over the utility classes. */
+html[data-text-size="large"] {
+  --fl-reading-scale: 1.15;
+}
+
+html[data-text-size="larger"] {
+  --fl-reading-scale: 1.35;
+}
+
+html[data-ui-size="large"] .text-\[11px\] {
+  font-size: 12.5px;
+}
+
+html[data-ui-size="large"] .text-\[11\.5px\] {
+  font-size: 13px;
+}
+
+html[data-ui-size="large"] .text-\[12px\] {
+  font-size: 13.5px;
+}
+
+html[data-ui-size="large"] .text-\[12\.5px\] {
+  font-size: 14px;
+}
+
+html[data-ui-size="large"] .text-\[13px\] {
+  font-size: 14.5px;
+}
+
+html[data-ui-size="large"] .text-\[13\.5px\] {
+  font-size: 15px;
+}
+
+html[data-ui-size="large"] .text-\[14px\] {
+  font-size: 15.5px;
+}
+
+html[data-ui-size="large"] .text-\[14\.5px\] {
+  font-size: 16px;
+}
+
+html[data-ui-size="large"] .text-\[15px\] {
+  font-size: 16.5px;
+}
+
+html[data-ui-size="larger"] .text-\[11px\] {
+  font-size: 14px;
+}
+
+html[data-ui-size="larger"] .text-\[11\.5px\] {
+  font-size: 14.5px;
+}
+
+html[data-ui-size="larger"] .text-\[12px\] {
+  font-size: 15px;
+}
+
+html[data-ui-size="larger"] .text-\[12\.5px\] {
+  font-size: 15.5px;
+}
+
+html[data-ui-size="larger"] .text-\[13px\] {
+  font-size: 16px;
+}
+
+html[data-ui-size="larger"] .text-\[13\.5px\] {
+  font-size: 16.5px;
+}
+
+html[data-ui-size="larger"] .text-\[14px\] {
+  font-size: 17px;
+}
+
+html[data-ui-size="larger"] .text-\[14\.5px\] {
+  font-size: 17.5px;
+}
+
+html[data-ui-size="larger"] .text-\[15px\] {
+  font-size: 18px;
 }

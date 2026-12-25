@@ -563,7 +563,7 @@ export function DiagramStudio({
 function PaneHeading({ children, bare = false }: { children: React.ReactNode; bare?: boolean }) {
   return (
     <p
-      className={`shrink-0 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)] ${
+      className={`shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)] ${
         bare ? "" : "px-4 pb-1 pt-2.5"
       }`}
     >

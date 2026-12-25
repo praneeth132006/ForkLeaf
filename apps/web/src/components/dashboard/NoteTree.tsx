@@ -104,7 +104,7 @@ function Branch({
             >
               <span
                 aria-hidden
-                className={`text-[10px] text-[var(--fl-muted)] transition-transform ${
+                className={`text-[11px] text-[var(--fl-muted)] transition-transform ${
                   open ? "rotate-90" : ""
                 }`}
               >
@@ -148,13 +148,13 @@ function Branch({
             {entry.dirty && (
               <span
                 title="Edited here, not pushed to GitHub yet"
-                className="shrink-0 rounded-full bg-[var(--fl-warn)]/12 px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--fl-warn)]"
+                className="shrink-0 rounded-full bg-[var(--fl-warn)]/12 px-1.5 py-0.5 text-[11px] font-medium text-[var(--fl-warn)]"
               >
                 unpushed
               </span>
             )}
             {entry.diagrams > 0 && (
-              <span className="shrink-0 rounded-full bg-[var(--fl-accent-soft)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--fl-accent)]">
+              <span className="shrink-0 rounded-full bg-[var(--fl-accent-soft)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--fl-accent)]">
                 {entry.diagrams} ◇
               </span>
             )}

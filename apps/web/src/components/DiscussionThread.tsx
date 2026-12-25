@@ -247,7 +247,7 @@ function Message({
             <time dateTime={message.createdAt}>{relativeTime(message.createdAt)}</time>
           </a>
           {message.isAnswer && (
-            <span className="rounded-full bg-[var(--fl-accent-soft)] px-1.5 text-[10.5px] text-[var(--fl-accent)]">
+            <span className="rounded-full bg-[var(--fl-accent-soft)] px-1.5 text-[11px] text-[var(--fl-accent)]">
               Answer
             </span>
           )}

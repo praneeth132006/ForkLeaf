@@ -9,6 +9,14 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Settings in one place, and a ⌘K that finds the right thing
+
+Settings gathers the theme, text size, spelling, folders for templates and daily
+notes, PDFs, study and privacy. The writing and the interface can each be made
+larger, and the smallest labels have grown. ⌘K puts the command you named first,
+can insert any block, and lists what needs GitHub instead of saying nothing
+matches. All tools is grouped by what you want to do.
+
 ### A shorter / menu and a toolbar that fits
 
 A bare `/` now shows what you used last and the blocks for writing, and typing

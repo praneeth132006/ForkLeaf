@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Dialog } from "@/components/Dialog";
 import type { Command } from "@/components/CommandPalette";
+import { GROUP_ORDER, rankCommands } from "@/lib/command-list";
 
 /**
  * Every command in the editor, as buttons.
@@ -27,21 +28,14 @@ export interface ToolsDialogProps {
 export const isShortcut = (hint: string) =>
   hint.length <= 12 && /[⌘⇧⌥⌃]|^(Alt|Ctrl|Shift)\+/.test(hint);
 
-/** Groups in the order people look for them; any other group follows. */
-const GROUP_ORDER = ["Notes", "View", "Templates", "Sync", "Go to"];
-
 export function ToolsDialog({ commands, onClose }: ToolsDialogProps) {
   const [query, setQuery] = useState("");
 
   const groups = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    const matching = commands.filter(
-      (command) =>
-        !needle ||
-        `${command.label} ${command.group} ${command.keywords ?? ""} ${command.hint ?? ""}`
-          .toLowerCase()
-          .includes(needle),
-    );
+    // GitHub-only tools are listed here even unsearched: this is the full list.
+    const matching = query.trim()
+      ? rankCommands(commands, query)
+      : commands.filter((command) => !command.searchOnly);
     const byGroup = new Map<string, Command[]>();
     for (const command of matching) {
       byGroup.set(command.group, [...(byGroup.get(command.group) ?? []), command]);
@@ -104,8 +98,13 @@ export function ToolsDialog({ commands, onClose }: ToolsDialogProps) {
                         </span>
                       )}
                     </span>
+                    {command.needs && (
+                      <span className="shrink-0 text-[11.5px] text-[var(--fl-muted)]">
+                        {command.needs}
+                      </span>
+                    )}
                     {command.hint && isShortcut(command.hint) && (
-                      <kbd className="shrink-0 rounded border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-1.5 py-0.5 font-sans text-[10.5px] text-[var(--fl-muted)]">
+                      <kbd className="shrink-0 rounded border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-1.5 py-0.5 font-sans text-[11px] text-[var(--fl-muted)]">
                         {command.hint}
                       </kbd>
                     )}

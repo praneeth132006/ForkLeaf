@@ -286,7 +286,7 @@ function ChapterSection({ chapter, index }: { chapter: Chapter; index: number })
                   className={`fl-card m-0 min-w-0 p-5 ${panel.wide ? "sm:col-span-2" : ""}`}
                 >
                   {panel.label && (
-                    <figcaption className="mb-3 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+                    <figcaption className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
                       {panel.label}
                     </figcaption>
                   )}

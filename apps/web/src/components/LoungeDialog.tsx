@@ -288,7 +288,7 @@ function ChannelItem({
         {unread > 0 && (
           <span
             aria-label={`${unread} unread`}
-            className="min-w-[1.1rem] rounded-full bg-[var(--fl-accent)] px-1 text-center text-[10px] leading-[1.1rem] font-semibold text-[var(--fl-accent-contrast)]"
+            className="min-w-[1.1rem] rounded-full bg-[var(--fl-accent)] px-1 text-center text-[11px] leading-[1.1rem] font-semibold text-[var(--fl-accent-contrast)]"
           >
             {unread}
           </span>

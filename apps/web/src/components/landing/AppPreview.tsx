@@ -274,18 +274,18 @@ function Sidebar({ scene }: { scene: SceneId }) {
       className="hidden w-56 shrink-0 flex-col border-r border-[var(--fl-border)] @xl:flex"
     >
       <div className="flex items-center gap-2 px-3 py-2.5">
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--fl-accent-soft)] text-[10px] font-semibold text-[var(--fl-accent)]">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--fl-accent-soft)] text-[11px] font-semibold text-[var(--fl-accent)]">
           ⑂
         </span>
         <span className="min-w-0">
           <span className="block truncate text-[12.5px] font-semibold text-[var(--fl-text)]">
             notes
           </span>
-          <span className="block truncate text-[10.5px] text-[var(--fl-muted)]">
+          <span className="block truncate text-[11px] text-[var(--fl-muted)]">
             praneeth132006 · main
           </span>
         </span>
-        <span className="ml-auto text-[10px] text-[var(--fl-muted)]">⌄</span>
+        <span className="ml-auto text-[11px] text-[var(--fl-muted)]">⌄</span>
       </div>
 
       <div className="px-3">
@@ -297,7 +297,7 @@ function Sidebar({ scene }: { scene: SceneId }) {
         </div>
       </div>
 
-      <p className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+      <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
         Notes
       </p>
 
@@ -357,7 +357,7 @@ function TabStrip({ scene }: { scene: SceneId }) {
 
       <div className="ml-auto hidden items-center gap-1.5 rounded-md border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-2 py-1 text-[11px] text-[var(--fl-muted)] @xl:flex">
         <span aria-hidden="true">⌕</span> Search
-        <span className="rounded bg-[var(--fl-surface)] px-1 font-mono text-[10px]">⌘K</span>
+        <span className="rounded bg-[var(--fl-surface)] px-1 font-mono text-[11px]">⌘K</span>
       </div>
 
       <span className="hidden items-center gap-2 pl-1 text-[12px] text-[var(--fl-muted)] @4xl:flex">
@@ -478,7 +478,7 @@ function PanelBacklinks() {
         ["meetings/2026-08-07.md", "Agreed to fold it into v1."],
       ].map(([note, line], row) => (
         <Row key={note} row={row} className="mb-2 last:mb-0">
-          <p className="truncate font-mono text-[10.5px] text-[var(--fl-muted)]">{note}</p>
+          <p className="truncate font-mono text-[11px] text-[var(--fl-muted)]">{note}</p>
           <p className="truncate text-[11.5px] text-[var(--fl-text)]">{line}</p>
         </Row>
       ))}
@@ -504,7 +504,7 @@ function PanelBlame() {
           className="mb-1.5 rounded-md border border-[var(--fl-border)] bg-[var(--fl-elevated)] px-2.5 py-1.5"
         >
           <p className="text-[11.5px] text-[var(--fl-accent)]">{who}</p>
-          <p className="flex justify-between font-mono text-[10.5px] text-[var(--fl-muted)]">
+          <p className="flex justify-between font-mono text-[11px] text-[var(--fl-muted)]">
             <span>{sha}</span>
             <span>{when}</span>
           </p>
@@ -660,7 +660,7 @@ function LinksPane() {
       {/* Anchored under the first link, the way the real card sits under the
           word it describes. */}
       <div className="fl-row-in absolute left-6 top-[7.5rem] w-[19rem] rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-3 shadow-[var(--fl-shadow-lg)]">
-        <p className="truncate text-[10.5px] uppercase tracking-wide text-[var(--fl-muted)]">
+        <p className="truncate text-[11px] uppercase tracking-wide text-[var(--fl-muted)]">
           architecture/storage.md
         </p>
         <p className="mt-1 text-[13px] font-medium leading-snug text-[var(--fl-text)]">
@@ -670,7 +670,7 @@ function LinksPane() {
           One folder per topic, one file per note, and the front matter carries everything the app
           would otherwise need a database for.
         </p>
-        <p className="mt-2 border-t border-[var(--fl-border)] pt-2 text-[10.5px] text-[var(--fl-muted)]">
+        <p className="mt-2 border-t border-[var(--fl-border)] pt-2 text-[11px] text-[var(--fl-muted)]">
           Click to open · ⌘ click for a new tab
         </p>
       </div>
@@ -712,7 +712,7 @@ function BlamePane() {
         {paragraphs.map((paragraph, row) => (
           <Row key={paragraph.text} row={row} className="flex gap-3">
             <span
-              className={`w-20 shrink-0 border-l-2 pl-2 text-[10.5px] leading-tight ${
+              className={`w-20 shrink-0 border-l-2 pl-2 text-[11px] leading-tight ${
                 paragraph.mine
                   ? "border-[var(--fl-accent)] text-[var(--fl-accent)]"
                   : "border-[var(--fl-border-strong)] text-[var(--fl-muted)]"
@@ -743,7 +743,7 @@ function RunPane() {
       <div className="overflow-hidden rounded-lg border border-[var(--fl-border)] bg-[var(--fl-elevated)]">
         <div className="flex items-center gap-2 border-b border-[var(--fl-border)] px-3 py-1.5">
           <span className="text-[11px] text-[var(--fl-muted)]">python</span>
-          <span className="ml-auto rounded border border-[var(--fl-accent)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--fl-accent)]">
+          <span className="ml-auto rounded border border-[var(--fl-accent)] px-2 py-0.5 text-[11px] font-semibold text-[var(--fl-accent)]">
             ▶ Run
           </span>
         </div>
@@ -751,7 +751,7 @@ function RunPane() {
       </div>
 
       <div className="fl-row-in mt-2 overflow-hidden rounded-lg border border-[var(--fl-accent)] bg-[var(--fl-accent-soft)]">
-        <p className="border-b border-[var(--fl-border)] px-3 py-1.5 text-[10.5px] text-[var(--fl-muted)]">
+        <p className="border-b border-[var(--fl-border)] px-3 py-1.5 text-[11px] text-[var(--fl-muted)]">
           ```output — ran 2026-08-27 11:09 UTC · ok · 34ms
         </p>
         <p className="px-3 py-2 text-[var(--fl-text)]">hello world</p>
@@ -771,10 +771,10 @@ function ReviewPane() {
   return (
     <div className="h-full p-5">
       <div className="mb-3 flex items-center gap-2">
-        <span className="rounded-full bg-[var(--fl-accent-soft)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--fl-accent)]">
+        <span className="rounded-full bg-[var(--fl-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--fl-accent)]">
           Pull request #42
         </span>
-        <span className="truncate font-mono text-[10.5px] text-[var(--fl-muted)]">
+        <span className="truncate font-mono text-[11px] text-[var(--fl-muted)]">
           patch-1 → main
         </span>
       </div>
@@ -927,9 +927,7 @@ function SearchPane({ motion }: { motion: boolean }) {
               row={row}
               className="border-b border-[var(--fl-border)] px-3 py-2 last:border-0"
             >
-              <p className="truncate font-mono text-[10.5px] text-[var(--fl-muted)]">
-                {result.note}
-              </p>
+              <p className="truncate font-mono text-[11px] text-[var(--fl-muted)]">{result.note}</p>
               <p className="truncate text-[12.5px] text-[var(--fl-text)]">{result.line}</p>
             </Row>
           ))}
@@ -1032,7 +1030,7 @@ function Row({
 
 function PaneLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mb-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+    <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
       {children}
     </p>
   );
@@ -1047,7 +1045,7 @@ function PanelLabel({
 }) {
   return (
     <p
-      className={`mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)] ${className}`}
+      className={`mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)] ${className}`}
     >
       {children}
     </p>
@@ -1074,7 +1072,7 @@ function TreeRow({
         active ? "bg-[var(--fl-accent-soft)] text-[var(--fl-accent)]" : "text-[var(--fl-muted)]"
       }`}
     >
-      <span aria-hidden="true" className="text-[9px] opacity-70">
+      <span aria-hidden="true" className="text-[11px] opacity-70">
         {folder ? "▾" : "•"}
       </span>
       <span className="truncate">{label}</span>

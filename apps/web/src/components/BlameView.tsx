@@ -301,7 +301,7 @@ function BlockRow({
         />
         {/* Narrower on a phone, where a fixed gutter this wide leaves the
             prose in a column two words across. */}
-        <span className="w-[3.5rem] shrink-0 pt-0.5 text-[10.5px] leading-tight text-[var(--fl-muted)] sm:w-[5.5rem]">
+        <span className="w-[3.5rem] shrink-0 pt-0.5 text-[11px] leading-tight text-[var(--fl-muted)] sm:w-[5.5rem]">
           <span className="block">
             {block.newest.atOrBefore && (
               <span
@@ -315,7 +315,7 @@ function BlockRow({
           </span>
           {/* The SHA is a detail — the card names it too — so it is the first
               thing to go when there is no room for both it and the date. */}
-          <span className="mt-0.5 hidden font-mono text-[10px] opacity-70 sm:block">
+          <span className="mt-0.5 hidden font-mono text-[11px] opacity-70 sm:block">
             {block.newest.sha.slice(0, 7)}
           </span>
         </span>
@@ -335,7 +335,7 @@ function BlockRow({
               ? "Never rewritten since it was written"
               : `Rewritten ${rewrites} ${rewrites === 1 ? "time" : "times"}`
           }
-          className="shrink-0 self-start rounded bg-[var(--fl-border)] px-1.5 py-0.5 text-[10px] text-[var(--fl-muted)]"
+          className="shrink-0 self-start rounded bg-[var(--fl-border)] px-1.5 py-0.5 text-[11px] text-[var(--fl-muted)]"
         >
           {rewrites === 0 ? "settled" : `rewritten ${rewrites}×`}
         </span>
@@ -343,7 +343,7 @@ function BlockRow({
         block.commitCount > 1 && (
           <span
             title={`${block.commitCount} commits went into this paragraph`}
-            className="shrink-0 self-start rounded bg-[var(--fl-border)] px-1.5 py-0.5 text-[10px] text-[var(--fl-muted)]"
+            className="shrink-0 self-start rounded bg-[var(--fl-border)] px-1.5 py-0.5 text-[11px] text-[var(--fl-muted)]"
           >
             {block.commitCount}×
           </span>
@@ -496,13 +496,13 @@ function CommitCard({
                 <li
                   key={file.path}
                   title={`${file.path} (${file.status})`}
-                  className="max-w-full truncate rounded bg-[var(--fl-surface)] px-1.5 py-0.5 font-mono text-[10.5px] text-[var(--fl-text)]"
+                  className="max-w-full truncate rounded bg-[var(--fl-surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--fl-text)]"
                 >
                   {file.path}
                 </li>
               ))}
               {found.truncated && (
-                <li className="px-1.5 py-0.5 text-[10.5px] text-[var(--fl-muted)]">and more…</li>
+                <li className="px-1.5 py-0.5 text-[11px] text-[var(--fl-muted)]">and more…</li>
               )}
             </ul>
           </>

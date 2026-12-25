@@ -633,7 +633,7 @@ export function EditorRightPanel({
                         >
                           <span
                             aria-hidden="true"
-                            className="shrink-0 text-[9px] text-[var(--fl-muted)]"
+                            className="shrink-0 text-[11px] text-[var(--fl-muted)]"
                           >
                             {heading.depth === 1 ? "▾" : "•"}
                           </span>
@@ -645,7 +645,7 @@ export function EditorRightPanel({
                 </nav>
               )}
 
-              <p className="mt-3 truncate font-mono text-[10.5px] text-[var(--fl-muted)]">
+              <p className="mt-3 truncate font-mono text-[11px] text-[var(--fl-muted)]">
                 {note.path}
               </p>
             </Section>
@@ -775,7 +775,7 @@ function Section({
 }) {
   return (
     <section className={`px-3 py-3.5 ${last ? "" : "border-b border-[var(--fl-border)]"}`}>
-      <h2 className="mb-2.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+      <h2 className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
         {title}
       </h2>
       {children}

@@ -49,6 +49,10 @@ export interface MarkdownEditorProps {
    * reported through `onExtraAction`, or typed in when it carries `insert`.
    */
   slashTools?: InsertAction[];
+  /** Told which blocks the view in use can insert. */
+  onBlocks?: (blocks: InsertAction[]) => void;
+  /** Filled with a way to insert a block by id, for a menu outside the editor. */
+  runActionRef?: React.RefObject<((id: string) => void) | null>;
   value: string;
   onChange: (markdown: string) => void;
   mode: EditorViewMode;
@@ -155,6 +159,8 @@ export function MarkdownEditor({
   extraActions,
   onExtraAction,
   slashTools,
+  onBlocks,
+  runActionRef,
   value,
   onChange,
   mode,
@@ -437,6 +443,18 @@ export function MarkdownEditor({
     },
     [isRich, tiptap, actionContext, extraActions, slashTools, onExtraAction, armUndoNote],
   );
+
+  useEffect(() => {
+    onBlocks?.(insertActionsFor(isRich ? "rich" : "source"));
+  }, [onBlocks, isRich]);
+
+  useEffect(() => {
+    if (!runActionRef) return;
+    runActionRef.current = runAction;
+    return () => {
+      runActionRef.current = null;
+    };
+  }, [runActionRef, runAction]);
 
   const applyLink = useCallback(
     (url: string, text: string) => {
@@ -948,7 +966,7 @@ function signatureOf(editor: Editor): string {
  */
 function PaneLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="shrink-0 px-4 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+    <p className="shrink-0 px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
       {children}
     </p>
   );

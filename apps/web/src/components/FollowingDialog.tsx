@@ -340,13 +340,13 @@ export function FollowingDialog(props: FollowingDialogProps) {
                                       : ""
                                   }`}
                                 >
-                                  <span className="shrink-0 rounded bg-[var(--fl-accent-soft)] px-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--fl-accent)]">
+                                  <span className="shrink-0 rounded bg-[var(--fl-accent-soft)] px-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--fl-accent)]">
                                     {STATUS[file.status] ?? "Updated"}
                                   </span>
                                   <span className="min-w-0 truncate text-[var(--fl-text)]">
                                     {titleOf(file.path)}
                                   </span>
-                                  <span className="ml-auto hidden shrink-0 truncate font-mono text-[10.5px] text-[var(--fl-muted)] sm:inline">
+                                  <span className="ml-auto hidden shrink-0 truncate font-mono text-[11px] text-[var(--fl-muted)] sm:inline">
                                     {file.path}
                                   </span>
                                 </button>
