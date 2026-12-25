@@ -22,6 +22,8 @@
 - Looking up a reference by its DOI (BibTeX works; a lookup would send the DOI to another service)
 - Reading Obsidian’s own settings, a line-by-line preview of an import, and an import that can be paused (it can be stopped)
 - Formatting preferences for Rich view, and swipe actions
+- One saved index of the whole notebook, and a long-note mode that pauses live checks
+- A repair list of broken links after an import, and a “ready for offline” sign
 
 ### Never checked
 
