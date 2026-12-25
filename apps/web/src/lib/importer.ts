@@ -1,12 +1,20 @@
+import type { NoteFrontmatter } from "@forkleaf/types";
 import {
   basename,
   dirname,
   extname,
+  isCanvasPath,
   normalizePath,
+  parseCanvas,
+  parseDocument,
   relativeFromNote,
+  safeSegment,
+  serializeCanvas,
+  serializeDocument,
   uniquePath,
 } from "@forkleaf/markdown-engine";
 import { MAX_COMMITTABLE_BYTES, servableTypeFor } from "@/lib/media";
+import { parseCsv } from "@/lib/csv";
 
 /**
  * Bringing notes in from this computer: plain Markdown files, an Obsidian
@@ -27,8 +35,11 @@ import { MAX_COMMITTABLE_BYTES, servableTypeFor } from "@/lib/media";
  *   - **Notion** appends a 32-character id to every page and folder name, and
  *     links pages with URL-encoded relative paths that carry those ids. The
  *     ids are removed, and every link is rewritten to the cleaned path so it
- *     still finds its page. Databases come out as CSV, which is not a note, and
- *     are skipped with a reason.
+ *     still finds its page. A database comes out as a CSV with a page per row;
+ *     its columns become properties, so Table and Board show it as before.
+ *
+ * Boards (`.canvas`) come across with their cards pointing at where the notes
+ * landed, and a `.txt` file becomes a note.
  *
  * Nothing is written here. The plan is read, shown, and only imported when the
  * person says so.
@@ -64,7 +75,9 @@ export interface ImportPlan {
 
 export const MAX_IMPORTED_NOTES = 2000;
 
-const MARKDOWN = /\.mdx?$/i;
+const MARKDOWN = /\.(?:mdx?|markdown)$/i;
+const TEXT = /\.txt$/i;
+const CSV = /\.csv$/i;
 const NOTION_ID = /\s+[0-9a-f]{32}$/i;
 const SKIPPED_FOLDERS = new Set([".obsidian", ".trash", ".git", "node_modules"]);
 
@@ -76,9 +89,65 @@ export function cleanNotionSegment(segment: string): string {
   return `${cleaned || stem}${extension}`;
 }
 
+/** The property a Notion column becomes: the names ForkLeaf itself uses, where it has them. */
+function propertyName(column: string): string {
+  const lower = column.trim().toLowerCase();
+  return ["status", "tags", "date", "due", "created", "aliases"].includes(lower)
+    ? lower
+    : column.trim();
+}
+
+/** A cell as a property: dates as `2026-03-05`, tags as a list. */
+function propertyValue(name: string, cell: string): string | string[] {
+  const text = cell.trim();
+  if (name === "tags" || name === "aliases") {
+    return text
+      .split(",")
+      .map((each) => each.trim())
+      .filter(Boolean);
+  }
+  const date = /^([A-Z][a-z]+ \d{1,2}, \d{4})(?: \d{1,2}:\d{2}(?: [AP]M)?)?$/.exec(text);
+  const parsed = date ? new Date(`${date[1]} 12:00 UTC`) : null;
+  return parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString().slice(0, 10) : text;
+}
+
+/**
+ * The property lines Notion prints under a page's title, as properties.
+ *
+ * Only lines naming a column of the page's own database count, so a page that
+ * happens to open with "Note: bring a coat" keeps its first line.
+ */
+function liftProperties(
+  raw: string,
+  columns: ReadonlySet<string>,
+): { content: string; found: NoteFrontmatter } {
+  const found: NoteFrontmatter = {};
+  const lines = raw.replace(/\r\n/g, "\n").split("\n");
+  let at = 0;
+  while (lines[at]?.trim() === "") at += 1;
+  if (!/^#\s/.test(lines[at] ?? "")) return { content: raw, found };
+  at += 1;
+  while (lines[at]?.trim() === "") at += 1;
+  const start = at;
+  for (; at < lines.length; at += 1) {
+    const colon = lines[at]!.indexOf(":");
+    const column = lines[at]!.slice(0, Math.max(colon, 0)).trim();
+    if (colon < 1 || !columns.has(column)) break;
+    const value = lines[at]!.slice(colon + 1).trim();
+    const name = propertyName(column);
+    if (value) found[name] = propertyValue(name, value);
+  }
+  if (at === start) return { content: raw, found };
+  while (lines[at]?.trim() === "") at += 1;
+  return { content: [...lines.slice(0, start), ...lines.slice(at)].join("\n"), found };
+}
+
 /** Markdown-safe form of a relative path: spaces and parentheses escaped. */
 const linkTarget = (path: string) =>
   path.replace(/[ ()]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+
+/** Obsidian's `|400` or `|400x300` is a width, which the preview reads as one. */
+const sizedLabel = (alias: string) => (/^\d+(?:x\d+)?$/.test(alias) ? `|${alias}` : alias);
 
 function safeDecode(text: string): string {
   try {
@@ -114,13 +183,14 @@ export async function planImport(
   const skipped: ImportPlan["skipped"] = [];
   const noteInputs: ImportInput[] = [];
   const assetInputs: ImportInput[] = [];
+  const tables: ImportInput[] = [];
 
   for (const input of withoutPickedFolder(rawInputs)) {
     const segments = input.path.split("/");
     if (segments.some((segment) => SKIPPED_FOLDERS.has(segment) || segment.startsWith("."))) {
       continue; // Settings, trash and hidden files are not part of the notebook.
     }
-    if (MARKDOWN.test(input.path)) {
+    if (MARKDOWN.test(input.path) || TEXT.test(input.path) || isCanvasPath(input.path)) {
       if (input.file.size > MAX_COMMITTABLE_BYTES) {
         skipped.push({
           path: input.path,
@@ -134,11 +204,8 @@ export async function planImport(
       } else {
         noteInputs.push(input);
       }
-    } else if (/\.csv$/i.test(input.path) && options.source === "notion") {
-      skipped.push({
-        path: input.path,
-        reason: "A Notion database table, exported as CSV — not a note.",
-      });
+    } else if (CSV.test(input.path) && options.source === "notion") {
+      tables.push(input);
     } else if (servableTypeFor(input.path)) {
       if (input.file.size > MAX_COMMITTABLE_BYTES) {
         skipped.push({
@@ -162,7 +229,10 @@ export async function planImport(
   const place = (from: string) => {
     const renamed =
       options.source === "notion" ? from.split("/").map(cleanNotionSegment).join("/") : from;
-    const target = uniquePath(normalizePath(`${destination}/${renamed}`), taken);
+    // Folders keep their names even when one cannot exist on Windows; only
+    // what would stop the whole notebook being cloned is changed.
+    const safe = renamed.split("/").map(safeSegment).join("/").replace(TEXT, ".md");
+    const target = uniquePath(normalizePath(`${destination}/${safe}`), taken);
     taken.add(target);
     landed.set(from, target);
     return target;
@@ -184,24 +254,65 @@ export async function planImport(
   let linksRewritten = 0;
   const notes: PlannedNote[] = [];
 
+  // Notion's databases: the table beside a folder of its rows, one page each.
+  // It writes the visible view and, in `_all`, every row; the fuller one wins.
+  const databases = new Map<string, { columns: string[]; rows: string[][] }>();
+  for (const table of [...tables].sort((a, b) => a.path.length - b.path.length)) {
+    const [columns, ...rows] = parseCsv(await table.file.text());
+    if (!columns || rows.length === 0) {
+      skipped.push({ path: table.path, reason: "A database with no rows." });
+      continue;
+    }
+    const folder = table.path
+      .replace(CSV, "")
+      .replace(/_all$/, "")
+      .split("/")
+      .map(cleanNotionSegment)
+      .join("/");
+    databases.set(folder, { columns: columns.map((column) => column.trim()), rows });
+  }
+  const databaseOf = (from: string) =>
+    databases.get(dirname(from).split("/").map(cleanNotionSegment).join("/"));
+  const rowsWithPages = new Set<string>();
+
   for (const { input, path } of planned) {
     let content = await input.file.text();
 
+    if (isCanvasPath(input.path)) {
+      const { canvas, problem } = parseCanvas(content);
+      if (problem) {
+        skipped.push({ path: input.path, reason: problem });
+        continue;
+      }
+      const nodes = canvas.nodes.map((node) => {
+        const target = node.type === "file" ? landed.get(normalizePath(node.file)) : undefined;
+        if (!target || node.type !== "file" || target === node.file) return node;
+        linksRewritten += 1;
+        return { ...node, file: target };
+      });
+      notes.push({ from: input.path, path, content: serializeCanvas({ ...canvas, nodes }) });
+      continue;
+    }
+
     if (options.source === "obsidian") {
       content = content.replace(
-        /!\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]/g,
-        (whole, target: string, alias?: string) => {
+        /!\[\[([^\]|#]+)(#[^\]|]*)?(?:\|([^\]]*))?\]\]/g,
+        (whole, target: string, part = "", alias?: string) => {
           const name = basename(target.trim()).toLowerCase();
           const asset = assetsByName.get(name) ?? assetsByName.get(`${name}.png`);
           if (asset) {
             linksRewritten += 1;
-            const label = alias && !/^\d+(x\d+)?$/.test(alias.trim()) ? alias.trim() : "";
-            return `![${label}](${linkTarget(relativeFromNote(path, asset))})`;
+            const href = linkTarget(relativeFromNote(path, asset));
+            // A PDF is opened, not drawn: as a picture it is a broken one.
+            if (/\.pdf$/i.test(asset)) {
+              return `[${alias?.trim() || basename(target.trim())}](${href}${part})`;
+            }
+            return `![${alias?.trim() ? sizedLabel(alias.trim()) : ""}](${href})`;
           }
           if (!extname(target.trim()) || MARKDOWN.test(target.trim())) {
             // A note embedded in another becomes a link to it; ForkLeaf does not transclude.
             linksRewritten += 1;
-            return `[[${target.trim()}${alias ? `|${alias.trim()}` : ""}]]`;
+            return `[[${target.trim()}${part.trim()}${alias ? `|${alias.trim()}` : ""}]]`;
           }
           return whole;
         },
@@ -223,8 +334,58 @@ export async function planImport(
       );
     }
 
+    const database = options.source === "notion" ? databaseOf(input.path) : undefined;
+    if (database) {
+      const { content: body, found } = liftProperties(content, new Set(database.columns));
+      const title = cleanNotionSegment(basename(input.path)).replace(MARKDOWN, "");
+      rowsWithPages.add(`${dirname(path)}/${title.toLowerCase()}`);
+      const parsed = parseDocument(body);
+      content = serializeDocument(parsed.content, { ...parsed.frontmatter, ...found });
+    }
+
     notes.push({ from: input.path, path, content });
   }
+
+  // A row with nothing written on its page still holds what its columns say.
+  for (const [folder, { columns, rows }] of databases) {
+    for (const row of rows) {
+      const title = row[0]?.trim();
+      if (!title) continue;
+      const name = safeSegment(
+        title
+          .replace(/[\\/:*?"<>|#^[\]]/g, " ")
+          .replace(/\s+/g, " ")
+          .trim(),
+      );
+      const wanted = normalizePath(`${destination}/${folder}/${name || "Untitled"}.md`);
+      if (rowsWithPages.has(`${dirname(wanted)}/${name.toLowerCase()}`)) continue;
+      if (notes.length >= MAX_IMPORTED_NOTES) {
+        skipped.push({
+          path: `${folder}/${title}`,
+          reason: `Only ${MAX_IMPORTED_NOTES} notes are imported at once.`,
+        });
+        continue;
+      }
+      const properties: NoteFrontmatter = {};
+      columns.slice(1).forEach((column, index) => {
+        const cell = row[index + 1]?.trim();
+        const key = propertyName(column);
+        if (cell && key) properties[key] = propertyValue(key, cell);
+      });
+      const path = uniquePath(wanted, taken);
+      taken.add(path);
+      notes.push({
+        from: `${folder}/${title}`,
+        path,
+        content: serializeDocument(`# ${title}\n`, properties),
+      });
+    }
+  }
+
+  const inOrder = <T extends { path: string }>(items: T[]) =>
+    items.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
+  inOrder(notes);
+  inOrder(assets);
 
   return { notes, assets, skipped, linksRewritten };
 }

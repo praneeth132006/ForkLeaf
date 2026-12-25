@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### More comes across when you import
+
+Notion databases become notes with their columns as properties, so Table and Board show them. Canvas boards and .txt files are imported, embeds keep their heading, block or width, PDFs become links, and the preview is in order.
+
 ### File names that work everywhere, and picture sizes
 
 Very long names are shortened and names Windows reserves, such as CON, are changed. ![Chart|400](chart.png) sets a picture's width, as in Obsidian.

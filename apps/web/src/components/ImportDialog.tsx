@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { normalizePath } from "@forkleaf/markdown-engine";
+import { isCanvasPath, normalizePath } from "@forkleaf/markdown-engine";
 import { Dialog } from "@/components/Dialog";
 import { planImport, type ImportInput, type ImportPlan, type ImportSource } from "@/lib/importer";
 
@@ -63,7 +63,7 @@ const SOURCES: { value: ImportSource; label: string; hint: string; folder: strin
   {
     value: "markdown",
     label: "Markdown files",
-    hint: "Pick .md files, or a whole folder of them, from this computer. They come across exactly as written, with any pictures beside them.",
+    hint: "Pick .md or .txt files, or a whole folder of them, from this computer. They come across exactly as written, with any pictures beside them.",
     folder: null,
   },
   {
@@ -237,6 +237,7 @@ export function ImportDialog({
     : `the top of ${target ? target.label : "the repository"}`;
 
   if (phase === "done" && result && plan) {
+    const first = plan.notes.find((note) => !isCanvasPath(note.path));
     return (
       <Dialog title="Import notes" subtitle="Done" onClose={onClose} wide>
         <div className="flex flex-col gap-3 text-[13px]">
@@ -258,10 +259,10 @@ export function ImportDialog({
             </div>
           )}
           <div className="flex gap-2">
-            {plan.notes[0] && (
+            {first && (
               <button
                 type="button"
-                onClick={() => onOpenNote(plan.notes[0]!.path)}
+                onClick={() => onOpenNote(first.path)}
                 className="fl-btn fl-btn-primary"
               >
                 Open the first note
@@ -366,7 +367,7 @@ export function ImportDialog({
           ref={filePicker}
           type="file"
           multiple
-          accept=".md,.markdown,.mdx,text/markdown"
+          accept=".md,.markdown,.mdx,.txt,.canvas,text/markdown,text/plain"
           aria-label="Files to import"
           className="hidden"
           onChange={(event) => {
@@ -399,7 +400,7 @@ export function ImportDialog({
         >
           <p className="text-[var(--fl-text)]">
             {source === "markdown"
-              ? "Drop .md files or a folder here"
+              ? "Drop .md or .txt files, or a folder, here"
               : `Drop the ${source === "obsidian" ? "vault" : "export"} folder here`}
           </p>
           <div className="flex flex-wrap justify-center gap-2">
@@ -445,13 +446,14 @@ export function ImportDialog({
               >
                 {plan.notes.slice(0, LISTED).map((note) => {
                   const renamed =
-                    source === "markdown" && note.path !== normalizePath(`${folder}/${note.from}`);
+                    source === "markdown" &&
+                    note.path !== normalizePath(`${folder}/${note.from.replace(/\.txt$/i, ".md")}`);
                   return (
                     <li key={note.path} className="flex items-baseline gap-2 py-0.5">
                       <span className="truncate text-[var(--fl-text)]">{note.path}</span>
                       {renamed && (
                         <span className="shrink-0 font-sans text-[11px] text-[var(--fl-warn)]">
-                          renamed — that name is taken
+                          renamed — that name is taken or not allowed
                         </span>
                       )}
                     </li>

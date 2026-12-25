@@ -80,7 +80,7 @@ describe("ImportDialog", () => {
 
     expect(await screen.findByText("Imported 2 notes and 0 files.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open the first note" }));
-    expect(props.onOpenNote).toHaveBeenCalledWith("Imported/Obsidian/one.md");
+    expect(props.onOpenNote).toHaveBeenCalledWith("Imported/Obsidian/Ideas/two.md");
   });
 
   it("switches the destination with the source, and honours an edited one", async () => {
@@ -176,7 +176,7 @@ describe("ImportDialog", () => {
     fireEvent.change(screen.getByLabelText("Files to import"), {
       target: { files: [picked("plan.md", "# Plan")] },
     });
-    expect(await screen.findByText("renamed — that name is taken")).toBeTruthy();
+    expect(await screen.findByText("renamed — that name is taken or not allowed")).toBeTruthy();
   });
 
   it("chooses the repository, and waits for its files before importing", async () => {
