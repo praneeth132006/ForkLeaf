@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Long notes and lists
+
+Split a note by its headings into linked notes. Untick a whole list to use it again, or remove what is ticked. There is a Shopping list template.
+
 ### Private mode
 
 One switch, in Settings or ⌘K, that stops AI, visit counting and pictures from other sites, and locks unlocked notes after 3 minutes.

@@ -136,6 +136,16 @@ What worked, and what to change next time.
 `,
   },
   {
+    name: "Shopping list",
+    hint: "Boxes to tick, used again with ⌘K → Start this list again",
+    content: `# {{title}}
+
+- [ ] Milk
+- [ ] Bread
+- [ ] Fruit
+`,
+  },
+  {
     name: "Recipe",
     hint: "Ingredients, steps and notes for next time",
     content: `---

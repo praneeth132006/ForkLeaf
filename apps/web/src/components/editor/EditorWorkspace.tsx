@@ -306,6 +306,8 @@ import { useVersions } from "@/hooks/useVersions";
 import { saveBackup } from "@/lib/backup";
 import { keepVersion, versionsOf } from "@/lib/versions";
 import { isEnglish, noteLanguage } from "@/lib/note-language";
+import { dropTicked, untickAll } from "@/lib/lists";
+import { splitNote } from "@/lib/split-note";
 import {
   PRIVATE_LOCK_MINUTES,
   onPrivateMode,
@@ -4603,6 +4605,69 @@ export function EditorWorkspace() {
           );
         },
       });
+      if (note && !sealed && !noteLocked) {
+        list.push(
+          {
+            id: "split-note",
+            label: "Split this note by its headings",
+            group: "Notes",
+            hint: "Each section becomes a note of its own, linked from here",
+            keywords: "split break long note sections chapters divide parts",
+            run: async () => {
+              const split = splitNote(note.content, note.path, takenPaths);
+              if (!split) {
+                setNotice("This note needs at least two sections with headings to be split.");
+                return;
+              }
+              const made = await notebook.importDocuments(
+                split.parts.map((part) => ({ path: part.path, raw: part.content })),
+                [],
+              );
+              // The words leave this note only once every section is safe elsewhere.
+              if (made.failed.length > 0) {
+                setNotice("Some sections could not be saved, so this note was left as it was.");
+                return;
+              }
+              await keepVersion(note.workspaceId, note.path, note.content);
+              await replaceText(note.path, split.content);
+              setNotice(
+                `Split into ${split.parts.length} notes. The whole note is under Earlier versions.`,
+              );
+            },
+          },
+          {
+            id: "untick-all",
+            label: "Start this list again",
+            group: "Notes",
+            hint: "Untick every box in this note",
+            keywords: "shopping list packing reset untick uncheck all boxes reuse again",
+            run: () => {
+              const made = untickAll(note.content);
+              if (made.count > 0) void replaceText(note.path, made.content);
+              setNotice(made.count > 0 ? `Unticked ${made.count}.` : "Nothing is ticked here.");
+            },
+          },
+          {
+            id: "drop-ticked",
+            label: "Remove what is ticked",
+            group: "Notes",
+            hint: "Takes every ticked box out of this note",
+            keywords: "shopping list clear done completed finished ticked checked remove delete",
+            run: () => {
+              const made = dropTicked(note.content);
+              if (made.count > 0) {
+                void keepVersion(note.workspaceId, note.path, note.content);
+                void replaceText(note.path, made.content);
+              }
+              setNotice(
+                made.count > 0
+                  ? `Removed ${made.count}. The list as it was is under Earlier versions.`
+                  : "Nothing is ticked here.",
+              );
+            },
+          },
+        );
+      }
       if (note && !sealed) {
         list.push({
           id: "versions",
