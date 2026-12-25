@@ -7,7 +7,9 @@ import { usePalette, useTheme } from "@/hooks/useTheme";
 import {
   DISPLAY_SIZES,
   onDisplaySize,
+  readContrast,
   readDisplaySize,
+  writeContrast,
   writeDisplaySize,
   type DisplaySize,
 } from "@/lib/display-size";
@@ -63,6 +65,7 @@ export function SettingsDialog({
     () => readDisplaySize("uiSize"),
     () => "normal" as const,
   );
+  const contrast = useSyncExternalStore(onDisplaySize, readContrast, () => "auto" as const);
   const remote = parseRemoteChoice(
     useSyncExternalStore(onRemoteChoice, readRemoteChoice, () => ""),
   );
@@ -100,6 +103,15 @@ export function SettingsDialog({
               ...(accents.palette === "custom" ? [{ value: "custom", label: "Your own" }] : []),
             ]}
             onChange={(value) => accents.choose(value as typeof accents.palette)}
+          />
+          <Choice
+            label="Contrast"
+            value={contrast}
+            options={[
+              { value: "auto", label: "As my device asks" },
+              { value: "more", label: "High" },
+            ]}
+            onChange={(value) => writeContrast(value === "more" ? "more" : "auto")}
           />
           <Choice
             label="Size of the writing"

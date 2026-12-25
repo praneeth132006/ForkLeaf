@@ -38,10 +38,29 @@ export function onDisplaySize(listener: () => void): () => void {
   return () => window.removeEventListener(CHANGED, listener);
 }
 
+const CONTRAST_KEY = "forkleaf:contrast";
+/** "auto" asks the device; "more" is always on. */
+export type Contrast = "auto" | "more";
+
+export function readContrast(): Contrast {
+  return document.documentElement.dataset.contrast === "more" ? "more" : "auto";
+}
+
+export function writeContrast(contrast: Contrast): void {
+  document.documentElement.dataset.contrast = contrast;
+  try {
+    window.localStorage.setItem(CONTRAST_KEY, contrast);
+  } catch {
+    // Holds for this visit.
+  }
+  window.dispatchEvent(new Event(CHANGED));
+}
+
 /** Part of the script in the page's head. */
 export const DISPLAY_INIT = `
   try {
     root.dataset.textSize = localStorage.getItem(${JSON.stringify(TEXT_SIZE_KEY)}) || "normal";
     root.dataset.uiSize = localStorage.getItem(${JSON.stringify(UI_SIZE_KEY)}) || "normal";
+    root.dataset.contrast = localStorage.getItem(${JSON.stringify(CONTRAST_KEY)}) || "auto";
   } catch (e) {}
 `;

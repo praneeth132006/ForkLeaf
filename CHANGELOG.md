@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### High contrast
+
+Settings → Contrast makes words and lines darker, in light and dark. Left alone, it follows your device.
+
 ### Chemistry
 
 Formulas draw chemistry: `$\ce{2H2 + O2 -> 2H2O}$`. Type / and “Chemical formula” to start one.

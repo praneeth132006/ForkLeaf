@@ -1790,6 +1790,59 @@ summary.fl-callout-title {
   line-height: 1.5;
 }
 
+/* ── Contrast ──────────────────────────────────────────────────────────────
+   Darker words and lines, from Settings or because the device asks for more.
+   The accent is the reader's own choice and keeps its colour. */
+html[data-contrast="more"] {
+  --fl-border: #6b7066;
+  --fl-border-strong: #3d4239;
+  --fl-field: #3d4239;
+  --fl-ink-line: #23281f;
+  --fl-text: #000000;
+  --fl-muted: #34392f;
+  --fl-warn: #6e4400;
+  --fl-danger: #94160e;
+  --fl-ok: #1d5230;
+}
+
+html[data-contrast="more"][data-theme="dark"] {
+  --fl-border: #8c8c8c;
+  --fl-border-strong: #c4c4c4;
+  --fl-field: #c4c4c4;
+  --fl-ink-line: #e4e8ee;
+  --fl-text: #ffffff;
+  --fl-muted: #d2d2d2;
+  --fl-warn: #ffe27a;
+  --fl-danger: #ff9b96;
+  --fl-ok: #a6ecb8;
+}
+
+@media (prefers-contrast: more) {
+  html {
+    --fl-border: #6b7066;
+    --fl-border-strong: #3d4239;
+    --fl-field: #3d4239;
+    --fl-ink-line: #23281f;
+    --fl-text: #000000;
+    --fl-muted: #34392f;
+    --fl-warn: #6e4400;
+    --fl-danger: #94160e;
+    --fl-ok: #1d5230;
+  }
+
+  html[data-theme="dark"] {
+    --fl-border: #8c8c8c;
+    --fl-border-strong: #c4c4c4;
+    --fl-field: #c4c4c4;
+    --fl-ink-line: #e4e8ee;
+    --fl-text: #ffffff;
+    --fl-muted: #d2d2d2;
+    --fl-warn: #ffe27a;
+    --fl-danger: #ff9b96;
+    --fl-ok: #a6ecb8;
+  }
+}
+
 /* ── Text size ─────────────────────────────────────────────────────────────
    Chosen in Settings and set on <html> before the first paint. The interface
    uses fixed sizes throughout, so each has its larger twin here. Outside any
