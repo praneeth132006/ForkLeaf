@@ -11,7 +11,7 @@ import type {
 import type { LocalDatabase, RemoteGateway } from "./ports";
 import { coalesce, describeChanges, changeId, type CoalesceInput } from "./queue";
 import type { TabChannel } from "./tab-channel";
-import { parseDocument } from "@forkleaf/markdown-engine";
+import { isMarkdownPath, parseDocument } from "@forkleaf/markdown-engine";
 
 export interface SyncEngineOptions {
   db: LocalDatabase;
@@ -174,7 +174,8 @@ export class SyncEngine {
   /** Reloads the queue left over from a previous session. */
   async start(): Promise<void> {
     this.queue = await this.db.listQueue();
-    this.emit();
+    // Not "All changes saved" while something is still waiting to be sent.
+    this.setStatus(this.restingStatus());
   }
 
   /**
@@ -1032,21 +1033,12 @@ export class SyncEngine {
       case "keep-remote": {
         this.queue = this.queue.filter((c) => c.id !== id);
         await this.db.deleteQueueItem(id);
-        const note = await this.db.getNote(`${workspaceId}::${path}`);
-        if (note) {
-          await this.db.putNote({
-            ...note,
-            content: conflict.remoteContent,
-            baseSha: conflict.remoteSha,
-            dirty: false,
-            updatedAt: this.now().toISOString(),
-          });
-        }
+        await this.adoptRemote(conflict);
         break;
       }
 
       case "keep-both": {
-        const forked = forkPath(path);
+        const forked = await this.freeForkPath(workspaceId, path);
         if (queued) {
           this.queue = this.queue.filter((c) => c.id !== id);
           await this.db.deleteQueueItem(id);
@@ -1060,7 +1052,17 @@ export class SyncEngine {
           };
           this.queue.push(copy);
           await this.db.putQueueItem(copy);
+          const note = await this.db.getNote(`${workspaceId}::${path}`);
+          if (note) {
+            const id = `${workspaceId}::${forked}`;
+            await this.db.putNote({ ...note, id, path: forked, baseSha: null, dirty: true });
+          }
         }
+        // The original is GitHub's from here. Left as it was, the note went on
+        // showing the version that had just moved to the copy, and the next
+        // edit to it met the same conflict again.
+        await this.adoptRemote(conflict);
+        this.announceNotes(workspaceId, [path, forked], true);
         break;
       }
     }
@@ -1069,6 +1071,37 @@ export class SyncEngine {
       (c) => !(c.workspaceId === workspaceId && c.path === path),
     );
     this.scheduleFlush();
+  }
+
+  /** Makes the stored note the one on GitHub, its front matter read as such. */
+  private async adoptRemote({ workspaceId, path, remoteContent, remoteSha }: Conflict) {
+    const note = await this.db.getNote(`${workspaceId}::${path}`);
+    if (!note) return;
+    const parsed = isMarkdownPath(path)
+      ? parseDocument(remoteContent)
+      : { content: remoteContent, frontmatter: {} };
+    await this.db.putNote({
+      ...note,
+      content: parsed.content,
+      frontmatter: parsed.frontmatter,
+      baseSha: remoteSha,
+      dirty: false,
+      updatedAt: this.now().toISOString(),
+    });
+  }
+
+  /** A name for the copy that no earlier copy of the same note has taken. */
+  private async freeForkPath(workspaceId: string, path: string): Promise<string> {
+    for (let copy = 1; ; copy += 1) {
+      const candidate = forkPath(path, copy);
+      if (await this.db.getNote(`${workspaceId}::${candidate}`)) continue;
+      try {
+        if (await this.gateway.readFile(workspaceId, candidate)) continue;
+      } catch {
+        // Offline: what is on this device is all there is to go by.
+      }
+      return candidate;
+    }
   }
 
   // ─── Pulling ──────────────────────────────────────────────────────────────
@@ -1231,10 +1264,11 @@ function groupByWorkspace(queue: PendingChange[]): Map<string, PendingChange[]> 
 }
 
 /** `notes/a.md` → `notes/a (local copy).md` */
-function forkPath(path: string): string {
+function forkPath(path: string, copy: number): string {
+  const suffix = copy === 1 ? " (local copy)" : ` (local copy ${copy})`;
   const dot = path.lastIndexOf(".");
-  if (dot <= path.lastIndexOf("/")) return `${path} (local copy)`;
-  return `${path.slice(0, dot)} (local copy)${path.slice(dot)}`;
+  if (dot <= path.lastIndexOf("/")) return `${path}${suffix}`;
+  return `${path.slice(0, dot)}${suffix}${path.slice(dot)}`;
 }
 
 /**

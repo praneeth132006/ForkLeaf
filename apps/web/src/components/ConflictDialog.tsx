@@ -116,8 +116,9 @@ function ConflictSection({
           Keep both
         </button>
         <span className="self-center text-xs text-[var(--fl-muted)]">
-          Nothing is lost either way — the version you do not keep stays in the repository&rsquo;s
-          commit history. &ldquo;Keep both&rdquo; saves yours alongside as a copy.
+          Nothing is lost either way. Keep mine: GitHub&rsquo;s stays in the note&rsquo;s history.
+          Use GitHub&rsquo;s: yours goes to Earlier versions on this device. Keep both: yours is
+          saved alongside as a copy.
         </span>
       </div>
     </section>

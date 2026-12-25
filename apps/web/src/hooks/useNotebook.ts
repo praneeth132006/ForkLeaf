@@ -2,7 +2,7 @@
 
 import { forgetVisits } from "@/lib/note-memory";
 import { isEncrypted } from "@/lib/encryption";
-import { forgetVersions, moveVersions } from "@/lib/versions";
+import { forgetVersions, keepVersion, moveVersions } from "@/lib/versions";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { track } from "@/lib/firebase/analytics";
 import {
@@ -2394,6 +2394,15 @@ export function useNotebook(request: NotebookRequest = {}) {
     async (path: string, resolution: "keep-local" | "keep-remote" | "keep-both") => {
       const workspace = state.activeWorkspace;
       if (!workspace) return;
+
+      // What is about to be replaced was never sent, so GitHub's history does
+      // not have it. It goes to the note's earlier versions first.
+      const mine = syncRef.current?.state.conflicts.find((each) => each.path === path);
+      if (resolution === "keep-remote" && mine) {
+        await keepVersion(workspace.id, path, parseDocument(mine.localContent).content).catch(
+          () => undefined,
+        );
+      }
 
       await syncRef.current?.resolveConflict(workspace.id, path, resolution);
 

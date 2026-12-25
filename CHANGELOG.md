@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Settling a conflict
+
+After Keep both, the original note shows GitHub's version instead of yours, and a second copy never replaces the first. Use GitHub's puts your version in Earlier versions.
+
 ### Other languages
 
 Claims, Explain it back and Ask understand Spanish, French, German, Portuguese, Italian, Dutch, Hindi, Chinese and Japanese as well as English.
