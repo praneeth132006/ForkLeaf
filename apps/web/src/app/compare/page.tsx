@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SiteShell } from "@/components/SiteShell";
 import { JsonLd, breadcrumbLd } from "@/components/JsonLd";
 import { ComparisonBlock } from "@/components/landing/Comparison";
+import { AudienceBlock } from "@/components/landing/Positioning";
 import { COMPETITORS } from "@/lib/comparisons";
 
 export const metadata = {
@@ -58,6 +59,7 @@ export default function CompareIndex() {
         </ul>
 
         <ComparisonBlock />
+        <AudienceBlock />
       </div>
     </SiteShell>
   );

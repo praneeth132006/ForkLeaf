@@ -96,8 +96,8 @@ export function Footer() {
   return (
     <footer className="border-t border-[var(--fl-border)] bg-[var(--fl-bg)]">
       <div className="mx-auto w-full max-w-6xl px-6 py-16">
-        <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-[1.5fr_repeat(6,minmax(0,1fr))]">
-          <div>
+        <div className="grid grid-cols-2 gap-x-8 gap-y-10 lg:grid-cols-[1.5fr_repeat(6,minmax(0,1fr))]">
+          <div className="col-span-2 lg:col-span-1">
             <ForkLeafLogo textClassName="text-[1.0625rem]" />
             <p className="mt-4 max-w-xs text-[14px] leading-relaxed text-[var(--fl-muted)]">
               A Markdown editor that keeps your notes as plain files in your own GitHub repository.

@@ -46,14 +46,112 @@ const ARGUMENTS: { title: string; body: string }[] = [
   },
 ];
 
+/** The rows that decide it, for the home page. The other questions are on `/compare`. */
+const DECIDING = [
+  "Where a note ends up",
+  "History",
+  "Offline",
+  "If the company disappears",
+  "Price",
+];
+
+function ComparisonTable({ rows }: { rows: typeof ROWS }) {
+  return (
+    // Wide tables scroll inside themselves; the page must never scroll
+    // sideways because of one.
+    <div className="mt-8 overflow-x-auto rounded-2xl border border-[var(--fl-border)]">
+      <table className="fl-stack-table w-full border-collapse sm:min-w-[56rem] text-left text-[13.5px]">
+        <caption className="sr-only">
+          How ForkLeaf compares with Notion, OneNote, Obsidian and Evernote
+        </caption>
+        <thead>
+          <tr className="border-b border-[var(--fl-border)] bg-[var(--fl-elevated)]">
+            <th scope="col" className="w-48 px-4 py-3 font-semibold text-[var(--fl-muted)]">
+              <span className="text-[11px] uppercase tracking-[0.14em]">Question</span>
+            </th>
+            {APPS.map((app) => (
+              <th
+                key={app}
+                scope="col"
+                className={`px-4 py-3 font-semibold ${
+                  app === "ForkLeaf" ? "text-[var(--fl-accent)]" : "text-[var(--fl-text)]"
+                }`}
+              >
+                {app}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.criterion} className="border-b border-[var(--fl-border)] last:border-0">
+              <th scope="row" className="px-4 py-4 align-top font-medium text-[var(--fl-text)]">
+                {row.criterion}
+                {row.note && (
+                  <span className="mt-1 block text-[12px] font-normal leading-snug text-[var(--fl-muted)]">
+                    {row.note}
+                  </span>
+                )}
+              </th>
+              {APPS.map((app) => (
+                <td
+                  key={app}
+                  data-label={app}
+                  className={`px-4 py-4 align-top leading-relaxed ${
+                    app === "ForkLeaf"
+                      ? "bg-[var(--fl-accent-soft)] text-[var(--fl-text)]"
+                      : "text-[var(--fl-muted)]"
+                  }`}
+                >
+                  {row.cells[app]}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function OneAtATime() {
+  return (
+    <p className="mt-6 text-[14.5px] text-[var(--fl-muted)]">
+      One at a time, with how to move across:{" "}
+      {COMPETITORS.map((competitor, index) => (
+        <React.Fragment key={competitor.slug}>
+          {index > 0 && " · "}
+          <Link href={`/compare/${competitor.slug}`} className="fl-link">
+            ForkLeaf vs {competitor.name}
+          </Link>
+        </React.Fragment>
+      ))}
+    </p>
+  );
+}
+
 /**
- * The named-products half of the "why this" argument.
+ * The short table on the home page.
  *
- * A block rather than a section — {@link Why} owns the heading — but it keeps
- * `id="compare"`, because the nav has always pointed at the table itself and
- * a reader who clicks "Compare" wants the rows, not the paragraph three
- * screens above them.
+ * Keeps `id="compare"`, because the nav's "Compare" has always pointed at the
+ * table itself and a reader who clicks it wants the rows.
  */
+export function ComparisonSummary() {
+  return (
+    <div id="compare" className="mt-20 scroll-mt-6">
+      <h3 className="font-serif text-[2.1rem] leading-[1.05] tracking-[-0.02em] text-[var(--fl-text)]">
+        And by name
+      </h3>
+      <ComparisonTable rows={ROWS.filter((row) => DECIDING.includes(row.criterion))} />
+      <Link href="/compare" className="fl-btn fl-btn-ghost mt-8 !rounded-full !px-6">
+        See the full comparison
+      </Link>
+      <OneAtATime />
+    </div>
+  );
+}
+
+/** The whole comparison, on `/compare`: every row, and what they add up to. */
 export function ComparisonBlock() {
   return (
     <>
@@ -67,63 +165,7 @@ export function ComparisonBlock() {
         </p>
       </div>
 
-      {/* Wide tables scroll inside themselves; the page must never scroll
-          sideways because of one. */}
-      <div
-        id="compare"
-        className="fl-anchor mt-8 overflow-x-auto rounded-2xl border border-[var(--fl-border)]"
-      >
-        <table className="fl-stack-table w-full border-collapse sm:min-w-[56rem] text-left text-[13.5px]">
-          <caption className="sr-only">
-            How ForkLeaf compares with Notion, OneNote, Obsidian and Evernote
-          </caption>
-          <thead>
-            <tr className="border-b border-[var(--fl-border)] bg-[var(--fl-elevated)]">
-              <th scope="col" className="w-48 px-4 py-3 font-semibold text-[var(--fl-muted)]">
-                <span className="text-[11px] uppercase tracking-[0.14em]">Question</span>
-              </th>
-              {APPS.map((app) => (
-                <th
-                  key={app}
-                  scope="col"
-                  className={`px-4 py-3 font-semibold ${
-                    app === "ForkLeaf" ? "text-[var(--fl-accent)]" : "text-[var(--fl-text)]"
-                  }`}
-                >
-                  {app}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {ROWS.map((row) => (
-              <tr key={row.criterion} className="border-b border-[var(--fl-border)] last:border-0">
-                <th scope="row" className="px-4 py-4 align-top font-medium text-[var(--fl-text)]">
-                  {row.criterion}
-                  {row.note && (
-                    <span className="mt-1 block text-[12px] font-normal leading-snug text-[var(--fl-muted)]">
-                      {row.note}
-                    </span>
-                  )}
-                </th>
-                {APPS.map((app) => (
-                  <td
-                    key={app}
-                    data-label={app}
-                    className={`px-4 py-4 align-top leading-relaxed ${
-                      app === "ForkLeaf"
-                        ? "bg-[var(--fl-accent-soft)] text-[var(--fl-text)]"
-                        : "text-[var(--fl-muted)]"
-                    }`}
-                  >
-                    {row.cells[app]}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ComparisonTable rows={ROWS} />
 
       {/* ── The argument the table is making ───────────────────────────── */}
       <div className="mt-16 grid gap-x-10 gap-y-8 sm:grid-cols-2">
@@ -152,17 +194,7 @@ export function ComparisonBlock() {
         is the window you happen to be reading it through.
       </p>
 
-      <p className="mt-6 text-[14.5px] text-[var(--fl-muted)]">
-        One at a time, with how to move across:{" "}
-        {COMPETITORS.map((competitor, index) => (
-          <React.Fragment key={competitor.slug}>
-            {index > 0 && " · "}
-            <Link href={`/compare/${competitor.slug}`} className="fl-link">
-              ForkLeaf vs {competitor.name}
-            </Link>
-          </React.Fragment>
-        ))}
-      </p>
+      <OneAtATime />
     </>
   );
 }

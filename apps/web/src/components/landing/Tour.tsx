@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { HeroVideo } from "./HeroVideo";
+import { Plant, type PlantName } from "./Plants";
 import { SectionLink } from "./SectionLink";
 import {
   ConflictArt,
@@ -23,19 +24,17 @@ import {
  * The page used to argue in a dozen unrelated feature cards, each with its own
  * paragraph, and a reader had no way to tell how they fitted together or how
  * much was left to read. It is one system now. An index right under the hero
- * names the four jobs, and each job is a chapter built the same way: a number,
- * a short title, one line, six capabilities with a few words each, and the
- * pictures that prove them. The same shape four times is what lets a reader
- * skim it.
+ * names the four jobs, and each job is a chapter made of the same parts: a
+ * short title, one line, the pictures that prove it, and six capabilities with
+ * a few words each. The pictures lie on a blue plate with a plant of the
+ * chapter's own, and the parts are arranged two ways, turn about, so four
+ * chapters read as a sequence rather than one block repeated.
  *
  * Every capability named here exists in the repository today. The complete
  * list is the toolkit section further down.
  *
- * The walkthrough opens it. It used to sit in the hero, under the button and
- * above the product preview, so the first screen offered two demonstrations
- * of the same thing and left the choice to the visitor. Here it is an answer
- * to the question the index has just posed — four jobs, pick one or scroll —
- * for the reader who would rather be shown all four than read them.
+ * The walkthrough sits beside the index, not in the hero, where it made the
+ * first screen offer two demonstrations of the same thing.
  */
 
 /** The ForkLeaf walkthrough, https://youtu.be/FG-poOJ7bHI. */
@@ -52,10 +51,9 @@ interface Panel {
 
 interface Chapter {
   id: string;
-  eyebrow: string;
   title: string;
   line: string;
-  icon: React.ReactNode;
+  plant: PlantName;
   items: { name: string; detail: string }[];
   panels: Panel[];
   docs: { href: string; label: string };
@@ -64,10 +62,9 @@ interface Chapter {
 const CHAPTERS: Chapter[] = [
   {
     id: "own",
-    eyebrow: "Own it",
     title: "Your notes are files in your repo",
     line: "Saved on this device first, then committed to GitHub under your name.",
-    icon: <RepoIcon />,
+    plant: "broad",
     items: [
       { name: "Local-first", detail: "Writes land offline and sync when you reconnect" },
       { name: "Clean commits", detail: "A burst of edits becomes one commit" },
@@ -85,10 +82,9 @@ const CHAPTERS: Chapter[] = [
   },
   {
     id: "write",
-    eyebrow: "Write and connect",
     title: "Write once, link everything",
     line: "Three editors over one Markdown file, and links that turn a folder into a knowledge base.",
-    icon: <LinkIcon />,
+    plant: "fern",
     items: [
       { name: "Three editors", detail: "Rich text, split or raw source, same file" },
       { name: "Wikilinks and backlinks", detail: "Each backlink quotes the line it is on" },
@@ -106,10 +102,9 @@ const CHAPTERS: Chapter[] = [
   },
   {
     id: "learn",
-    eyebrow: "Learn and check",
     title: "A notebook that tests you back",
     line: "Turn notes into memory, and catch what your notes do not support.",
-    icon: <SparkIcon />,
+    plant: "eucalyptus",
     items: [
       { name: "Flashcards in the note", detail: "Question :: Answer becomes a card" },
       { name: "Explain it back", detail: "Recall a hidden note, see what you missed" },
@@ -127,10 +122,9 @@ const CHAPTERS: Chapter[] = [
   },
   {
     id: "share",
-    eyebrow: "Capture and share",
     title: "Bring things in, send things out",
     line: "Clip the web, work with an AI assistant, and publish from your own repository.",
-    icon: <SendIcon />,
+    plant: "willow",
     items: [
       { name: "Web clipper", detail: "Pages, quotes and highlights to your inbox" },
       { name: "Voice and meetings", detail: "Decisions and to-dos pulled out" },
@@ -148,230 +142,175 @@ const CHAPTERS: Chapter[] = [
   },
 ];
 
-const pad = (n: number) => String(n).padStart(2, "0");
-
 export function Tour() {
   return (
     <>
       <TourIndex />
       {CHAPTERS.map((chapter, index) => (
-        <ChapterSection key={chapter.id} chapter={chapter} index={index} />
+        <ChapterSection key={chapter.id} chapter={chapter} split={index % 2 === 1} />
       ))}
     </>
   );
 }
 
-/** The four jobs side by side, each a jump to its chapter. */
+/** The four jobs, each a jump to its chapter, beside the walkthrough. */
 function TourIndex() {
   return (
     <section id="tour" className="fl-anchor mx-auto w-full max-w-6xl px-6 py-24">
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <div>
-          <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-[var(--fl-accent)]">
-            The tour
-          </p>
-          <h2 className="mt-3 font-serif text-[2.5rem] font-normal leading-[1] tracking-[-0.02em] text-[var(--fl-text)] sm:text-[3.25rem]">
-            One notebook. Four jobs.
-          </h2>
-        </div>
-        <p className="max-w-sm text-[16px] leading-relaxed text-[var(--fl-muted)]">
-          Watch the walkthrough, pick one to jump to it, or scroll through all four.
-        </p>
-      </div>
+      <h2 className="text-balance text-center font-serif text-[clamp(2.75rem,6.5vw,5rem)] font-normal leading-[0.96] tracking-[-0.025em] text-[var(--fl-text)]">
+        One notebook. Four jobs.
+      </h2>
 
-      <div className="mx-auto mt-12 max-w-4xl">
+      <div className="mt-14 grid items-center gap-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16">
         <HeroVideo videoId={TOUR_VIDEO_ID} title="ForkLeaf walkthrough" />
-      </div>
 
-      <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {CHAPTERS.map((chapter, index) => (
-          <li key={chapter.id} className="min-w-0">
-            <SectionLink
-              hash={`#${chapter.id}`}
-              className="fl-card group flex h-full flex-col p-6 transition-colors hover:border-[var(--fl-accent)]"
-            >
-              <span className="flex items-center justify-between">
-                <span className="font-mono text-[12px] font-semibold tracking-wider text-[var(--fl-accent)]">
-                  {pad(index + 1)}
-                </span>
-                <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[var(--fl-accent-soft)] text-[var(--fl-accent)]">
-                  {chapter.icon}
-                </span>
-              </span>
-              <span className="mt-8 block text-[13px] font-semibold uppercase tracking-[0.12em] text-[var(--fl-muted)]">
-                {chapter.eyebrow}
-              </span>
-              <span className="mt-2 block font-serif text-[1.625rem] leading-[1.1] tracking-[-0.015em] text-[var(--fl-text)]">
+        <ol className="border-t border-[var(--fl-border)]">
+          {CHAPTERS.map((chapter) => (
+            <li key={chapter.id} className="border-b border-[var(--fl-border)]">
+              <SectionLink
+                hash={`#${chapter.id}`}
+                className="group flex items-center justify-between gap-4 py-5 font-serif text-[1.6rem] leading-[1.1] tracking-[-0.015em] text-[var(--fl-text)] transition-colors hover:text-[var(--fl-accent)] sm:text-[1.8rem]"
+              >
                 {chapter.title}
-              </span>
-              <span className="mt-auto flex items-center justify-between pt-8 font-mono text-[12px] text-[var(--fl-muted)]">
-                {chapter.items.length} tools
                 <span
                   aria-hidden="true"
-                  className="transition-transform group-hover:translate-y-0.5 group-hover:text-[var(--fl-accent)]"
+                  className="font-sans text-[18px] text-[var(--fl-muted)] transition-transform group-hover:translate-y-1 group-hover:text-[var(--fl-accent)]"
                 >
                   ↓
                 </span>
-              </span>
-            </SectionLink>
-          </li>
-        ))}
-      </ol>
+              </SectionLink>
+            </li>
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }
 
-function ChapterSection({ chapter, index }: { chapter: Chapter; index: number }) {
-  // Alternate the side the pictures sit on, so four chapters of the same shape
-  // still read as a sequence rather than one block repeated.
-  const flipped = index % 2 === 1;
+function ChapterSection({ chapter, split }: { chapter: Chapter; split: boolean }) {
+  const title = (
+    <h2
+      id={`${chapter.id}-title`}
+      className="text-balance font-serif text-[clamp(2.4rem,5vw,3.75rem)] font-normal leading-[1] tracking-[-0.022em] text-[var(--fl-text)]"
+    >
+      {chapter.title}
+    </h2>
+  );
+  const line = (
+    <p className="max-w-md text-pretty text-[17px] leading-relaxed text-[var(--fl-muted)]">
+      {chapter.line}
+    </p>
+  );
+  const docs = (
+    <Link
+      href={chapter.docs.href}
+      className="mt-7 inline-flex items-center gap-1.5 text-[15px] font-medium text-[var(--fl-accent)] hover:underline"
+    >
+      {chapter.docs.label} →
+    </Link>
+  );
 
   return (
     <section
       id={chapter.id}
-      className="fl-anchor border-t border-[var(--fl-border)]"
+      className="fl-anchor mx-auto w-full max-w-6xl px-6 py-24"
       aria-labelledby={`${chapter.id}-title`}
     >
-      <div className="mx-auto w-full max-w-6xl px-6 py-24">
-        <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-14">
-          <div className={`min-w-0 ${flipped ? "lg:order-2" : ""}`}>
-            <p className="flex items-center gap-3 text-[13px] font-semibold uppercase tracking-[0.16em] text-[var(--fl-accent)]">
-              <span className="font-mono tracking-wider">
-                {pad(index + 1)} / {pad(CHAPTERS.length)}
-              </span>
-              <span aria-hidden="true" className="h-px w-8 bg-[var(--fl-border-strong)]" />
-              {chapter.eyebrow}
-            </p>
-            <h2
-              id={`${chapter.id}-title`}
-              className="mt-4 font-serif text-[2.5rem] font-normal leading-[1.02] tracking-[-0.02em] text-[var(--fl-text)] sm:text-[3rem]"
-            >
-              {chapter.title}
-            </h2>
-            <p className="mt-4 max-w-md text-[16.5px] leading-relaxed text-[var(--fl-muted)]">
-              {chapter.line}
-            </p>
-
-            <ul className="mt-8 divide-y divide-[var(--fl-border)] border-y border-[var(--fl-border)]">
-              {chapter.items.map((item) => (
-                <li key={item.name} className="flex items-start gap-3 py-3">
-                  <CheckIcon />
-                  <span className="min-w-0">
-                    <span className="block text-[15px] font-semibold text-[var(--fl-text)]">
-                      {item.name}
-                    </span>
-                    <span className="block text-[14px] text-[var(--fl-muted)]">{item.detail}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-
-            <Link
-              href={chapter.docs.href}
-              className="mt-6 inline-flex items-center gap-1.5 text-[14px] font-medium text-[var(--fl-accent)] hover:underline"
-            >
-              {chapter.docs.label} →
-            </Link>
+      {split ? (
+        <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+          <div className="min-w-0">
+            {title}
+            <div className="mt-5">{line}</div>
+            <Capabilities items={chapter.items} className="mt-8 sm:grid-cols-2" />
+            {docs}
           </div>
-
-          <div className={`grid min-w-0 gap-3 sm:grid-cols-2 ${flipped ? "lg:order-1" : ""}`}>
-            {chapter.panels.map((panel, i) =>
-              panel.bare ? (
-                <div key={i} className={`min-w-0 ${panel.wide ? "sm:col-span-2" : ""}`}>
-                  {panel.art}
-                </div>
-              ) : (
-                <figure
-                  key={i}
-                  className={`fl-card m-0 min-w-0 p-5 ${panel.wide ? "sm:col-span-2" : ""}`}
-                >
-                  {panel.label && (
-                    <figcaption className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
-                      {panel.label}
-                    </figcaption>
-                  )}
-                  {panel.art}
-                </figure>
-              ),
-            )}
-          </div>
+          <Plate chapter={chapter} split />
         </div>
-      </div>
+      ) : (
+        <>
+          <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end lg:gap-16">
+            <div className="max-w-2xl">{title}</div>
+            {line}
+          </div>
+          <Plate chapter={chapter} />
+          <Capabilities items={chapter.items} className="mt-10 sm:grid-cols-2 lg:grid-cols-3" />
+          {docs}
+        </>
+      )}
     </section>
   );
 }
 
-/* ── Icons ────────────────────────────────────────────────────────────────── */
-
-function Icon({ children }: { children: React.ReactNode }) {
+function Capabilities({ items, className }: { items: Chapter["items"]; className: string }) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      className="h-[18px] w-[18px]"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
+    <ul className={`grid gap-x-10 gap-y-6 ${className}`}>
+      {items.map((item) => (
+        <li key={item.name} className="min-w-0">
+          <span className="block text-[15.5px] font-semibold text-[var(--fl-text)]">
+            {item.name}
+          </span>
+          <span className="mt-0.5 block text-[14.5px] leading-snug text-[var(--fl-muted)]">
+            {item.detail}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * The chapter's pictures, laid on blue with its plant.
+ *
+ * Wide, the plant stands clear of the pictures on the right. Split, there is
+ * no room beside them, so it rises behind and shows above them.
+ */
+function Plate({ chapter, split = false }: { chapter: Chapter; split?: boolean }) {
+  // A whole window is tall enough to stand beside the two small pictures; a
+  // short panel would be mostly empty there, so it goes above them.
+  const tall = !split && chapter.panels.some((panel) => panel.bare);
+
+  return (
+    <div
+      className={`fl-plate relative overflow-hidden rounded-3xl p-4 sm:p-8 ${
+        split
+          ? "pt-36 sm:pt-52 xl:-mr-16"
+          : "mt-12 xl:-mx-16 pt-36 sm:pt-44 lg:p-12 lg:pr-[17.5rem]"
+      }`}
     >
-      {children}
-    </svg>
-  );
-}
+      <Plant
+        name={chapter.plant}
+        className={
+          split
+            ? "-top-4 left-1/2 h-[720px] w-[332px] -translate-x-1/2 rotate-[14deg]"
+            : "-top-4 left-1/2 h-[640px] w-[295px] -translate-x-1/2 rotate-[10deg] lg:left-auto lg:right-0 lg:top-6 lg:h-[max(640px,100%)] lg:w-auto lg:translate-x-0 lg:rotate-0"
+        }
+      />
 
-function RepoIcon() {
-  return (
-    <Icon>
-      <circle cx="6" cy="5" r="2.2" />
-      <circle cx="6" cy="19" r="2.2" />
-      <circle cx="18" cy="9" r="2.2" />
-      <path d="M6 7.2v9.6M18 11.2c0 4-6 3.6-11 6" />
-    </Icon>
-  );
-}
-
-function LinkIcon() {
-  return (
-    <Icon>
-      <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
-      <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
-    </Icon>
-  );
-}
-
-function SparkIcon() {
-  return (
-    <Icon>
-      <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18" />
-    </Icon>
-  );
-}
-
-function SendIcon() {
-  return (
-    <Icon>
-      <path d="M21 3 10 14" />
-      <path d="m21 3-7 18-4-7-7-4z" />
-    </Icon>
-  );
-}
-
-function CheckIcon() {
-  return (
-    <span
-      aria-hidden="true"
-      className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--fl-accent-soft)] text-[var(--fl-accent)]"
-    >
-      <svg
-        viewBox="0 0 16 16"
-        className="h-3 w-3"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
+      <div
+        className={`relative grid min-w-0 gap-3 sm:grid-cols-2 ${
+          tall ? "xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]" : ""
+        }`}
       >
-        <path d="m3.5 8.5 3 3 6-7" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </span>
+        {chapter.panels.map((panel, i) => {
+          const span = panel.wide
+            ? `sm:col-span-2 ${tall ? "xl:col-span-1 xl:row-span-2" : ""}`
+            : "";
+          return panel.bare ? (
+            <div key={i} className={`min-w-0 ${span}`}>
+              {panel.art}
+            </div>
+          ) : (
+            <figure key={i} className={`fl-card m-0 flex min-w-0 flex-col p-5 ${span}`}>
+              {panel.label && (
+                <figcaption className="mb-3 text-[13px] font-medium text-[var(--fl-muted)]">
+                  {panel.label}
+                </figcaption>
+              )}
+              <div className="my-auto min-w-0">{panel.art}</div>
+            </figure>
+          );
+        })}
+      </div>
+    </div>
   );
 }

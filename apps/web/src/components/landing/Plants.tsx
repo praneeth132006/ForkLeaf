@@ -1,5 +1,8 @@
+import React from "react";
+
 /**
- * The plants either side of the hero's headline.
+ * The plants on the home page: beside the hero and the closing call to action,
+ * and on the blue plates in between.
  *
  * They are the ForkLeaf mark at full size: a git history whose branches end in
  * leaves. They are coloured like a cyanotype, the blue print botanists made of
@@ -25,7 +28,15 @@ interface Stem {
   delay: number;
 }
 
-const BROAD: readonly Stem[] = [
+interface Species {
+  stems: readonly Stem[];
+  /** Width of a leaf as a share of its length. */
+  width: number;
+  /** Degrees between a leaf and its stem, at the root and lost by the tip. */
+  spread: readonly [number, number];
+}
+
+const BROAD_STEMS: readonly Stem[] = [
   {
     curve: [
       [250, 780],
@@ -64,7 +75,7 @@ const BROAD: readonly Stem[] = [
   },
 ];
 
-const FERN: readonly Stem[] = [
+const FERN_STEMS: readonly Stem[] = [
   {
     curve: [
       [120, 780],
@@ -91,6 +102,69 @@ const FERN: readonly Stem[] = [
   },
 ];
 
+const EUCALYPTUS_STEMS: readonly Stem[] = [
+  {
+    curve: [
+      [190, 780],
+      [210, 580],
+      [90, 380],
+      [190, 90],
+    ],
+    leaves: 17,
+    size: 76,
+    from: 0.16,
+    delay: 0,
+  },
+  {
+    curve: [
+      [186, 600],
+      [200, 500],
+      [320, 470],
+      [316, 300],
+    ],
+    leaves: 9,
+    size: 50,
+    from: 0.3,
+    delay: 0.4,
+  },
+];
+
+const WILLOW_STEMS: readonly Stem[] = [
+  {
+    curve: [
+      [170, 780],
+      [150, 540],
+      [270, 330],
+      [170, 80],
+    ],
+    leaves: 19,
+    size: 142,
+    from: 0.14,
+    delay: 0,
+  },
+  {
+    curve: [
+      [182, 560],
+      [160, 470],
+      [60, 440],
+      [40, 290],
+    ],
+    leaves: 10,
+    size: 92,
+    from: 0.3,
+    delay: 0.4,
+  },
+];
+
+const SPECIES = {
+  broad: { stems: BROAD_STEMS, width: 0.46, spread: [52, 14] },
+  fern: { stems: FERN_STEMS, width: 0.26, spread: [66, 22] },
+  eucalyptus: { stems: EUCALYPTUS_STEMS, width: 0.82, spread: [62, 16] },
+  willow: { stems: WILLOW_STEMS, width: 0.17, spread: [40, 12] },
+} satisfies Record<string, Species>;
+
+export type PlantName = keyof typeof SPECIES;
+
 const round = (value: number) => Math.round(value * 10) / 10;
 
 function pointAt([a, b, c, d]: Stem["curve"], t: number): { at: Point; angle: number } {
@@ -115,7 +189,7 @@ function leafPath(length: number, width: number): string {
   return `M0 0C${at(0.2, -0.62)} ${at(0.62, -0.6)} ${l} 0C${at(0.66, 0.44)} ${at(0.24, 0.6)} 0 0Z`;
 }
 
-function leavesOf(stem: Stem, slim: boolean) {
+function leavesOf(stem: Stem, { width, spread }: Species) {
   return Array.from({ length: stem.leaves }, (_, index) => {
     const last = index === stem.leaves - 1;
     const share = index / (stem.leaves - 1);
@@ -128,26 +202,35 @@ function leavesOf(stem: Stem, slim: boolean) {
 
     return {
       at,
-      turn: round(last ? angle : angle + side * (slim ? 66 - 22 * share : 52 - 14 * share)),
+      turn: round(last ? angle : angle + side * (spread[0] - spread[1] * share)),
       length,
-      width: length * (slim ? 0.26 : 0.46),
+      width: length * width,
       delay: stem.delay + 0.35 + t * 0.9,
     };
   });
 }
 
-function Plant({
-  stems,
-  slim = false,
-  className,
-}: {
-  stems: readonly Stem[];
-  slim?: boolean;
-  className: string;
-}) {
+/** Seconds from the first stem starting to the last leaf opening, roughly. */
+const GROWTH = 1.8;
+
+/** When a part starts: seconds on a clock, and 0 to 1 when scrolling drives it. */
+const starts = (delay: number) =>
+  ({
+    animationDelay: `${delay.toFixed(2)}s`,
+    "--at": Math.min(1, delay / GROWTH).toFixed(2),
+  }) as React.CSSProperties;
+
+export function Plant({ name, className }: { name: PlantName; className: string }) {
+  const species: Species = SPECIES[name];
+
   return (
-    <svg viewBox="0 0 360 780" fill="none" className={`absolute overflow-visible ${className}`}>
-      {stems.map((stem, index) => {
+    <svg
+      viewBox="0 0 360 780"
+      fill="none"
+      aria-hidden="true"
+      className={`pointer-events-none absolute overflow-visible ${className}`}
+    >
+      {species.stems.map((stem, index) => {
         const [a, b, c, d] = stem.curve;
         return (
           <g key={index}>
@@ -155,11 +238,11 @@ function Plant({
               d={`M${a.join(" ")}C${b.join(" ")} ${c.join(" ")} ${d.join(" ")}`}
               pathLength={1}
               className="fl-stem"
-              style={{ animationDelay: `${stem.delay}s` }}
+              style={starts(stem.delay)}
             />
-            {leavesOf(stem, slim).map((leaf, position) => (
+            {leavesOf(stem, species).map((leaf, position) => (
               <g key={position} transform={`translate(${leaf.at.join(" ")}) rotate(${leaf.turn})`}>
-                <g className="fl-leaf" style={{ animationDelay: `${leaf.delay.toFixed(2)}s` }}>
+                <g className="fl-leaf" style={starts(leaf.delay)}>
                   <path d={leafPath(leaf.length, leaf.width)} />
                   <path d={`M0 0H${round(leaf.length * 0.86)}`} className="fl-leaf-vein" />
                 </g>
@@ -181,8 +264,8 @@ export function HeroBranches() {
       aria-hidden="true"
       className="pointer-events-none absolute inset-x-0 top-0 hidden h-[860px] overflow-hidden md:block"
     >
-      <Plant stems={BROAD} className="right-[calc(50%+400px)] top-[40px] h-[780px] w-[360px]" />
-      <Plant stems={FERN} slim className="left-[calc(50%+400px)] top-[40px] h-[780px] w-[360px]" />
+      <Plant name="broad" className="right-[calc(50%+400px)] top-[40px] h-[780px] w-[360px]" />
+      <Plant name="fern" className="left-[calc(50%+400px)] top-[40px] h-[780px] w-[360px]" />
     </div>
   );
 }

@@ -1540,8 +1540,47 @@ summary.fl-callout-title {
   --fl-hero-wash: color-mix(in oklab, var(--fl-accent) 34%, var(--fl-bg));
 }
 
+/* The same print, developed: deep blue with the plants left pale. Mixed from
+   the accent, so a plate follows the colour the reader picked. */
+.fl-plate {
+  --fl-plate: color-mix(in oklab, var(--fl-accent) 80%, #04101f);
+  --fl-plate-text: #f6f9fc;
+  --fl-plate-muted: rgba(246, 249, 252, 0.8);
+  --fl-plate-line: rgba(246, 249, 252, 0.45);
+  --fl-plant: color-mix(in oklab, var(--fl-accent) 26%, #ffffff);
+  background: radial-gradient(
+    120% 90% at 50% 0%,
+    color-mix(in oklab, var(--fl-plate) 88%, var(--fl-plant)),
+    var(--fl-plate) 70%
+  );
+  view-timeline: --fl-plate block;
+}
+
+/* The dark theme's accent is a pale one, so it takes more night. */
+[data-theme="dark"] .fl-plate {
+  --fl-plate: color-mix(in oklab, var(--fl-accent) 20%, #04142b);
+}
+
+.fl-btn-on-plate {
+  background: var(--fl-plate-text);
+  color: #0b1a2b;
+}
+
+.fl-btn-on-plate:hover {
+  background: #ffffff;
+}
+
+.fl-btn-plate-ghost {
+  border: 1px solid var(--fl-plate-line);
+  color: var(--fl-plate-text);
+}
+
+.fl-btn-plate-ghost:hover {
+  border-color: var(--fl-plate-text);
+}
+
 .fl-stem {
-  stroke: var(--fl-accent);
+  stroke: var(--fl-plant, var(--fl-accent));
   stroke-width: 1.75;
   stroke-linecap: round;
   stroke-dasharray: 1;
@@ -1561,15 +1600,15 @@ summary.fl-callout-title {
 
 /* Translucent, so leaves that cross print darker, as they do on the paper. */
 .fl-leaf {
-  fill: color-mix(in srgb, var(--fl-accent) 26%, transparent);
-  stroke: color-mix(in srgb, var(--fl-accent) 62%, transparent);
+  fill: color-mix(in srgb, var(--fl-plant, var(--fl-accent)) 26%, transparent);
+  stroke: color-mix(in srgb, var(--fl-plant, var(--fl-accent)) 62%, transparent);
   stroke-width: 1;
   transform-origin: 0 0;
   animation: fl-leaf 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .fl-leaf-vein {
-  stroke: color-mix(in srgb, var(--fl-accent) 45%, transparent);
+  stroke: color-mix(in srgb, var(--fl-plant, var(--fl-accent)) 45%, transparent);
 }
 
 @keyframes fl-leaf {
@@ -1585,16 +1624,38 @@ summary.fl-callout-title {
 }
 
 .fl-commit {
-  fill: var(--fl-bg);
-  stroke: var(--fl-accent);
+  fill: var(--fl-plate, var(--fl-bg));
+  stroke: var(--fl-plant, var(--fl-accent));
   stroke-width: 1.75;
+}
+
+/* On a plate the plant grows as it is scrolled into view, and is fully grown
+   well before the plate reaches the middle of the screen. A browser without
+   scroll timelines plays it on load instead, and shows it grown. */
+@supports (animation-timeline: view()) {
+  .fl-plate .fl-stem,
+  .fl-plate .fl-leaf {
+    animation-timeline: --fl-plate;
+    animation-duration: auto;
+    animation-delay: 0s !important;
+  }
+
+  .fl-plate .fl-stem {
+    animation-range: cover calc(6% + var(--at) * 16%) cover calc(28% + var(--at) * 16%);
+  }
+
+  .fl-plate .fl-leaf {
+    animation-range: cover calc(6% + var(--at) * 26%) cover calc(16% + var(--at) * 26%);
+  }
 }
 
 /* Still, and all there from the first frame: the delays would otherwise make
    the leaves pop in one by one. */
 @media (prefers-reduced-motion: reduce) {
   .fl-stem,
-  .fl-leaf {
+  .fl-leaf,
+  .fl-plate .fl-stem,
+  .fl-plate .fl-leaf {
     animation: none;
   }
 }

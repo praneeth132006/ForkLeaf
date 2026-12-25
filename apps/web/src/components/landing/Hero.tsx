@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { GITHUB_SIGN_IN_URL } from "@/lib/constants";
 import { AppPreview } from "./AppPreview";
-import { HeroBranches } from "./HeroBranches";
+import { HeroBranches } from "./Plants";
 import { GitHubGlyph } from "./Nav";
 import { DesktopDownload } from "./DesktopDownload";
 import { SectionLink } from "./SectionLink";
