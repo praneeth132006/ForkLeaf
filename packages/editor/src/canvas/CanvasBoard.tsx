@@ -628,6 +628,24 @@ export function CanvasBoard({
         )
       : undefined;
   const notesByPath = new Map(notes.map((note) => [note.path, note]));
+  /** What a card is called, where it is named rather than drawn. */
+  const nameOf = (node: CanvasNode, length = 160) => {
+    if (node.type === "text") {
+      return node.text.replace(/\s+/g, " ").trim().slice(0, length) || "Empty card";
+    }
+    if (node.type === "file") {
+      const title = notesByPath.get(node.file)?.title;
+      return title ?? node.file.split("/").pop()?.replace(/\.md$/i, "") ?? node.file;
+    }
+    return node.type === "link" ? node.url : (node.label ?? "Group");
+  };
+  /** The one thing selected, which can be joined to another without dragging. */
+  const only = selected.size === 1 ? canvas.nodes.find((node) => selected.has(node.id)) : undefined;
+  const joined = new Set(
+    canvas.edges.flatMap((edge) =>
+      edge.fromNode === only?.id ? [edge.toNode] : edge.toNode === only?.id ? [edge.fromNode] : [],
+    ),
+  );
   const ordered = [
     ...canvas.nodes.filter((node) => node.type === "group"),
     ...canvas.nodes.filter((node) => node.type !== "group"),
@@ -926,16 +944,7 @@ export function CanvasBoard({
               const color = colorOf(node.color);
               const isGroup = node.type === "group";
               const note = node.type === "file" ? notesByPath.get(node.file) : undefined;
-              const label =
-                node.type === "text"
-                  ? node.text.replace(/\s+/g, " ").trim().slice(0, 160) || "Empty card"
-                  : node.type === "file"
-                    ? (note?.title ??
-                      node.file.split("/").pop()?.replace(/\.md$/i, "") ??
-                      node.file)
-                    : node.type === "link"
-                      ? node.url
-                      : (node.label ?? "Group");
+              const label = nameOf(node);
               return (
                 <div
                   key={node.id}
@@ -1168,6 +1177,26 @@ export function CanvasBoard({
                   <option value="objection">Objection</option>
                 </select>
               )}
+              {only && canvas.nodes.length > 1 && (
+                <select
+                  aria-label="Connect to"
+                  value=""
+                  onChange={(event) => {
+                    const to = event.target.value;
+                    if (to) change((board) => refreshArgument(connect(board, only.id, to)));
+                  }}
+                  className={`${button} max-w-40 bg-[var(--fl-surface)]`}
+                >
+                  <option value="">Connect to…</option>
+                  {canvas.nodes
+                    .filter((node) => node.id !== only.id && !joined.has(node.id))
+                    .map((node) => (
+                      <option key={node.id} value={node.id}>
+                        {nameOf(node, 60)}
+                      </option>
+                    ))}
+                </select>
+              )}
               {editable && (
                 <button type="button" onClick={() => setEditing(editable.id)} className={button}>
                   Edit
@@ -1189,7 +1218,7 @@ export function CanvasBoard({
             ⌘/Ctrl-scroll to zoom
             {readOnly
               ? ""
-              : " · double-click empty space for a card, or a card to write in it · drag a card’s dot onto another to connect · Delete removes · ⌘/Ctrl-Z undoes"}
+              : " · double-click empty space for a card, or a card to write in it · drag a card’s dot onto another, or choose Connect to…, to join them · Delete removes · ⌘/Ctrl-Z undoes"}
           </p>
         </details>
       )}

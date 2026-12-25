@@ -156,4 +156,20 @@ describe("CanvasDialog", () => {
     expect(await screen.findByLabelText("Card text")).toBeTruthy();
     expect(document.querySelectorAll("[data-node-id]")).toHaveLength(3);
   });
+
+  it("joins two cards without dragging", async () => {
+    const { props } = open();
+    const card = (await screen.findByText("First idea")).closest("[data-node-id]")!;
+    // Already joined to the only other card, so there is nothing to offer.
+    fireEvent.pointerDown(card);
+    fireEvent.pointerUp(card);
+    expect(screen.getByLabelText("Connect to").querySelectorAll("option")).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Add card" }));
+    fireEvent.change(screen.getByLabelText("Card text"), { target: { value: "Second idea" } });
+    fireEvent.blur(screen.getByLabelText("Card text"));
+    fireEvent.change(screen.getByLabelText("Connect to"), { target: { value: "a" } });
+    await waitFor(() => expect(props.save).toHaveBeenCalled(), { timeout: 2000 });
+    await waitFor(() => expect(lastSaved(props.save).edges).toHaveLength(2), { timeout: 2000 });
+  });
 });
