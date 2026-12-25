@@ -1,5 +1,6 @@
 "use client";
 
+import { markdownToCopy } from "@/lib/copy-markdown";
 import { useMemo, useState } from "react";
 import type { ExportFormat, Note, Workspace } from "@forkleaf/types";
 import {
@@ -11,7 +12,7 @@ import {
   toBodyHtml,
   toPlainText,
 } from "@forkleaf/exporter";
-import { deriveTitle, serializeDocument } from "@forkleaf/markdown-engine";
+import { deriveTitle } from "@forkleaf/markdown-engine";
 import { Dialog } from "./Dialog";
 import { remotePictures } from "@/lib/remote-pictures";
 import { exportImageResolver } from "@/lib/export-images";
@@ -255,12 +256,7 @@ export function ExportDialog({
         </button>
         <button
           type="button"
-          onClick={() =>
-            said(
-              "markdown",
-              navigator.clipboard.writeText(serializeDocument(note.content, note.frontmatter)),
-            )
-          }
+          onClick={() => said("markdown", navigator.clipboard.writeText(markdownToCopy(note)))}
           className="rounded-md border border-[var(--fl-border)] px-4 py-2 text-sm text-[var(--fl-text)] hover:bg-[var(--fl-elevated)]"
         >
           {copied === "markdown" ? "Copied" : "Copy as Markdown"}

@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Linked notes
+
+The side panel lists each note once, with how many times it links. “Copy as Markdown” leaves out the times you wrote it.
+
 ### New note shortcut
 
 ⌘⌥N (Ctrl Alt N) makes a note in every browser. Chrome keeps ⌘⇧N for a private window. If the bookmarklet cannot be copied, it is shown for you to copy.

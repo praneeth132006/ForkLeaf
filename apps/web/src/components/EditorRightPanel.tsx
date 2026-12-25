@@ -1,10 +1,11 @@
 "use client";
 
+import { markdownToCopy } from "@/lib/copy-markdown";
 import React, { useCallback, useMemo, useState } from "react";
 import type { Note, NoteFrontmatter, SyncMode, Workspace } from "@forkleaf/types";
 import type { LinkRef, RepoTarget } from "@forkleaf/markdown-engine";
 import { useSettled } from "@/hooks/useSettled";
-import { extractOutline, documentStats, serializeDocument } from "@forkleaf/markdown-engine";
+import { extractOutline, documentStats } from "@forkleaf/markdown-engine";
 import { exportNote, printToPdf, downloadResult } from "@forkleaf/exporter";
 import { exportImageResolver } from "@/lib/export-images";
 import { NoteFreshness, hasFreshnessToReport } from "@/components/NoteFreshness";
@@ -174,7 +175,8 @@ export function EditorRightPanel({
     // The frontmatter goes with it: what is copied is the file, not a view of
     // the file, which is what "Copy Markdown" has to mean in an app whose
     // whole premise is that the file is the real thing.
-    await navigator.clipboard.writeText(serializeDocument(note.content, note.frontmatter));
+    // Only the times it was written are left behind.
+    await navigator.clipboard.writeText(markdownToCopy(note));
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
   }, [note]);
@@ -669,8 +671,15 @@ export function EditorRightPanel({
  * see from the document, and are the only reason to look at this section.
  */
 function LinksSection({ note, links }: { note: Note; links: NoteLinks }) {
-  const outgoing = links.outgoing;
-  const backlinks = links.backlinks;
+  // One row a note, however many times it is linked.
+  const outgoing = links.outgoing.filter(
+    (ref, index, all) =>
+      all.findIndex((other) => (other.to ?? other.target) === (ref.to ?? ref.target)) === index,
+  );
+  const backlinks = links.backlinks.filter(
+    (ref, index, all) => all.findIndex((other) => other.from === ref.from) === index,
+  );
+  const timesFrom = (from: string) => links.backlinks.filter((ref) => ref.from === from).length;
 
   if (!links.ready) {
     return <p className="text-[12.5px] text-[var(--fl-muted)]">Reading your notes…</p>;
@@ -702,6 +711,9 @@ function LinksSection({ note, links }: { note: Note; links: NoteLinks }) {
                 >
                   <span className="block truncate text-[12.5px] text-[var(--fl-text)]">
                     {links.titleFor(ref.from)}
+                    {timesFrom(ref.from) > 1 && (
+                      <span className="text-[var(--fl-muted)]"> · {timesFrom(ref.from)} times</span>
+                    )}
                   </span>
                   {/* The line the link was written on. A backlink without its
                       sentence is a filename, which is rarely enough to know
