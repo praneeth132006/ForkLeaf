@@ -32,6 +32,8 @@ export interface PromptRequest {
   parent?: PromptParentChoice;
   /** Asks only for the folder: there is nothing to name. */
   parentOnly?: boolean;
+  /** A name and not a path: a slash is said to become a dash. */
+  nameOnly?: boolean;
   onConfirm: (value: string, parent: string) => void | Promise<void>;
   /** Called when the dialog is closed without confirming. */
   onCancel?: () => void;
@@ -160,6 +162,12 @@ export function PromptDialog({ request, onClose }: PromptDialogProps) {
                   {[parent, value.trim()].filter(Boolean).join("/")}
                 </strong>
                 , one folder per slash.
+              </span>
+            )}
+            {request.nameOnly && value.includes("/") && (
+              <span className="mt-1.5 block text-[12px] text-[var(--fl-muted)]">
+                A slash becomes a dash in a name. To put the note in a folder, use “Move to
+                folder…”.
               </span>
             )}
           </label>

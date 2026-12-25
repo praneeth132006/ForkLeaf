@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Names
+
+A title made only of emoji keeps them as its file name. Renaming with a slash says it becomes a dash.
+
 ### The / menu
 
 It keeps looking after a space, so /numbered list finds the numbered list. A sentence still closes it.

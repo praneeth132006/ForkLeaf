@@ -119,9 +119,17 @@ export function slugifyFilename(title: string): string {
     .replace(/-{2,}/g, "-")
     .replace(/^[-._]+|[-._]+$/g, "")
     .toLowerCase();
+  // A title of nothing but pictures keeps them; every current system can.
+  const pictures = cleaned
+    ? ""
+    : (
+        title.match(
+          /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0f]+/gu,
+        ) ?? []
+      ).join("-");
 
   // Whole, so a title with a dot in it does not lose what follows as an "extension".
-  return safeSegment(`${cleaned || "untitled"}.md`).slice(0, -3);
+  return safeSegment(`${cleaned || pictures || "untitled"}.md`).slice(0, -3);
 }
 
 /**

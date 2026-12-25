@@ -3094,6 +3094,7 @@ export function EditorWorkspace() {
 
       setPrompt({
         title: "Rename note",
+        nameOnly: true,
         label: "Name",
         initialValue: currentName,
         confirmLabel: "Rename",

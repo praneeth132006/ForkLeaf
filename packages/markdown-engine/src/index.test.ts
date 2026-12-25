@@ -187,6 +187,18 @@ describe("analysis", () => {
     const tags = extractTags("# Not a tag\n\nSee #project and #deep/nested here.", ["manual"]);
     expect(tags).toEqual(["deep/nested", "manual", "project"]);
   });
+
+  it("does not take tags from code", () => {
+    expect(extractTags("Use `#main` here #real\n\n```c\n #include <x>\n```\n", null)).toEqual([
+      "real",
+    ]);
+  });
+
+  it("keeps a name made of pictures", () => {
+    expect(slugifyFilename("🎉🎉")).toBe("🎉🎉");
+    expect(slugifyFilename("Party 🎉")).toBe("party");
+    expect(slugifyFilename("???")).toBe("untitled");
+  });
 });
 
 describe("rendering", () => {
