@@ -5,7 +5,7 @@ import { MemoryDatabase, TabChannel } from "@forkleaf/store";
 import type { Note, Workspace } from "@forkleaf/types";
 
 /** GitHub, answering only when a test says so. */
-const files = new Map<string, { resolve: (content: string) => void }>();
+const files = new Map<string, { resolve: (content: string, sha?: string) => void }>();
 let db: MemoryDatabase;
 
 vi.mock("@/lib/gateway", async (original) => {
@@ -18,7 +18,7 @@ vi.mock("@/lib/gateway", async (original) => {
     commit = async () => ({ sha: "c", blobShas: { "a.md": "sent" }, squashed: false });
     readFile = (_id: string, path: string) =>
       new Promise((done) => {
-        files.set(path, { resolve: (content) => done({ content, sha: `new-${path}` }) });
+        files.set(path, { resolve: (content, sha = `new-${path}`) => done({ content, sha }) });
       });
   }
   return {
@@ -72,9 +72,9 @@ async function start() {
   await waitFor(() => expect(view.result.current.treeFor).toBe(WS));
   return view.result;
 }
-const answer = async (path: string, content: string) => {
+const answer = async (path: string, content: string, sha?: string) => {
   await waitFor(() => expect(files.has(path)).toBe(true));
-  await act(async () => files.get(path)!.resolve(content));
+  await act(async () => files.get(path)!.resolve(content, sha));
 };
 
 describe("opening a note", () => {
@@ -192,6 +192,34 @@ describe("the same notebook in another tab", () => {
     tab.close();
   });
 
+  it("keeps up with two saves in quick succession, and makes no copy after", async () => {
+    await db.putNote(saved("a.md"));
+    const notebook = await start();
+    await act(() => notebook.current.openNote("a.md"));
+
+    // Both are read before either is on screen.
+    const answers = ["one", "one two"].map((content) => ({
+      ...saved("a.md"),
+      content,
+      dirty: true,
+    }));
+    await db.putNote(answers[1]!);
+    const read = vi.spyOn(db, "getNote");
+    for (const stored of answers) read.mockResolvedValueOnce(stored);
+    const tab = other();
+    await act(async () => {
+      for (const _ of answers) {
+        tab.post({ type: "notes-changed", workspaceId: WS, paths: ["a.md"] });
+      }
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    });
+    await waitFor(() => expect(notebook.current.note?.content).toBe("one two"));
+
+    await act(() => notebook.current.saveNote("one two three"));
+    expect(await db.listNotes(WS)).toHaveLength(1);
+    tab.close();
+  });
+
   it("closes a note that was deleted over there, so typing cannot bring it back", async () => {
     await db.putNote(saved("a.md"));
     const notebook = await start();
@@ -220,6 +248,57 @@ describe("the same notebook in another tab", () => {
     // Once is enough: the next keystroke makes no further copy.
     await act(() => notebook.current.saveNote("mine too"));
     expect(await db.listNotes(WS)).toHaveLength(2);
+  });
+});
+
+describe("coming back to the window while writing", () => {
+  const blankLine = (text: string) => `---\ntitle: A\n---\n\n${text}`;
+  const copies = async () => (await db.listNotes(WS)).filter((note) => note.path.includes("other"));
+
+  /** A note written here and sent, then a look for news with two notes open. */
+  const lookingForNews = async () => {
+    await db.putNote(saved("a.md"));
+    await db.putNote(saved("b.md"));
+    const notebook = await start();
+    await act(() => notebook.current.openNote("b.md"));
+    await answer("b.md", "saved b.md");
+    await act(() => notebook.current.openNote("a.md"));
+    await answer("a.md", "saved a.md");
+
+    await act(() => notebook.current.saveNote("# A\n"));
+    files.clear();
+    act(() => void notebook.current.syncNow());
+    await answer("a.md", "saved a.md");
+    await waitFor(() => expect(notebook.current.note?.dirty).toBe(false));
+
+    files.clear();
+    act(() => void window.dispatchEvent(new Event("focus")));
+    await waitFor(() => expect(files.size).toBe(2));
+    return notebook;
+  };
+
+  it("does not take its own note, read back from GitHub, for another tab's", async () => {
+    const notebook = await lookingForNews();
+    // One note has been answered for and the other has not when text is pasted.
+    await answer("a.md", blankLine("# A\n"), "sent");
+    await act(() => notebook.current.saveNote("# A\n\nPasted"));
+
+    expect(await copies()).toEqual([]);
+    expect(notebook.current.error).toBeNull();
+    expect((await db.getNote(`${WS}::a.md`))?.content).toBe("# A\n\nPasted");
+  });
+
+  it("asks which to keep when somebody really did change it on GitHub", async () => {
+    const notebook = await lookingForNews();
+    await answer("a.md", blankLine("# A\n\nTheirs\n"), "theirs");
+    await act(() => notebook.current.saveNote("# A\n\nMine"));
+
+    expect(await copies()).toEqual([]);
+    files.clear();
+    act(() => void notebook.current.syncNow());
+    await answer("a.md", blankLine("# A\n\nTheirs\n"), "theirs");
+    await waitFor(() => expect(notebook.current.sync.conflicts).toHaveLength(1));
+    expect((await db.getNote(`${WS}::a.md`))?.content).toBe("# A\n\nMine");
   });
 });
 

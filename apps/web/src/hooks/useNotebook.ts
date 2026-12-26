@@ -472,6 +472,8 @@ export function useNotebook(request: NotebookRequest = {}) {
   }, [state.unsaved.length, retryUnsaved]);
 
   // ── Other tabs ──────────────────────────────────────────────────────────
+  /** The text each note last received from another tab. */
+  const arrivedRef = useRef(new Map<string, string>());
   useEffect(
     () =>
       tabChannel().on((message) => {
@@ -486,10 +488,12 @@ export function useNotebook(request: NotebookRequest = {}) {
             const stored = await notes.cachedNote(shown.workspaceId, shown.path);
             // A save of our own is on its way and is newer than this answer.
             if (notes.isSaving(shown.id) || unsavedRef.current.has(shown.id)) continue;
+            const arrived = arrivedRef.current.get(shown.id);
+            if (stored) arrivedRef.current.set(shown.id, stored.content);
             setState((previous) => ({
               ...previous,
               ...(stored
-                ? { openNotes: withOtherTabCopy(previous.openNotes, shown, stored) }
+                ? { openNotes: withOtherTabCopy(previous.openNotes, shown, stored, arrived) }
                 : {
                     // Deleted or moved over there. Left open, the next key
                     // pressed here would bring the old file back.

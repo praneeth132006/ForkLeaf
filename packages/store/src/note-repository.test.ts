@@ -99,7 +99,7 @@ describe("openNote", () => {
       path: "a.md",
       content: "# A\n\nlocal\n",
       frontmatter: {},
-      baseSha: "sha-a.md",
+      baseSha: "sha-before",
       updatedAt: "2025-06-01T12:00:00.000Z",
       dirty: false,
     });
@@ -138,6 +138,15 @@ describe("openNote", () => {
 
     await notes.openNote(WS, "a.md");
     expect((await notes.cachedNote(WS, "a.md"))?.content).toContain("# A");
+  });
+
+  it("keeps the note as it was written when GitHub still has the same file", async () => {
+    const { db, notes } = repository({ "a.md": "---\ntitle: A\n---\n\n# A\n" });
+    const mine = { ...(await notes.openNote(WS, "a.md")), content: "# A\n" };
+    await db.putNote(mine);
+
+    expect((await notes.openNote(WS, "a.md")).content).toBe("# A\n");
+    expect(await db.getNote(mine.id)).toEqual(mine);
   });
 
   it("does not write over an edit made while GitHub was answering", async () => {

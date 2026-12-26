@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Note } from "@forkleaf/types";
-import { withFreshCopy, withRestoredTab, withTab } from "./open-notes";
+import { withFreshCopy, withOtherTabCopy, withRestoredTab, withTab } from "./open-notes";
 
 const note = (path: string, changes: Partial<Note> = {}): Note => ({
   id: `ws::${path}`,
@@ -59,5 +59,21 @@ describe("withRestoredTab", () => {
       "c",
       "new",
     ]);
+  });
+});
+
+describe("withOtherTabCopy", () => {
+  it("takes a second save that arrives before the first is on screen", () => {
+    const shown = note("a");
+    const first = { ...shown, content: "first" };
+    const second = { ...shown, content: "second" };
+    const open = withOtherTabCopy([shown], shown, first);
+    expect(withOtherTabCopy(open, shown, second, "first")).toEqual([second]);
+  });
+
+  it("leaves what was typed here since", () => {
+    const shown = note("a");
+    const open = [{ ...shown, content: "typed" }];
+    expect(withOtherTabCopy(open, shown, { ...shown, content: "theirs" }, "first")).toEqual(open);
   });
 });
