@@ -309,3 +309,37 @@ function hasLink(editor: Editor): boolean {
   });
   return found;
 }
+
+describe("pasting a table", () => {
+  /** The whole way in, as the browser would take it: HTML to note. */
+  async function pasteHtml(html: string): Promise<Editor> {
+    vi.stubGlobal("ClipboardEvent", class extends Event {});
+    const editor = await mount();
+    editor.view.pasteHTML(html);
+    vi.unstubAllGlobals();
+    return editor;
+  }
+
+  it.each([
+    [
+      "on its cells",
+      '<table><tbody><tr><th colwidth="120"><b>Test</b></th><th colwidth="149">Look for</th></tr><tr><td>Timing</td><td><code>bcrypt</code></td></tr></tbody></table>',
+    ],
+    [
+      "on its columns",
+      '<table><colgroup><col width="120"><col width="149"></colgroup><tbody><tr><th><b>Test</b></th><th>Look for</th></tr><tr><td>Timing</td><td><code>bcrypt</code></td></tr></tbody></table>',
+    ],
+  ])("ignores the widths the source put %s", async (_where, html) => {
+    const editor = await pasteHtml(html);
+
+    const widths: unknown[] = [];
+    editor.state.doc.descendants((node) => {
+      if ("colwidth" in node.attrs) widths.push(node.attrs.colwidth);
+    });
+    expect(widths).toEqual([null, null, null, null]);
+    expect(editor.view.dom.querySelector("table")!.style.width).toBe("");
+    // What is in the table is untouched.
+    expect(markdownOf(editor)).toContain("| **Test** | Look for |");
+    expect(markdownOf(editor)).toContain("| Timing | `bcrypt` |");
+  });
+});

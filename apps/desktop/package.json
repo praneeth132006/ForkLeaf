@@ -51,7 +51,7 @@
         "provider": "github",
         "owner": "praneeth132006",
         "repo": "ForkLeaf",
-        "releaseType": "release",
+        "releaseType": "draft",
         "tagNamePrefix": "desktop-v"
       }
     ],

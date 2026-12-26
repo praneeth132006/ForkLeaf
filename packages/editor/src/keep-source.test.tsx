@@ -216,3 +216,39 @@ describe("what Rich view writes for something new", () => {
     expect(note.editor.view.dom.querySelectorAll(".katex")).toHaveLength(2);
   });
 });
+
+describe("saving a table with bold in it", () => {
+  const edited = async (value: string) => {
+    let editor: Editor | null = null;
+    const onChange = vi.fn();
+    render(
+      <WysiwygEditor
+        value={value}
+        onChange={onChange}
+        onReady={(instance) => {
+          editor = instance;
+        }}
+      />,
+    );
+    await waitFor(() => expect(editor).not.toBeNull(), { timeout: 4000 });
+    // Typed at the end of the last cell, so every row is written again. What is
+    // reported first is what matters: a second writing reuses the rows.
+    let end = 0;
+    editor!.state.doc.descendants((node, at) => {
+      if (node.type.name === "tableCell") end = at + node.nodeSize - 2;
+    });
+    act(() => editor!.view.dispatch(editor!.state.tr.insertText("!", end)));
+    return onChange.mock.calls[0]?.[0] as string;
+  };
+
+  it.each([
+    ["a bold heading in each column", "| **What to Test in Caido** | **What to Look For** |"],
+    ["bold beside code", "| **Keep at** `1` (`Sequential`) | a **100–200 character** (`b`) word |"],
+    ["bold and italic side by side", "| **One***two* three | *four* and **five** |"],
+    ["both at once", "| ***Everything here*** | **Next cell over** |"],
+    ["struck out", "| ~~Not this one~~ | **But this one** |"],
+  ])("keeps every letter: %s", async (_what, row) => {
+    const table = (last: string) => `${row}\n| --- | --- |\n${row}\n| x | y${last} |`;
+    expect((await edited(table(""))).trim()).toBe(table("!"));
+  });
+});

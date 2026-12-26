@@ -9,6 +9,18 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Dashboard clicks take you there
+
+Choosing a notebook, folder or tag closes the repository list and brings its notes into view, wherever you were on the page. Choosing a repository to connect opens it straight away, without a second button.
+
+### Bold text in tables is saved whole
+
+Saving a table with bold text in it could drop a letter or two and leave stray asterisks, seen once the note was reopened. Every cell is now saved as it was written.
+
+### Pasted tables use the full width
+
+A table pasted from a chat, a web page or a spreadsheet no longer arrives squeezed into narrow columns until the note is reopened.
+
 ### An unfinished diagram leaves nothing behind
 
 Closing the diagram window without drawing anything no longer leaves an empty box in the note, even after choosing a type. One already in a note is now a single line that offers to draw it or remove it. A selected drawing has one outline, not two.

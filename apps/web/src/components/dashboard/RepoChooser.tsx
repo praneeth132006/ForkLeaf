@@ -128,9 +128,9 @@ function ExistingRepo({ onConnect }: { onConnect: RepoChooserProps["onConnect"] 
   const [repos, setRepos] = useState<RepoSummaryDto[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<RepoSummaryDto | null>(null);
   const [directory, setDirectory] = useState("");
-  const [busy, setBusy] = useState(false);
+  /** The repository being opened, by its full name. */
+  const [opening, setOpening] = useState<string | null>(null);
 
   useEffect(() => {
     listRepos().then(setRepos).catch(setError);
@@ -149,9 +149,12 @@ function ExistingRepo({ onConnect }: { onConnect: RepoChooserProps["onConnect"] 
     return matches.slice(0, 60);
   }, [repos, query]);
 
-  const connect = async () => {
-    if (!selected || busy) return;
-    setBusy(true);
+  // Choosing a repository opens it. Picking one here and pressing a button
+  // somewhere else looked like a click that had done nothing.
+  const open = async (selected: RepoSummaryDto) => {
+    if (opening) return;
+    setOpening(selected.fullName);
+    setError(null);
 
     const repo = {
       owner: selected.owner,
@@ -172,7 +175,7 @@ function ExistingRepo({ onConnect }: { onConnect: RepoChooserProps["onConnect"] 
       });
     } catch (err) {
       setError(err);
-      setBusy(false);
+      setOpening(null);
     }
   };
 
@@ -200,13 +203,14 @@ function ExistingRepo({ onConnect }: { onConnect: RepoChooserProps["onConnect"] 
 
             <ul className="max-h-80 space-y-0.5 overflow-y-auto rounded-lg border border-[var(--fl-border)] p-1">
               {results.map((repo) => {
-                const active = selected?.fullName === repo.fullName;
+                const active = opening === repo.fullName;
                 return (
                   <li key={repo.fullName}>
                     <button
                       type="button"
-                      aria-pressed={active}
-                      onClick={() => setSelected(repo)}
+                      aria-busy={active}
+                      disabled={opening !== null}
+                      onClick={() => void open(repo)}
                       className={`flex w-full items-start gap-3 rounded-md px-3 py-2 text-left transition ${
                         active
                           ? "bg-[var(--fl-accent-soft)] ring-1 ring-[var(--fl-accent)]"
@@ -218,7 +222,9 @@ function ExistingRepo({ onConnect }: { onConnect: RepoChooserProps["onConnect"] 
                           {repo.fullName}
                         </span>
                         <span className="block truncate text-xs text-[var(--fl-muted)]">
-                          {repo.description ?? `Default branch: ${repo.defaultBranch}`}
+                          {active
+                            ? "Opening…"
+                            : (repo.description ?? `Default branch: ${repo.defaultBranch}`)}
                         </span>
                       </span>
                       {repo.private && (
@@ -239,7 +245,9 @@ function ExistingRepo({ onConnect }: { onConnect: RepoChooserProps["onConnect"] 
             </ul>
           </div>
 
-          <div className="flex flex-col gap-3">
+          {/* First on a phone, where it would otherwise be under the list and
+              found only after a tap had already opened the repository. */}
+          <div className="order-first lg:order-none">
             <label className="block">
               <span className="mb-1 block text-xs font-medium text-[var(--fl-muted)]">
                 Folder (optional)
@@ -251,19 +259,10 @@ function ExistingRepo({ onConnect }: { onConnect: RepoChooserProps["onConnect"] 
                 className="fl-input w-full"
               />
               <span className="mt-1.5 block text-xs leading-relaxed text-[var(--fl-muted)]">
-                Leave empty to use the whole repository. Set it to <code>docs</code> to edit only
-                that folder.
+                Leave empty to open the whole repository. To open only one folder, such as{" "}
+                <code>docs</code>, type it here before you choose.
               </span>
             </label>
-
-            <button
-              type="button"
-              disabled={!selected || busy}
-              onClick={connect}
-              className="fl-btn fl-btn-primary w-full justify-center !py-2.5 disabled:opacity-40"
-            >
-              {busy ? "Connecting…" : selected ? `Connect ${selected.name}` : "Pick a repository"}
-            </button>
           </div>
         </div>
       )}

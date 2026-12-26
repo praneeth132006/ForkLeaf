@@ -122,6 +122,8 @@ export const SmartPaste = Extension.create<{
             return false;
           },
 
+          transformPastedHTML: (html) => withoutColumnWidths(html),
+
           // Code that arrives as part of something larger — an article, a chat
           // reply, markdown with a bare ``` fence — in a block with no label.
           transformPasted: (slice) =>
@@ -139,6 +141,21 @@ const headed = (view: EditorView, above: string) =>
 /** The clipboard's HTML, read as a document rather than as a string. */
 function parseHtml(html: string): Document {
   return new DOMParser().parseFromString(html, "text/html");
+}
+
+/**
+ * A pasted table without the column widths of the page it came from.
+ *
+ * Those are measured for a chat reply or a spreadsheet, so the table arrived
+ * squeezed into a strip of the note. Markdown has nowhere to keep them, and
+ * the same table was full width as soon as the note was opened again.
+ */
+function withoutColumnWidths(html: string): string {
+  if (!/<table/i.test(html) || !/colwidth|<col[\s>]/i.test(html)) return html;
+  const doc = parseHtml(html);
+  doc.querySelectorAll("colgroup, col").forEach((column) => column.remove());
+  doc.querySelectorAll("[colwidth]").forEach((cell) => cell.removeAttribute("colwidth"));
+  return doc.body.innerHTML;
 }
 
 /** The language the source says it is, when it marked the code up as such. */
