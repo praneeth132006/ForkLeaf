@@ -38,16 +38,16 @@ export function NoteList({
   }
 
   return (
-    <ul className="divide-y divide-[var(--fl-border)] overflow-hidden rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)]">
+    <ul className="divide-y divide-[var(--fl-border)] border-y border-[var(--fl-border)]">
       {entries.map((entry) => (
         <li key={entry.id}>
           <Link
             href={editorHref(entry)}
-            className="group flex items-start gap-4 px-4 py-3.5 transition-colors hover:bg-[var(--fl-elevated)] sm:px-5"
+            className="group flex items-start gap-6 py-4 focus-visible:relative"
           >
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-center gap-2">
-                <span className="truncate text-[15px] font-medium text-[var(--fl-text)]">
+                <span className="truncate text-[15.5px] font-medium text-[var(--fl-text)] transition-colors group-hover:text-[var(--fl-accent)]">
                   {entry.title}
                 </span>
                 {entry.dirty && (
@@ -69,14 +69,18 @@ export function NoteList({
                 <Snippet snippet={snippets.get(entry.id)!} className="mt-0.5 line-clamp-2" />
               ) : (
                 entry.excerpt && (
-                  <span className="mt-0.5 block truncate text-[13px] text-[var(--fl-muted)]">
+                  <span className="mt-1 block truncate text-[13.5px] text-[var(--fl-muted)]">
                     {entry.excerpt}
                   </span>
                 )
               )}
 
               <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--fl-muted)]">
-                <span className="font-mono text-[11.5px]">{entry.path}</span>
+                {entry.folder && (
+                  <span className="min-w-0 truncate" title={entry.path}>
+                    {entry.folder.split("/").join(" / ")}
+                  </span>
+                )}
                 {entry.tags.slice(0, 4).map((tag) => (
                   <span key={tag} className="text-[var(--fl-accent)]">
                     #{tag}
@@ -89,7 +93,7 @@ export function NoteList({
               <span>
                 {entry.indexed ? `${entry.words.toLocaleString()} words` : "not read yet"}
               </span>
-              <span>{formatWhen(entry.updatedAt)}</span>
+              {entry.updatedAt && <span>{formatWhen(entry.updatedAt)}</span>}
             </span>
           </Link>
         </li>
@@ -123,7 +127,7 @@ export function Snippet({ snippet, className }: { snippet: SearchSnippet; classN
   if (cursor < snippet.text.length) parts.push(snippet.text.slice(cursor));
 
   return (
-    <span className={`block text-[13px] leading-relaxed text-[var(--fl-muted)] ${className ?? ""}`}>
+    <span className={`text-[13px] leading-relaxed text-[var(--fl-muted)] ${className ?? ""}`}>
       {parts}
     </span>
   );

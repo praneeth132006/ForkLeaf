@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GITHUB_PUBLIC_SIGN_IN_URL } from "@/lib/constants";
 
 const POINTS = [
   {
@@ -98,9 +99,13 @@ export function Ownership() {
           </dl>
 
           <div className="mt-6 flex flex-wrap gap-2">
-            <Link href="/sign-in" className="fl-btn fl-btn-ghost !py-2 !text-[13.5px]">
+            <a
+              href={GITHUB_PUBLIC_SIGN_IN_URL}
+              data-place="ownership_public"
+              className="fl-btn fl-btn-ghost !py-2 !text-[13.5px]"
+            >
               Grant public repositories only
-            </Link>
+            </a>
             <Link href="/editor" className="fl-btn fl-btn-ghost !py-2 !text-[13.5px]">
               Try it without an account
             </Link>

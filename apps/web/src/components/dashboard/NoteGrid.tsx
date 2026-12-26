@@ -38,10 +38,10 @@ export function NoteGrid({
         <Link
           key={entry.id}
           href={editorHref(entry)}
-          className="flex flex-col rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-4 transition hover:border-[var(--fl-border-strong)] hover:shadow-[var(--fl-shadow)]"
+          className="flex flex-col rounded-2xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-5 transition-colors hover:border-[var(--fl-accent)]"
         >
           <span className="flex flex-wrap items-center gap-1.5">
-            <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium text-[var(--fl-text)]">
+            <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-[var(--fl-text)]">
               {entry.title}
             </span>
             {entry.dirty && (
@@ -54,26 +54,29 @@ export function NoteGrid({
           {snippets?.get(entry.id) ? (
             <Snippet
               snippet={snippets.get(entry.id)!}
-              className="mt-1 line-clamp-3 min-h-[3.4em] !text-[12.5px]"
+              className="mt-1.5 line-clamp-3 !text-[13px]"
             />
           ) : (
-            <span className="mt-1 line-clamp-3 min-h-[3.4em] text-[12.5px] leading-relaxed text-[var(--fl-muted)]">
+            <span className="mt-1.5 line-clamp-3 text-[13px] leading-relaxed text-[var(--fl-muted)]">
               {entry.excerpt || (entry.indexed ? "No text yet." : "Not read yet.")}
             </span>
           )}
 
-          <span className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-[var(--fl-muted)]">
-            {entry.folder && <span className="font-mono">{entry.folder}/</span>}
-            {entry.tags.slice(0, 3).map((tag) => (
-              <span key={tag} className="text-[var(--fl-accent)]">
+          <span className="mt-auto flex items-center gap-x-2 overflow-hidden pt-4 text-[12.5px] text-[var(--fl-muted)]">
+            {entry.folder && (
+              <span className="min-w-0 truncate" title={entry.folder}>
+                {entry.folder.split("/").pop()}
+              </span>
+            )}
+            {entry.tags.slice(0, 2).map((tag) => (
+              <span key={tag} className="shrink-0 text-[var(--fl-accent)]">
                 #{tag}
               </span>
             ))}
           </span>
-
-          <span className="mt-2 flex items-center justify-between border-t border-[var(--fl-border)] pt-2 text-[11.5px] text-[var(--fl-muted)]">
+          <span className="mt-0.5 flex items-center justify-between gap-2 text-[12.5px] text-[var(--fl-muted)]">
             <span>{entry.indexed ? `${entry.words.toLocaleString()} words` : "not read yet"}</span>
-            <span>{formatWhen(entry.updatedAt)}</span>
+            {entry.updatedAt && <span>{formatWhen(entry.updatedAt)}</span>}
           </span>
         </Link>
       ))}

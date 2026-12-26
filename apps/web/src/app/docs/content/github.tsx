@@ -75,16 +75,17 @@ export function SigningIn() {
         </strong>{" "}
         It is the narrowest classic OAuth scope GitHub offers that still allows writing to a private
         repository — there is no &ldquo;only this one repo&rdquo; classic scope. If that is too much
-        for your account, <A href="/sign-in">sign in with public-repository access only</A> — or use
-        ForkLeaf with no account at all, on this device.
+        for your account,{" "}
+        <A href="/api/auth/github?access=public">sign in with public-repository access only</A> — or
+        use ForkLeaf with no account at all, on this device.
       </Note>
       <P>
-        You are not made to take the wide one. Under the <strong>Continue with GitHub</strong>{" "}
-        button, <A href="/sign-in">the sign-in page</A> offers{" "}
-        <strong>Public repositories only</strong>, which asks for <Code>public_repo</Code> instead —
-        with it, ForkLeaf cannot open a private repository at all, because GitHub refuses the token
-        rather than because we decline to try. Pick it if your notes are going to be public; you can
-        sign in again with the wider permission whenever that changes, and nothing has to be redone.
+        You are not made to take the wide one. You can{" "}
+        <A href="/api/auth/github?access=public">sign in for public repositories only</A>, which
+        asks for <Code>public_repo</Code> instead — with it, ForkLeaf cannot open a private
+        repository at all, because GitHub refuses the token rather than because we decline to try.
+        Pick it if your notes are going to be public; you can sign in again with the wider
+        permission whenever that changes, and nothing has to be redone.
       </P>
       <P>
         Whichever you choose, ForkLeaf reads and writes exactly one repository — the one you connect

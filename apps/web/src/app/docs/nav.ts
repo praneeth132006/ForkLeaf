@@ -328,6 +328,18 @@ export function findDocPage(slug: string): DocPage | undefined {
   return ALL_DOC_PAGES.find((page) => page.slug === slug);
 }
 
+/** The sections cut down to the pages that have every word typed. */
+export function findDocPages(query: string): DocSection[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return DOC_SECTIONS.map((section) => ({
+    ...section,
+    pages: section.pages.filter((page) => {
+      const text = `${page.title} ${page.summary}`.toLowerCase();
+      return words.every((word) => text.includes(word));
+    }),
+  })).filter((section) => section.pages.length > 0);
+}
+
 /** Previous and next in reading order, for the footer links. */
 export function docNeighbours(slug: string): { previous?: DocPage; next?: DocPage } {
   const index = ALL_DOC_PAGES.findIndex((page) => page.slug === slug);

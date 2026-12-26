@@ -40,9 +40,11 @@ describe("FeatureCatalog", () => {
   });
 
   it("shows only what is new when asked", () => {
-    render(<FeatureCatalog />);
-    fireEvent.click(screen.getByRole("button", { name: "New" }));
+    const { container } = render(<FeatureCatalog />);
+    fireEvent.click(screen.getByText("New", { selector: "button" }));
     const fresh = allFeatures().filter((feature) => feature.tags?.includes("new"));
-    expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(fresh.length);
+    // Not by role: working out the role of every element on a list this long
+    // takes seconds on a busy machine, and the test timed out.
+    expect(container.querySelectorAll("h3")).toHaveLength(fresh.length);
   });
 });

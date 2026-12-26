@@ -2,8 +2,17 @@
 
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
-import { allFolderPaths, buildNoteTree, type IndexEntry, type NoteFolder } from "@/lib/library";
+import {
+  allFolderPaths,
+  buildNoteTree,
+  folderTrail,
+  type IndexEntry,
+  type NoteFolder,
+} from "@/lib/library";
 import { formatWhen } from "./NoteList";
+
+/** The most notes that are shown without being asked for. */
+const SMALL = 30;
 
 /**
  * The note index as the repository is actually laid out.
@@ -19,16 +28,19 @@ export function NoteTree({
   emptyMessage,
   /** Set while a search is running: every branch opens so matches are visible. */
   expandAll = false,
+  within = null,
 }: {
   entries: IndexEntry[];
   editorHref: (entry: IndexEntry) => string;
   emptyMessage: string;
   expandAll?: boolean;
+  /** The folder being looked at, opened along with everything above it. */
+  within?: string | null;
 }) {
   const root = useMemo(() => buildNoteTree(entries), [entries]);
 
-  // Top-level folders start open, deeper ones closed: enough to show the shape
-  // of the repository without unrolling a hundred rows on arrival.
+  // A small notebook starts with its top folders open. A large one starts shut:
+  // its shape is the list of folders, and that has to fit on a screen.
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
 
   const toggle = useCallback((path: string) => {
@@ -42,8 +54,11 @@ export function NoteTree({
 
   const openByDefault = useMemo(() => {
     if (expandAll) return new Set(allFolderPaths(root));
-    return new Set(root.folders.map((folder) => folder.path));
-  }, [root, expandAll]);
+    return new Set([
+      ...(entries.length <= SMALL ? root.folders.map((folder) => folder.path) : []),
+      ...folderTrail(within).map((step) => step.path),
+    ]);
+  }, [root, entries.length, expandAll, within]);
 
   if (entries.length === 0) {
     return (
@@ -54,7 +69,7 @@ export function NoteTree({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] py-1">
+    <div className="border-t border-[var(--fl-border)] pt-3">
       <Branch
         node={root}
         depth={0}
@@ -83,7 +98,7 @@ function Branch({
   editorHref: (entry: IndexEntry) => string;
 }) {
   return (
-    <ul className={depth === 0 ? "" : "border-l border-[var(--fl-border)]"}>
+    <ul className={depth === 0 ? "" : "fl-twigs ml-[7px] [--fl-stem:0.5rem]"}>
       {node.folders.map((folder) => {
         // The set holds what the reader has *changed*, so a folder open by
         // default is closed once its path is in there, and vice versa.
@@ -99,17 +114,8 @@ function Branch({
               // The visible label is the folder's own name, which on its own
               // does not say what the button does.
               aria-label={`${open ? "Collapse" : "Expand"} ${folder.path}`}
-              className="flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-[var(--fl-elevated)]"
-              style={{ paddingLeft: `${12 + depth * 14}px` }}
+              className="flex h-8 w-full items-center gap-2 rounded-lg pr-2 text-left transition-colors hover:bg-[var(--fl-elevated)]"
             >
-              <span
-                aria-hidden
-                className={`text-[11px] text-[var(--fl-muted)] transition-transform ${
-                  open ? "rotate-90" : ""
-                }`}
-              >
-                ▶
-              </span>
               <FolderGlyph open={open} />
               <span className="truncate text-[13.5px] font-medium text-[var(--fl-text)]">
                 {folder.name}
@@ -137,8 +143,7 @@ function Branch({
         <li key={entry.id}>
           <Link
             href={editorHref(entry)}
-            className="flex items-center gap-2 px-3 py-1.5 transition-colors hover:bg-[var(--fl-elevated)]"
-            style={{ paddingLeft: `${26 + depth * 14}px` }}
+            className="flex h-8 items-center gap-2 rounded-lg pr-2 transition-colors hover:bg-[var(--fl-elevated)]"
           >
             <NoteGlyph />
             <span className="min-w-0 flex-1 truncate text-[13.5px] text-[var(--fl-text)]">
@@ -163,7 +168,7 @@ function Branch({
               {entry.indexed ? `${entry.words.toLocaleString()} words` : "not read yet"}
             </span>
             <span className="hidden w-24 shrink-0 text-right text-[11.5px] text-[var(--fl-muted)] md:inline">
-              {formatWhen(entry.updatedAt)}
+              {entry.updatedAt && formatWhen(entry.updatedAt)}
             </span>
           </Link>
         </li>
@@ -184,26 +189,26 @@ function FolderGlyph({ open }: { open: boolean }) {
       strokeLinejoin="round"
     >
       {open ? (
-        <path d="M1.75 12.75V4.25a1 1 0 0 1 1-1h3l1.5 1.5h5a1 1 0 0 1 1 1v1.5M1.75 12.75h11l1.5-5.5h-11z" />
+        <path
+          className="fl-tint"
+          d="M1.75 12.75V4.25a1 1 0 0 1 1-1h3l1.5 1.5h5a1 1 0 0 1 1 1v1.5M1.75 12.75h11l1.5-5.5h-11z"
+        />
       ) : (
-        <path d="M1.75 4.25a1 1 0 0 1 1-1h3l1.5 1.5h5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9.5a1 1 0 0 1-1-1z" />
+        <path
+          className="fl-tint"
+          d="M1.75 4.25a1 1 0 0 1 1-1h3l1.5 1.5h5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9.5a1 1 0 0 1-1-1z"
+        />
       )}
     </svg>
   );
 }
 
+/** A commit at the end of its branch, as in the rail. */
 function NoteGlyph() {
   return (
-    <svg
-      viewBox="0 0 16 16"
+    <span
       aria-hidden="true"
-      className="h-4 w-4 shrink-0 text-[var(--fl-muted)]"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinejoin="round"
-    >
-      <path d="M3.75 1.75h5l3.5 3.5v9h-8.5zM8.75 1.75v3.5h3.5M5.5 8.5h5M5.5 11h3" />
-    </svg>
+      className="mx-1 h-2 w-2 shrink-0 rounded-full border-[1.5px] border-[var(--fl-border-strong)]"
+    />
   );
 }
