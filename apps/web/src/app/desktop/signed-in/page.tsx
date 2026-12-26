@@ -12,22 +12,24 @@ export default async function DesktopSignedInPage() {
 
   return (
     <SiteShell>
-      <div className="mx-auto max-w-md px-6 py-24 text-center">
+      <div className="mx-auto max-w-xl px-6 py-24 text-center">
         <ForkLeafMark className="mx-auto h-10 w-10" />
         {code ? (
           <>
-            <h1 className="mt-5 text-[26px] font-semibold tracking-tight">You are signed in</h1>
-            <p className="mb-6 mt-2 text-[15px] leading-relaxed text-[var(--fl-muted)]">
+            <h1 className="mt-6 text-balance text-[2.5rem] font-medium leading-[1.05] tracking-[-0.04em]">
+              You are signed in
+            </h1>
+            <p className="mb-8 mt-4 text-[17px] leading-relaxed text-[var(--fl-muted)]">
               Your browser may ask whether to open ForkLeaf. After that, you can close this page.
             </p>
             <OpenDesktopApp href={`forkleaf://signed-in?code=${encodeURIComponent(code)}`} />
           </>
         ) : (
           <>
-            <h1 className="mt-5 text-[26px] font-semibold tracking-tight">
+            <h1 className="mt-6 text-balance text-[2.5rem] font-medium leading-[1.05] tracking-[-0.04em]">
               This sign-in has expired
             </h1>
-            <p className="mb-6 mt-2 text-[15px] leading-relaxed text-[var(--fl-muted)]">
+            <p className="mb-8 mt-4 text-[17px] leading-relaxed text-[var(--fl-muted)]">
               Go back to the ForkLeaf app and choose Continue with GitHub again.
             </p>
             <Link href="/editor" className="fl-btn fl-btn-ghost">

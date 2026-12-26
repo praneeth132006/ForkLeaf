@@ -250,7 +250,7 @@ function HandsFreeNodeView({ editor, extension, selected }: NodeViewProps) {
         }`}
       >
         <div
-          className="flex items-center gap-2 border-b border-[var(--fl-border)] px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--fl-muted)]"
+          className="flex items-center gap-2 border-b border-[var(--fl-border)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--fl-muted)]"
           data-drag-handle
         >
           <span>Hands-free review</span>

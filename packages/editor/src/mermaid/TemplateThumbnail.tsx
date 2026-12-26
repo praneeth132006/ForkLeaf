@@ -10,11 +10,11 @@ import React from "react";
  */
 export function TemplateThumbnail({ kind }: { kind: string }) {
   return (
-    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--fl-border)] bg-[var(--fl-bg)] transition-colors group-hover:border-[var(--fl-accent)]">
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center">
       <svg
         viewBox="0 0 32 32"
         aria-hidden="true"
-        className="h-6 w-6 text-[var(--fl-muted)] transition-colors group-hover:text-[var(--fl-accent)]"
+        className="fl-pick-art h-8 w-8 text-[var(--fl-text)] transition-colors group-hover:text-[var(--fl-accent)]"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.6"

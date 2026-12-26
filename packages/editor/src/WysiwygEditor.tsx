@@ -1083,7 +1083,7 @@ function HighlightPicker({ editor }: { editor: Editor }) {
 // ─── Slash menu ─────────────────────────────────────────────────────────────
 
 /** Where the menu sits: under the line being typed, or over it near the bottom of the window. */
-const MENU_WIDTH = 320;
+const MENU_WIDTH = 360;
 const MENU_HEIGHT = 380;
 const MENU_GAP = 8;
 
@@ -1097,7 +1097,8 @@ const MENU_GAP = 8;
  * there is not, and kept inside the window sideways.
  */
 function placeMenu(caret: { left: number; top: number; bottom: number }): MenuPlace {
-  const left = Math.max(MENU_GAP, Math.min(caret.left, window.innerWidth - MENU_WIDTH - MENU_GAP));
+  const width = Math.min(MENU_WIDTH, window.innerWidth - MENU_GAP * 2);
+  const left = Math.max(MENU_GAP, Math.min(caret.left, window.innerWidth - width - MENU_GAP));
   const roomBelow = window.innerHeight - caret.bottom;
   if (roomBelow < MENU_HEIGHT + MENU_GAP * 2 && caret.top > roomBelow) {
     return { left, bottom: window.innerHeight - caret.top + MENU_GAP };
@@ -1270,20 +1271,6 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
     ...(place.top !== undefined ? { top: place.top } : { bottom: place.bottom }),
   };
 
-  // What is being typed, repeated at the top of the menu, so the query is in
-  // view even when the menu sits over the line.
-  const typing = (
-    <div className="flex items-center justify-between gap-2 border-b border-[var(--fl-border)] px-3 py-1.5 text-[11.5px] text-[var(--fl-muted)]">
-      <span>
-        Typing{" "}
-        <kbd className="rounded border border-[var(--fl-border)] bg-[var(--fl-bg)] px-1 font-mono text-[11px] text-[var(--fl-text)]">
-          /{state.query}
-        </kbd>
-      </span>
-      <span>↑↓ Enter · Esc</span>
-    </div>
-  );
-
   const announcement = (
     <span role="status" className="sr-only">
       {highlighted
@@ -1300,10 +1287,9 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
   if (commands.length === 0) {
     return (
       <div
-        className="fixed z-50 w-80 rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] shadow-[var(--fl-shadow-lg)]"
+        className="fixed z-50 w-[360px] max-w-[calc(100vw-1rem)] rounded-2xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-1.5 shadow-[var(--fl-shadow-lg)]"
         style={style}
       >
-        {typing}
         {announcement}
         <div className="px-3 py-2.5">
           <p className="text-[13px] text-[var(--fl-text)]">
@@ -1321,71 +1307,80 @@ function SlashMenu({ editor, actions }: { editor: Editor; actions: ActionContext
 
   return (
     <div
-      className="fixed z-50 flex max-h-[380px] w-80 flex-col overflow-hidden rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] shadow-[var(--fl-shadow-lg)]"
+      className="fixed z-50 flex max-h-[380px] w-[360px] max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-2xl border border-[var(--fl-border)] bg-[var(--fl-surface)] shadow-[var(--fl-shadow-lg)]"
       style={style}
     >
-      {typing}
       {announcement}
       <div
         ref={listRef}
         id="fl-slash-menu"
         role="listbox"
         aria-label="Insert block"
-        className="overflow-y-auto p-1"
+        className="min-h-0 flex-1 scroll-py-10 overflow-y-auto px-3 pb-3 pt-2.5"
       >
-        {sections.map((section) => (
+        {/* Each group is a branch and each block hangs off it, the way the
+            folders beside the note are drawn. The line lights up to the row
+            the arrow keys are on. */}
+        {sections.map((section, at) => (
           <div
             key={`${section.group || "results"}-${section.items[0]?.id}`}
             role="group"
             aria-label={section.group || "Results"}
+            className="fl-slash-group relative pt-1.5"
+            style={{ "--branch": `var(--fl-line-${"abcd"[at % 4]})` } as React.CSSProperties}
           >
-            {section.group && (
-              <div className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--fl-muted)]">
-                {section.group}
-              </div>
-            )}
-            {section.items.map((command) => {
-              const index = indexOf.get(command) ?? 0;
-              return (
-                <button
-                  key={command.id}
-                  id={`fl-slash-${command.id}`}
-                  type="button"
-                  role="option"
-                  aria-selected={index === selectedIndex}
-                  // Prevent the editor losing focus before the click registers.
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => run(command)}
-                  onMouseEnter={() => setSelectedIndex(index)}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors ${
-                    index === selectedIndex ? "bg-[var(--fl-elevated)]" : ""
-                  }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--fl-border)] bg-[var(--fl-bg)] text-[var(--fl-muted)]"
-                  >
-                    {command.icon}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-[13px] font-medium text-[var(--fl-text)]">
-                      {command.label}
-                    </span>
-                    <span className="block truncate text-[11.5px] text-[var(--fl-muted)]">
-                      {state.query ? `${command.group} · ${command.hint}` : command.hint}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
+            <span aria-hidden="true" className="fl-footer-dot !top-[0.6875rem] !h-3 !w-3" />
+            <div className="pl-6 text-[13px] font-medium leading-[22px] text-[var(--fl-muted)]">
+              {section.group || `Matches for “${state.query}”`}
+            </div>
+            <ul role="presentation" className="fl-twigs ml-[5px] mt-1 [--fl-stem:0.5rem]">
+              {section.items.map((command) => {
+                const index = indexOf.get(command) ?? 0;
+                const on = index === selectedIndex;
+                return (
+                  <li key={command.id} role="presentation" {...(on ? { "data-along": "" } : {})}>
+                    <button
+                      id={`fl-slash-${command.id}`}
+                      type="button"
+                      role="option"
+                      aria-selected={on}
+                      // Prevent the editor losing focus before the click registers.
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => run(command)}
+                      onMouseEnter={() => setSelectedIndex(index)}
+                      className={`flex h-8 w-full items-center gap-2.5 rounded-lg px-2 text-left ${
+                        on ? "bg-[var(--fl-accent-soft)]" : ""
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center ${
+                          on ? "text-[var(--fl-accent)]" : "text-[var(--fl-muted)]"
+                        }`}
+                      >
+                        {command.icon}
+                      </span>
+                      <span className="max-w-[60%] shrink-0 truncate text-[14px] text-[var(--fl-text)]">
+                        {command.label}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-right text-[12px] text-[var(--fl-muted)]">
+                        {command.hint}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         ))}
       </div>
-      {!state.query && (
-        <p className="border-t border-[var(--fl-border)] px-3 py-1.5 text-[11.5px] text-[var(--fl-muted)]">
-          {commands.length} options. Scroll, or keep typing to narrow them.
-        </p>
-      )}
+      <p className="flex shrink-0 justify-between gap-3 border-t border-[var(--fl-border)] px-4 py-2 text-[12px] text-[var(--fl-muted)]">
+        <span>
+          {commands.length}{" "}
+          {commands.length === 1 ? "match" : state.query ? "matches" : "blocks and tools"}
+        </span>
+        <span>↑↓ to move, Enter to add</span>
+      </p>
     </div>
   );
 }

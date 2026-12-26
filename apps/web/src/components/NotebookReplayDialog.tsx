@@ -167,9 +167,7 @@ export function NotebookReplayDialog({
       <div className="flex min-h-0 flex-col gap-3 text-[13px]">
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--fl-muted)]">
-              Replay
-            </span>
+            <span className="text-[12.5px] font-medium text-[var(--fl-muted)]">Replay</span>
             <select
               value={spanId}
               onChange={(event) => setSpanId(event.target.value)}

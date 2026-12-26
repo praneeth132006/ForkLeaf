@@ -425,7 +425,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
             preferences rather than committed. */}
         {pinned.length > 0 && (
           <>
-            <p className="px-2 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+            <p className="px-2 pb-1.5 pt-1 text-[12.5px] font-medium text-[var(--fl-muted)]">
               Pinned
             </p>
             <ul className="mb-2 space-y-px">
@@ -479,7 +479,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
             Buried in a settings screen it would be a preference nobody found;
             here it is next to the thing it changes. */}
         <div className="relative flex items-center gap-1 px-2 pb-1.5 pt-1" ref={sortRef}>
-          <p className="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+          <p className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-[var(--fl-muted)]">
             {props.activeWorkspace?.isLocal ? "Notes" : "Repository"}
           </p>
 
@@ -500,7 +500,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
               role="menu"
               className="absolute right-1 top-full z-30 w-64 rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-1 shadow-xl"
             >
-              <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+              <p className="px-2.5 pb-1 pt-1.5 text-[12.5px] font-medium text-[var(--fl-muted)]">
                 Sort by
               </p>
 
@@ -668,7 +668,7 @@ export function EditorSidebar(props: EditorSidebarProps) {
                   </button>
                 ),
             )}
-            <p className="mt-1 border-t border-[var(--fl-border)] px-2.5 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+            <p className="mt-1 border-t border-[var(--fl-border)] px-2.5 pb-1 pt-2.5 text-[12.5px] font-medium text-[var(--fl-muted)]">
               New note in
             </p>
             {/* The root is a destination like any other, and now that the

@@ -106,9 +106,7 @@ export function ExplainBack({
     >
       <header className="flex flex-wrap items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--fl-muted)]">
-            Explain it back
-          </p>
+          <p className="text-[12.5px] font-medium text-[var(--fl-muted)]">Explain it back</p>
           <h2 className="truncate text-[22px] font-semibold text-[var(--fl-text)]">{title}</h2>
         </div>
         <button type="button" onClick={onClose} className={button}>
@@ -215,7 +213,7 @@ export function ExplainBack({
             ) : (
               <div className="grid min-h-0 gap-4 md:grid-cols-2">
                 <div>
-                  <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--fl-muted)]">
+                  <h3 className="mb-2 text-[12px] font-medium text-[var(--fl-muted)]">
                     What you wrote
                   </h3>
                   <div className="grid gap-1.5">
@@ -239,9 +237,7 @@ export function ExplainBack({
                   </div>
                 </div>
                 <div>
-                  <h3 className="mb-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--fl-muted)]">
-                    The note
-                  </h3>
+                  <h3 className="mb-2 text-[12px] font-medium text-[var(--fl-muted)]">The note</h3>
                   <ol className="grid gap-1.5">
                     {report.sentences.map((sentence, index) => (
                       <li

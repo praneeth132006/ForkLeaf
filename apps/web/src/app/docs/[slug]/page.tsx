@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ALL_DOC_PAGES, DOC_SECTIONS, docNeighbours, findDocPage } from "../nav";
-import { OnThisPage } from "../OnThisPage";
+import { OnThisPage } from "@/components/OnThisPage";
 import { DOC_CONTENT } from "../content";
 
 /** Every documentation page is static — there is nothing per-request about them. */

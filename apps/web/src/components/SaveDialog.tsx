@@ -68,7 +68,7 @@ export function SaveDialog({
         }}
       >
         <label className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--fl-muted)]">
+          <span className="text-[12.5px] font-medium text-[var(--fl-muted)]">
             {KIND_LABEL[request.kind]} title
           </span>
           <input

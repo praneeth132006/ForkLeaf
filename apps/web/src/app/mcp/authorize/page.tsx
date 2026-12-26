@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ForkLeafLogo } from "@/components/Brand";
 import { McpConsent } from "@/components/McpConsent";
 import { openClient } from "@/lib/mcp-grants";
 import { readAuthorizeRequest } from "@/lib/mcp-oauth";
@@ -55,8 +56,8 @@ export default async function AuthorizePage({
   return (
     <Shell>
       {problem || !parsed.ok ? (
-        <div className="fl-card w-full max-w-lg p-6">
-          <h1 className="text-lg font-semibold text-[var(--fl-text)]">
+        <div className="fl-card w-full max-w-lg p-6 sm:p-8">
+          <h1 className="text-[1.75rem] font-medium leading-tight tracking-[-0.03em] text-[var(--fl-text)]">
             This connection cannot continue
           </h1>
           <p className="mt-2 text-[14px] text-[var(--fl-muted)]">{problem}</p>
@@ -75,7 +76,8 @@ export default async function AuthorizePage({
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="flex min-h-screen items-start justify-center bg-[var(--fl-bg)] px-4 py-10 sm:py-16">
+    <main className="flex min-h-screen flex-col items-center gap-8 bg-[var(--fl-bg)] px-4 py-10 sm:py-16">
+      <ForkLeafLogo markClassName="h-6 w-6" textClassName="text-[17px]" />
       {children}
     </main>
   );

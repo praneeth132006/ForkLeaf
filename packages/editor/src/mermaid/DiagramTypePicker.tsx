@@ -1,7 +1,7 @@
 "use client";
 
-import { DIAGRAM_TYPES, type DiagramKind, type DiagramType } from "@forkleaf/diagrams";
-import { TemplateThumbnail } from "./TemplateThumbnail";
+import { DIAGRAM_TYPES, type DiagramKind } from "@forkleaf/diagrams";
+import { DiagramBranch } from "./DiagramBranch";
 
 export interface DiagramTypePickerProps {
   onPick: (kind: DiagramKind) => void;
@@ -29,15 +29,14 @@ export function DiagramTypePicker({ onPick, onBrowseTemplates, onCancel }: Diagr
   const typed = DIAGRAM_TYPES.filter((type) => !type.drawable);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--fl-border)] bg-[var(--fl-surface)] px-5 py-3.5">
+    <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-8 pt-2 sm:px-7">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div>
-          <h2 className="text-[15px] font-semibold tracking-tight text-[var(--fl-text)]">
+          <h2 className="text-[1.75rem] font-medium leading-tight tracking-[-0.03em] text-[var(--fl-text)]">
             What are you drawing?
           </h2>
-          <p className="mt-0.5 text-[12.5px] text-[var(--fl-muted)]">
-            You get a blank canvas with the right shapes on it. Nothing here is permanent — the type
-            can be changed later.
+          <p className="mt-1.5 text-[14.5px] text-[var(--fl-muted)]">
+            Pick one to start. You can change the type later.
           </p>
         </div>
 
@@ -45,7 +44,7 @@ export function DiagramTypePicker({ onPick, onBrowseTemplates, onCancel }: Diagr
           <button
             type="button"
             onClick={onBrowseTemplates}
-            className="rounded-lg px-2.5 py-1.5 text-[13px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
+            className="rounded-full border border-[var(--fl-border-strong)] px-4 py-2 text-[13.5px] font-medium text-[var(--fl-text)] transition-colors hover:border-[var(--fl-accent)] hover:text-[var(--fl-accent)]"
           >
             Start from an example
           </button>
@@ -53,7 +52,7 @@ export function DiagramTypePicker({ onPick, onBrowseTemplates, onCancel }: Diagr
             <button
               type="button"
               onClick={onCancel}
-              className="rounded-lg px-2.5 py-1.5 text-[13px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
+              className="rounded-full px-3 py-2 text-[13.5px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
             >
               Back
             </button>
@@ -61,64 +60,24 @@ export function DiagramTypePicker({ onPick, onBrowseTemplates, onCancel }: Diagr
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-        <Section
-          label="Draw it"
-          hint="Drag boxes and arrows on a canvas. The Mermaid source is written for you."
-          types={drawable}
-          onPick={onPick}
+      <div className="mt-8 grid gap-x-10 gap-y-9 md:grid-cols-2">
+        <DiagramBranch
+          title="Draw it"
+          hint="Drag shapes and arrows on a canvas"
+          line="var(--fl-line-a)"
+          items={drawable.map((type) => ({
+            ...type,
+            id: type.kind,
+            onPick: () => onPick(type.kind),
+          }))}
         />
-        <Section
-          label="Type it"
-          hint="Charts of numbers and dates, which are quicker to write than to drag. Autocomplete and inline errors included."
-          types={typed}
-          onPick={onPick}
+        <DiagramBranch
+          title="Type it"
+          hint="Numbers and dates, quicker to write"
+          line="var(--fl-line-b)"
+          items={typed.map((type) => ({ ...type, id: type.kind, onPick: () => onPick(type.kind) }))}
         />
       </div>
     </div>
-  );
-}
-
-function Section({
-  label,
-  hint,
-  types,
-  onPick,
-}: {
-  label: string;
-  hint: string;
-  types: DiagramType[];
-  onPick: (kind: DiagramKind) => void;
-}) {
-  if (types.length === 0) return null;
-
-  return (
-    <section className="mb-6 last:mb-0">
-      <h3 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
-        {label}
-      </h3>
-      <p className="mb-2.5 mt-0.5 text-[12px] text-[var(--fl-muted)]">{hint}</p>
-
-      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        {types.map((type) => (
-          <button
-            key={type.kind}
-            type="button"
-            onClick={() => onPick(type.kind)}
-            className="group flex gap-3 rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-3 text-left transition-all hover:-translate-y-px hover:border-[var(--fl-accent)] hover:shadow-[var(--fl-shadow)] focus:border-[var(--fl-accent)] focus:outline-none"
-          >
-            <TemplateThumbnail kind={type.kind} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[13.5px] font-medium text-[var(--fl-text)]">
-                {type.title}
-              </span>
-              <span className="mt-0.5 block text-[12px] leading-snug text-[var(--fl-muted)]">
-                {type.description}
-              </span>
-            </span>
-          </button>
-        ))}
-      </div>
-    </section>
   );
 }

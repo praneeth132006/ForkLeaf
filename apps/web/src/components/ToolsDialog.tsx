@@ -79,7 +79,7 @@ export function ToolsDialog({ commands, onClose }: ToolsDialogProps) {
 
         {groups.map(([group, list]) => (
           <section key={group} aria-label={group}>
-            <h3 className="mb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--fl-muted)]">
+            <h3 className="mb-2 text-[12.5px] font-medium text-[var(--fl-muted)]">
               {group} <span className="font-normal">· {list.length}</span>
             </h3>
             <ul className="grid gap-1.5 sm:grid-cols-2">

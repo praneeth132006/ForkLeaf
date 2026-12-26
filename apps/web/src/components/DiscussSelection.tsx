@@ -29,6 +29,9 @@ function readSelection(root: HTMLElement | null): Selected | null {
   const range = selection.getRangeAt(0);
   if (!root.contains(range.commonAncestorContainer)) return null;
 
+  // A drawing or a player picked as a whole is not a passage to quote.
+  if (root.querySelector(".react-renderer.ProseMirror-selectednode")) return null;
+
   const quote = quoteFromSelection(selection.toString());
   if (!quote) return null;
 

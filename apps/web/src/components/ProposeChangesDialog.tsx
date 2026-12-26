@@ -391,9 +391,7 @@ function Field({
 }) {
   return (
     <label className="mb-3 block">
-      <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
-        {label}
-      </span>
+      <span className="mb-1 block text-[12.5px] font-medium text-[var(--fl-muted)]">{label}</span>
       {children}
       {hint && <span className="mt-1 block text-[12px] text-[var(--fl-muted)]">{hint}</span>}
     </label>

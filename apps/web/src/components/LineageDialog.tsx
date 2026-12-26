@@ -69,7 +69,7 @@ export function LineageDialog({
     <Dialog title="This note's family" subtitle={note.title} onClose={onClose} wide>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto text-[13px]">
         <section>
-          <h3 className="mb-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--fl-muted)]">
+          <h3 className="mb-1 text-[12px] font-medium text-[var(--fl-muted)]">
             Shares passages with
           </h3>
           {load.kind === "reading" && (
@@ -118,9 +118,7 @@ export function LineageDialog({
 
         <section className="grid gap-3 sm:grid-cols-2">
           <div>
-            <h3 className="mb-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--fl-muted)]">
-              Links to
-            </h3>
+            <h3 className="mb-1 text-[12px] font-medium text-[var(--fl-muted)]">Links to</h3>
             {linksTo.length === 0 ? (
               <p className="text-[var(--fl-muted)]">No links out.</p>
             ) : (
@@ -132,9 +130,7 @@ export function LineageDialog({
             )}
           </div>
           <div>
-            <h3 className="mb-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--fl-muted)]">
-              Linked from
-            </h3>
+            <h3 className="mb-1 text-[12px] font-medium text-[var(--fl-muted)]">Linked from</h3>
             {linkedFrom.length === 0 ? (
               <p className="text-[var(--fl-muted)]">Nothing links here.</p>
             ) : (

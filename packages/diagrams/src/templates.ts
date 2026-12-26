@@ -474,3 +474,27 @@ export function blankDiagram(kind: DiagramKind): string {
       return "flowchart TD";
   }
 }
+
+/** Lines that set a drawing up without putting anything in it. */
+const SETUP =
+  /^(?:(?:flowchart|graph)(?:\s+(?:TB|TD|BT|RL|LR))?;?|sequenceDiagram|classDiagram(?:-v2)?|stateDiagram(?:-v2)?|erDiagram|mindmap|direction\s+(?:TB|TD|BT|RL|LR)|autonumber)$/i;
+
+/**
+ * True when nothing has been drawn yet: no source, or only what choosing a type
+ * wrote. A comment, a title or a setting somebody typed counts as something.
+ */
+export function isBlankDiagram(code: string): boolean {
+  const lines = code
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.every((line) => SETUP.test(line))) return true;
+
+  const kind = detectKind(code);
+  if (kind === null) return false;
+  const starter = blankDiagram(kind)
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return lines.join("\n") === starter.join("\n");
+}

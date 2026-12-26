@@ -32,7 +32,7 @@ export function RepoChooser({ onConnect, firstRun = false, onSkip }: RepoChooser
   return (
     <section className="rounded-2xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-6 shadow-[var(--fl-shadow)] sm:p-8">
       <header className="mb-6">
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--fl-accent)]">
+        <p className="mb-2 text-xs font-medium text-[var(--fl-accent)]">
           {firstRun ? "One step left" : "Add a repository"}
         </p>
         <h2 className="text-2xl font-semibold tracking-tight text-[var(--fl-text)]">
@@ -222,7 +222,7 @@ function ExistingRepo({ onConnect }: { onConnect: RepoChooserProps["onConnect"] 
                         </span>
                       </span>
                       {repo.private && (
-                        <span className="shrink-0 rounded bg-[var(--fl-elevated)] px-1.5 py-0.5 text-[0.65rem] uppercase tracking-wide text-[var(--fl-muted)]">
+                        <span className="shrink-0 rounded bg-[var(--fl-elevated)] px-1.5 py-0.5 text-[0.65rem] text-[var(--fl-muted)]">
                           private
                         </span>
                       )}
@@ -241,7 +241,7 @@ function ExistingRepo({ onConnect }: { onConnect: RepoChooserProps["onConnect"] 
 
           <div className="flex flex-col gap-3">
             <label className="block">
-              <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
+              <span className="mb-1 block text-xs font-medium text-[var(--fl-muted)]">
                 Folder (optional)
               </span>
               <input
@@ -317,7 +317,7 @@ function NewRepo({ onConnect }: { onConnect: RepoChooserProps["onConnect"] }) {
       {error != null && <ErrorNotice error={error} />}
 
       <label className="mb-4 block">
-        <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
+        <span className="mb-1 block text-xs font-medium text-[var(--fl-muted)]">
           Repository name
         </span>
         <input

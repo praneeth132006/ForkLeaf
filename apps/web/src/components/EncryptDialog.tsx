@@ -101,9 +101,7 @@ export function EncryptDialog({
         )}
 
         <label className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--fl-muted)]">
-            Passphrase
-          </span>
+          <span className="text-[12.5px] font-medium text-[var(--fl-muted)]">Passphrase</span>
           <input
             type={show ? "text" : "password"}
             value={passphrase}
@@ -115,9 +113,7 @@ export function EncryptDialog({
         {advice && <p className="-mt-2 text-[12px] text-[var(--fl-muted)]">{advice}</p>}
 
         <label className="flex flex-col gap-1">
-          <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--fl-muted)]">
-            Type it again
-          </span>
+          <span className="text-[12.5px] font-medium text-[var(--fl-muted)]">Type it again</span>
           <input
             type={show ? "text" : "password"}
             value={confirm}

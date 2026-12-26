@@ -123,9 +123,7 @@ export function ReceiptsDialog({ onClose, onOpenNote, savedTo }: ReceiptsDialogP
 
             {byDay(receipts).map((group) => (
               <section key={group.day}>
-                <h3 className="mb-1 text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--fl-muted)]">
-                  {group.day}
-                </h3>
+                <h3 className="mb-1 text-[12px] font-medium text-[var(--fl-muted)]">{group.day}</h3>
                 <ul className="divide-y divide-[var(--fl-border)] rounded-xl border border-[var(--fl-border)]">
                   {group.receipts.map((receipt, index) => (
                     <li key={`${receipt.at}-${index}`} className="px-3 py-2" data-testid="receipt">

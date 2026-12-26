@@ -105,7 +105,9 @@ export function SaveFromWeb() {
   if (!request) {
     return (
       <Card>
-        <h1 className="text-lg font-semibold text-[var(--fl-text)]">Nothing to save here</h1>
+        <h1 className="text-[1.75rem] font-medium leading-tight tracking-[-0.03em] text-[var(--fl-text)]">
+          Nothing to save here
+        </h1>
         <p className="mt-2 text-[14px] text-[var(--fl-muted)]">
           This address is how the Save to ForkLeaf extension, the bookmarklet and the share sheet
           hand things over, and nothing came with it.
@@ -176,10 +178,10 @@ export function SaveFromWeb() {
     const fileUrl = `${stage.repo.url}/blob/${stage.repo.branch}/${stage.entry.path}`;
     return (
       <Card>
-        <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-accent)]">
-          Saved
-        </p>
-        <h1 className="mt-2 text-lg font-semibold text-[var(--fl-text)]">{stage.entry.title}</h1>
+        <p className="text-[14px] font-medium text-[var(--fl-accent)]">Saved</p>
+        <h1 className="mt-2 text-[1.75rem] font-medium leading-tight tracking-[-0.03em] text-[var(--fl-text)]">
+          {stage.entry.title}
+        </h1>
         <p className="mt-2 text-[14px] text-[var(--fl-muted)]">
           {stage.appended ? "Added to this page's highlights in " : "Filed in "}
           <code className="text-[var(--fl-text)]">
@@ -219,7 +221,9 @@ export function SaveFromWeb() {
     const fileUrl = `${stage.repo.url}/blob/${stage.repo.branch}/${stage.existing.path}`;
     return (
       <Card>
-        <h1 className="text-lg font-semibold text-[var(--fl-text)]">Already saved</h1>
+        <h1 className="text-[1.75rem] font-medium leading-tight tracking-[-0.03em] text-[var(--fl-text)]">
+          Already saved
+        </h1>
         <p className="mt-2 text-[14px] text-[var(--fl-muted)]">
           You saved this {KIND_LABEL[stage.existing.kind].toLowerCase()} on {stage.existing.saved},
           as <strong className="text-[var(--fl-text)]">{stage.existing.title}</strong>.
@@ -241,16 +245,16 @@ export function SaveFromWeb() {
   return (
     <Card>
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold text-[var(--fl-text)]">Save to ForkLeaf?</h1>
+        <h1 className="text-[1.75rem] font-medium leading-tight tracking-[-0.03em] text-[var(--fl-text)]">
+          Save to ForkLeaf?
+        </h1>
         <span className="rounded-full bg-[var(--fl-accent-soft)] px-2.5 py-0.5 text-[12px] font-semibold text-[var(--fl-accent)]">
           {KIND_LABEL[request.kind]}
         </span>
       </div>
 
       <label className="mt-4 flex flex-col gap-1">
-        <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--fl-muted)]">
-          Title
-        </span>
+        <span className="text-[12.5px] font-medium text-[var(--fl-muted)]">Title</span>
         <input
           value={title}
           onChange={(event) => setTitle(event.target.value)}
@@ -327,5 +331,5 @@ export function SaveFromWeb() {
 }
 
 function Card({ children }: { children: React.ReactNode }) {
-  return <div className="fl-card w-full max-w-lg p-6">{children}</div>;
+  return <div className="fl-card w-full max-w-lg p-6 sm:p-8">{children}</div>;
 }

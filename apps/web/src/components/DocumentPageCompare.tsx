@@ -154,7 +154,7 @@ function Side({
 }) {
   return (
     <figure className="m-0 min-w-0">
-      <figcaption className="mb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+      <figcaption className="mb-1 text-[12.5px] font-medium text-[var(--fl-muted)]">
         {label}
       </figcaption>
 

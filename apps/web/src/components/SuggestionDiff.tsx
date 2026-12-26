@@ -109,7 +109,7 @@ function FileChange({ file }: { file: ComparedFileDto }) {
           ? `${file.previousPath} → ${file.path}`
           : file.path}
         {file.status !== "modified" && (
-          <span className="ml-2 font-sans text-[11px] uppercase tracking-wide">{file.status}</span>
+          <span className="ml-2 font-sans text-[12.5px]">{file.status}</span>
         )}
       </p>
 

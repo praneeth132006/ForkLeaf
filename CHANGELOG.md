@@ -9,6 +9,18 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### An unfinished diagram leaves nothing behind
+
+Closing the diagram window without drawing anything no longer leaves an empty box in the note, even after choosing a type. One already in a note is now a single line that offers to draw it or remove it. A selected drawing has one outline, not two.
+
+### A clearer diagram window and / menu
+
+The kinds of diagram are listed as two branches, one to draw and one to type. The **/** menu is one line for each block, hanging off the group it belongs to, and the line lights up to where you are.
+
+### Compare, support and the rest, in the same design
+
+The comparisons, support, changelog, profile, privacy, terms and smaller pages now match the home page, with lines in place of boxes. The privacy policy and terms list their headings beside the text.
+
 ### A calmer dashboard
 
 Notebooks and their folders are branches down the left, and search comes first. The notes you last worked on are commits on a line, and the counts are one line under your name. Choosing a folder or a tag, or searching, brings the matching notes straight to the top.

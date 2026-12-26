@@ -122,7 +122,7 @@ export function ContradictionsDialog({
                 className="rounded-xl border border-[var(--fl-border)] bg-[var(--fl-elevated)] p-3"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md bg-[var(--fl-surface)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--fl-warn)]">
+                  <span className="rounded-md bg-[var(--fl-surface)] px-2 py-0.5 text-[12.5px] font-medium text-[var(--fl-warn)]">
                     {LABEL[pair.kind]}
                   </span>
                   <span className="text-[12px] text-[var(--fl-muted)]">{pair.summary}</span>

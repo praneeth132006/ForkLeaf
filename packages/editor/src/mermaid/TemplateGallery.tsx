@@ -2,7 +2,9 @@
 
 import { useState, useMemo } from "react";
 import { DIAGRAM_TEMPLATES, type DiagramTemplate } from "@forkleaf/diagrams";
-import { TemplateThumbnail } from "./TemplateThumbnail";
+import { DiagramBranch } from "./DiagramBranch";
+
+const LINES = ["var(--fl-line-a)", "var(--fl-line-b)", "var(--fl-line-c)", "var(--fl-line-d)"];
 
 export interface TemplateGalleryProps {
   onPick: (template: DiagramTemplate) => void;
@@ -62,7 +64,7 @@ export function TemplateGallery({ onPick, onCancel }: TemplateGalleryProps) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-[var(--fl-border)] bg-[var(--fl-surface)] px-4 py-3">
+      <div className="flex shrink-0 items-center gap-2 px-5 pb-3 pt-1 sm:px-7">
         <div className="relative min-w-0 flex-1">
           <svg
             aria-hidden="true"
@@ -79,7 +81,7 @@ export function TemplateGallery({ onPick, onCancel }: TemplateGalleryProps) {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search diagram types — flowchart, sequence, gantt…"
+            placeholder="Search the examples"
             aria-label="Search diagram templates"
             autoFocus
             className="fl-input !py-2 !pl-8"
@@ -90,45 +92,31 @@ export function TemplateGallery({ onPick, onCancel }: TemplateGalleryProps) {
           <button
             type="button"
             onClick={onCancel}
-            className="shrink-0 rounded-lg px-3 py-2 text-[13px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
+            className="shrink-0 rounded-full px-3 py-2 text-[13.5px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
           >
             Back
           </button>
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
-        {grouped.map((section) => (
-          <section key={section.label} className="mb-6 last:mb-0">
-            <h3 className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
-              {section.label}
-            </h3>
-            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-              {section.items.map((template) => (
-                <button
-                  key={template.id}
-                  type="button"
-                  onClick={() => onPick(template)}
-                  className="group flex gap-3 rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-3 text-left transition-all hover:-translate-y-px hover:border-[var(--fl-accent)] hover:shadow-[var(--fl-shadow)] focus:border-[var(--fl-accent)] focus:outline-none"
-                >
-                  <TemplateThumbnail kind={template.kind} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[13.5px] font-medium text-[var(--fl-text)]">
-                      {template.title}
-                    </span>
-                    <span className="mt-0.5 block text-[12px] leading-snug text-[var(--fl-muted)]">
-                      {template.description}
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-        ))}
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-8 pt-4 sm:px-7">
+        <div className="grid gap-x-10 gap-y-9 md:grid-cols-2">
+          {grouped.map((section, index) => (
+            <DiagramBranch
+              key={section.label}
+              title={section.label}
+              line={LINES[index % LINES.length]!}
+              items={section.items.map((template) => ({
+                ...template,
+                onPick: () => onPick(template),
+              }))}
+            />
+          ))}
+        </div>
 
         {results.length === 0 && (
           <p className="py-12 text-center text-sm text-[var(--fl-muted)]">
-            No templates match “{query}”.
+            No example matches “{query}”.
           </p>
         )}
       </div>

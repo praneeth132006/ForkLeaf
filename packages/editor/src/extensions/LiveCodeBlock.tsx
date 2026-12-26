@@ -156,7 +156,7 @@ function LiveCodeView({ node, updateAttributes, extension, editor, selected }: N
           className="flex flex-wrap items-center gap-2 border-b border-[var(--fl-border)] px-3 py-1.5 text-[11px] text-[var(--fl-muted)]"
           data-drag-handle
         >
-          <span className="font-medium uppercase tracking-[0.08em]">Live code</span>
+          <span className="font-medium">Live code</span>
           <span className="min-w-0 truncate font-mono normal-case" title={where}>
             {where}
           </span>

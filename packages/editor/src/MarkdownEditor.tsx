@@ -1002,7 +1002,7 @@ function signatureOf(editor: Editor): string {
  */
 function PaneLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="shrink-0 px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+    <p className="shrink-0 px-4 pb-1 pt-3 text-[12.5px] font-medium text-[var(--fl-muted)]">
       {children}
     </p>
   );

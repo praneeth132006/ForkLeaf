@@ -1156,7 +1156,7 @@ export function CanvasBoard({
                         className="m-2 w-48 rounded border border-[var(--fl-border)] bg-[var(--fl-surface)] px-1.5 py-0.5 text-[12px] outline-none"
                       />
                     ) : (
-                      <p className="px-3 pt-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-[var(--fl-muted)]">
+                      <p className="px-3 pt-1.5 text-[12px] font-medium text-[var(--fl-muted)]">
                         {node.label || "Group"}
                       </p>
                     ))}
@@ -1330,7 +1330,7 @@ function CardText({ text, color }: { text: string; color: string | null }) {
   const body = argumentText(text);
   return (
     <div className="h-full overflow-hidden p-3 text-[14px] leading-snug">
-      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--fl-muted)]">
+      <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--fl-muted)]">
         <span
           aria-hidden="true"
           className="h-2 w-2 rounded-full"

@@ -159,7 +159,7 @@ function CourseNodeView({ node, updateAttributes, extension, editor, selected }:
         }`}
       >
         <div
-          className="flex flex-wrap items-center gap-2 border-b border-[var(--fl-border)] px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--fl-muted)]"
+          className="flex flex-wrap items-center gap-2 border-b border-[var(--fl-border)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--fl-muted)]"
           data-drag-handle
         >
           <span>Course</span>

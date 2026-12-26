@@ -204,7 +204,7 @@ function CanvasNodeView({ node, updateAttributes, editor, extension, selected }:
         }`}
       >
         <div
-          className="mb-2 flex cursor-grab items-center gap-2 px-1 text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--fl-muted)]"
+          className="mb-2 flex cursor-grab items-center gap-2 px-1 text-[12.5px] font-medium text-[var(--fl-muted)]"
           data-drag-handle
           draggable="true"
           title="Drag to move the canvas in the note"

@@ -1,6 +1,9 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { markdownToHtml } from "@forkleaf/markdown-engine";
 import { SiteShell } from "@/components/SiteShell";
+import { PageHeader } from "@/components/page-parts";
+import { branchLine } from "@/lib/branch-lines";
 import { REPO_URL } from "@/lib/constants";
 import {
   formatChangelogDate,
@@ -16,16 +19,15 @@ export const metadata = {
   alternates: { canonical: "/changelog" },
 };
 
-const KIND_LABEL: Record<ChangeKind, string> = {
-  new: "New",
+/** New is what most entries are, so only the others say what they are. */
+const KIND_LABEL: Record<Exclude<ChangeKind, "new">, string> = {
   fixed: "Fixed",
   security: "Security",
 };
 
-const KIND_STYLE: Record<ChangeKind, string> = {
-  new: "bg-[var(--fl-accent-soft)] text-[var(--fl-accent)]",
-  fixed: "bg-[var(--fl-warn)]/15 text-[var(--fl-warn)]",
-  security: "bg-[var(--fl-danger)]/12 text-[var(--fl-danger)]",
+const KIND_STYLE: Record<Exclude<ChangeKind, "new">, string> = {
+  fixed: "text-[var(--fl-warn)]",
+  security: "text-[var(--fl-danger)]",
 };
 
 export default async function ChangelogPage() {
@@ -37,40 +39,37 @@ export default async function ChangelogPage() {
 
   return (
     <SiteShell>
-      <div className="mx-auto w-full max-w-4xl px-4 pb-24 sm:px-6">
-        <header className="pb-10 pt-16 sm:pt-20">
-          <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-[var(--fl-accent)]">
-            Changelog
-          </p>
-          <h1 className="mt-3 text-4xl font-semibold leading-[1.08] tracking-[-0.03em] text-[var(--fl-text)] sm:text-[3rem]">
-            What changed, and when
-          </h1>
-          <p className="mt-5 max-w-2xl text-[16px] leading-relaxed text-[var(--fl-muted)]">
-            Every notable change to ForkLeaf, newest first. {total} changes across {releases.length}{" "}
-            releases. The same record lives in{" "}
-            <a
-              href={`${REPO_URL}/blob/main/CHANGELOG.md`}
-              target="_blank"
-              rel="noreferrer"
-              className="fl-link"
-            >
-              CHANGELOG.md
-            </a>
-            , and the commit history is the full one.
-          </p>
-        </header>
+      <div className="mx-auto w-full max-w-5xl px-6 pb-24">
+        <PageHeader
+          title="What changed, and when"
+          lead={
+            <>
+              Every notable change to ForkLeaf, newest first. {total} changes across{" "}
+              {releases.length} releases. The same record lives in{" "}
+              <a
+                href={`${REPO_URL}/blob/main/CHANGELOG.md`}
+                target="_blank"
+                rel="noreferrer"
+                className="fl-link"
+              >
+                CHANGELOG.md
+              </a>
+              , and the commit history is the full one.
+            </>
+          }
+        />
 
         {releases.length === 0 ? (
           <p className="text-[var(--fl-muted)]">The changelog could not be read.</p>
         ) : (
-          <ol className="relative">
+          <ol className="space-y-20">
             {releases.map((release, index) => (
-              <Release key={release.label} release={release} last={index === releases.length - 1} />
+              <Release key={release.label} release={release} line={index} />
             ))}
           </ol>
         )}
 
-        <p className="mt-12 text-[14px] text-[var(--fl-muted)]">
+        <p className="mt-20 text-[15px] text-[var(--fl-muted)]">
           Looking for what it does rather than what changed?{" "}
           <Link href="/features" className="fl-link">
             Every feature
@@ -82,83 +81,57 @@ export default async function ChangelogPage() {
   );
 }
 
-function Release({ release, last }: { release: ChangelogRelease; last: boolean }) {
+function Release({ release, line }: { release: ChangelogRelease; line: number }) {
   const id = release.date ?? "unreleased";
   const heading = release.date ? formatChangelogDate(release.date) : "Not yet released";
 
   return (
-    <li id={id} className="relative grid gap-x-8 pb-12 sm:grid-cols-[10rem_minmax(0,1fr)]">
-      {/* The date sits beside its changes on a wide screen and above them on
-          a narrow one; the rail and its dot mark where each day begins. */}
-      <div className="mb-4 flex items-center gap-3 pl-8 sm:mb-0 sm:block sm:pl-0 sm:text-right">
-        <div className="sm:sticky sm:top-24">
-          <a
-            href={`#${id}`}
-            className="text-[15px] font-semibold text-[var(--fl-text)] hover:text-[var(--fl-accent)]"
-          >
+    <li id={id} className="grid scroll-mt-24 gap-x-12 gap-y-8 lg:grid-cols-[11rem_minmax(0,1fr)]">
+      {/* The day stays beside its changes while they scroll past. */}
+      <div className="self-start lg:sticky lg:top-24">
+        <h2 className="text-[1.375rem] font-medium leading-6 tracking-[-0.02em] text-[var(--fl-text)]">
+          <a href={`#${id}`} className="hover:text-[var(--fl-accent)]">
             {heading}
           </a>
-          {release.version && (
-            <p className="mt-1 inline-block rounded-full border border-[var(--fl-border-strong)] px-2 py-0.5 font-mono text-[11.5px] text-[var(--fl-muted)] sm:mt-1.5">
-              v{release.version}
-            </p>
-          )}
-          <p className="text-[12.5px] text-[var(--fl-muted)] sm:mt-1">
-            {release.entries.length} {release.entries.length === 1 ? "change" : "changes"}
-          </p>
-        </div>
+        </h2>
+        <p className="mt-1.5 text-[14px] text-[var(--fl-muted)]">
+          {release.version && <>v{release.version} · </>}
+          {release.entries.length} {release.entries.length === 1 ? "change" : "changes"}
+        </p>
       </div>
 
-      <div className="relative pl-8">
-        {/* The rail. Stops at the last release rather than trailing off. */}
-        <span
-          aria-hidden="true"
-          className={`absolute left-[7px] top-2 w-px bg-[var(--fl-border-strong)] ${
-            last ? "h-4" : "-bottom-2"
-          } max-sm:-top-8`}
-        />
-        <span
-          aria-hidden="true"
-          className="absolute left-0 top-1.5 h-[15px] w-[15px] rounded-full border-2 border-[var(--fl-accent)] bg-[var(--fl-bg)] max-sm:-top-[2.1rem]"
-        />
-
+      <div className="min-w-0">
         {release.intro && (
           <div
-            className="fl-changelog-body mb-4"
+            className="fl-changelog-body mb-8"
             dangerouslySetInnerHTML={{ __html: markdownToHtml(release.intro) }}
           />
         )}
 
-        <div className="space-y-3">
+        <ul className="fl-commits" style={{ "--branch": branchLine(line) } as CSSProperties}>
           {release.entries.map((entry) => (
-            <article
-              key={entry.slug}
-              id={entry.slug}
-              className="rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-4 sm:p-5"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] ${KIND_STYLE[entry.kind]}`}
-                >
-                  {KIND_LABEL[entry.kind]}
-                </span>
-                <h2 className="text-[16px] font-semibold leading-snug text-[var(--fl-text)]">
-                  <a href={`#${entry.slug}`} className="hover:text-[var(--fl-accent)]">
-                    {entry.title.replace(/^Fixed\s+—\s+/i, "")}
-                  </a>
-                </h2>
-              </div>
+            <li key={entry.slug} id={entry.slug} className="scroll-mt-24 pb-9 pl-9 last:pb-0">
+              <h3 className="text-[17px] font-medium leading-6 tracking-[-0.01em] text-[var(--fl-text)]">
+                <a href={`#${entry.slug}`} className="hover:text-[var(--fl-accent)]">
+                  {entry.title.replace(/^Fixed\s+—\s+/i, "")}
+                </a>
+                {entry.kind !== "new" && (
+                  <span className={`ml-2.5 text-[13px] ${KIND_STYLE[entry.kind]}`}>
+                    {KIND_LABEL[entry.kind]}
+                  </span>
+                )}
+              </h3>
               {entry.body && (
                 <div
-                  className="fl-changelog-body mt-2.5"
+                  className="fl-changelog-body mt-1.5 max-w-2xl"
                   // Our own CHANGELOG.md, rendered by the same pipeline as a
                   // note — which sanitises its output.
                   dangerouslySetInnerHTML={{ __html: markdownToHtml(entry.body) }}
                 />
               )}
-            </article>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </li>
   );
