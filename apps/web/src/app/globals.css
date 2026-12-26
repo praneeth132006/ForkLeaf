@@ -588,6 +588,121 @@ select:not([multiple]):not([size]) {
   display: contents;
 }
 
+/* Folders as branches off a line: the line runs down the left, and each row
+   leaves it on a curve. Rows are 2rem tall, so the curve lands on the middle.
+   The way to where you are is in the accent. */
+.fl-twigs {
+  position: relative;
+}
+
+/* From the row above down to the first branch. */
+.fl-twigs::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  height: var(--fl-stem, 0.75rem);
+  border-left: 1.5px solid var(--fl-border-strong);
+  pointer-events: none;
+}
+
+.fl-twigs:has(> li[data-along])::before {
+  border-color: var(--fl-accent);
+}
+
+.fl-twigs > li {
+  position: relative;
+  padding-left: 1.125rem;
+}
+
+.fl-twigs > li::before,
+.fl-twigs > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 0 solid var(--fl-border-strong);
+  border-left-width: 1.5px;
+  pointer-events: none;
+}
+
+.fl-twigs > li::before {
+  height: 1rem;
+  width: 1rem;
+  border-bottom-width: 1.5px;
+  border-bottom-left-radius: 0.5rem;
+}
+
+.fl-twigs > li:not(:last-child)::after {
+  bottom: 0;
+}
+
+.fl-twigs > li[data-along]::before,
+.fl-twigs > li:has(~ li[data-along])::after {
+  z-index: 1;
+  border-color: var(--fl-accent);
+}
+
+/* The last notes worked on, as commits on a line. */
+.fl-recent {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.fl-recent > li {
+  position: relative;
+  padding-left: 1.75rem;
+}
+
+.fl-recent > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 0.375rem;
+  top: 0.75rem;
+  bottom: -2rem;
+  width: 2px;
+  background: var(--fl-border-strong);
+}
+
+.fl-recent-dot {
+  position: absolute;
+  left: 0;
+  top: 0.1875rem;
+  height: 0.875rem;
+  width: 0.875rem;
+}
+
+@media (min-width: 768px) {
+  .fl-recent {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .fl-recent > li {
+    padding: 2rem 1.25rem 0 0;
+  }
+
+  .fl-recent > li:not(:last-child)::before {
+    left: 0.4375rem;
+    right: -0.4375rem;
+    top: 0.5625rem;
+    bottom: auto;
+    width: auto;
+    height: 2px;
+  }
+}
+
+/* A small control that waits for the mouse, and never waits on a touch screen. */
+@media (hover: hover) {
+  .fl-on-hover:not(:focus-visible) {
+    opacity: 0;
+  }
+
+  :hover > .fl-on-hover {
+    opacity: 1;
+  }
+}
+
 /* The wash of accent inside an icon's shape. */
 .fl-tint {
   fill: color-mix(in srgb, var(--fl-accent) 18%, transparent);

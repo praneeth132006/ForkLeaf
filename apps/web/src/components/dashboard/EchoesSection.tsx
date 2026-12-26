@@ -2,6 +2,7 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { SectionTitle } from "./SectionTitle";
 import {
   ECHO_ANSWERS_KEY,
   answerKey,
@@ -72,13 +73,10 @@ export function EchoesSection({ sources, today, hrefFor }: EchoesSectionProps) {
   };
 
   return (
-    <section className="mb-8" aria-label="Echoes">
-      <h2 className="mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--fl-muted)]">
+    <section className="mb-14" aria-label="Echoes">
+      <SectionTitle note="Something you wrote on each of these days. Is it still true?">
         Echoes
-      </h2>
-      <p className="mb-3 text-[12.5px] text-[var(--fl-muted)]">
-        Something you wrote on each of these days. Is it still true?
-      </p>
+      </SectionTitle>
       <div className="grid gap-3 md:grid-cols-2">
         {found.map((echo) => {
           const key = answerKey(echo, today);
@@ -87,10 +85,10 @@ export function EchoesSection({ sources, today, hrefFor }: EchoesSectionProps) {
             <figure
               key={echo.day}
               data-testid="echo"
-              className="rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-4"
+              className="rounded-2xl bg-[var(--fl-surface)] p-5"
             >
               <figcaption className="text-[11.5px] text-[var(--fl-muted)]">
-                {echo.label} · {echo.day} ·{" "}
+                {echo.label} · {echo.source.title !== echo.day && `${echo.day} · `}
                 <Link
                   href={hrefFor(echo.source)}
                   className="underline decoration-dotted underline-offset-2 hover:text-[var(--fl-text)]"

@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import type { Workspace } from "@forkleaf/types";
+import { SectionTitle } from "./SectionTitle";
 import { unpublishNote } from "@/lib/gateway";
 import type { PublishedState } from "@/hooks/usePublishedPages";
 
@@ -76,10 +77,8 @@ export function PublishedPages({
   const pages = [...state.pages.values()].sort((a, b) => a.slug.localeCompare(b.slug));
 
   return (
-    <section className="mb-8">
-      <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
-        Published pages
-      </h2>
+    <section className="mb-14">
+      <SectionTitle>Published pages</SectionTitle>
 
       <div className="overflow-hidden rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)]">
         <p className="border-b border-[var(--fl-border)] px-4 py-2.5 text-[12.5px] text-[var(--fl-muted)]">

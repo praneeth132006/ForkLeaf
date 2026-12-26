@@ -2,34 +2,30 @@
 
 import { tabKeys, tabStop } from "@/lib/tab-keys";
 import { gently } from "@/lib/scroll-motion";
-import {
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { SessionUser, Workspace } from "@forkleaf/types";
-import { useLibrary } from "@/hooks/useLibrary";
-import { queryIndex, tagCounts, type IndexEntry, type SortKey } from "@/lib/library";
+import { useLibrary, type LibraryWorkspace } from "@/hooks/useLibrary";
+import { folderTrail, queryIndex, tagCounts, type IndexEntry, type SortKey } from "@/lib/library";
 import { signOut } from "@/lib/gateway";
 import { postHogReset } from "@/lib/posthog";
-import { useTheme } from "@/hooks/useTheme";
 import { useIndexView, type IndexView } from "@/hooks/useIndexView";
 import { StorageBlocked } from "@/components/StorageBlocked";
 import { BootScreen } from "@/components/BootScreen";
 import { ForkLeafLogo } from "@/components/Brand";
+import { HeaderIcon } from "@/components/editor/HeaderIcons";
+import { ThemeToggle } from "@/components/landing/ThemeToggle";
 import { Footer } from "@/components/landing/Footer";
 import { explainAccessFailure } from "@/lib/github-help";
 import type { SessionResponse } from "@/lib/gateway";
 import { PromptDialog, type PromptRequest } from "@/components/PromptDialog";
 import { RepoChooser } from "./RepoChooser";
 import { EchoesSection } from "./EchoesSection";
-import { FolderNav } from "./FolderNav";
-import { NoteList, formatWhen } from "./NoteList";
+import { LibraryRail } from "./LibraryRail";
+import { NoteList } from "./NoteList";
+import { RecentCommits } from "./RecentCommits";
+import { SectionTitle } from "./SectionTitle";
 import { NoteTree } from "./NoteTree";
 import { NoteGrid } from "./NoteGrid";
 import { PublishedPages } from "./PublishedPages";
@@ -46,6 +42,10 @@ import { track } from "@/lib/firebase/analytics";
  * than scrolling a sidebar of filenames. This is the screen that was missing:
  * which repositories are connected, what is in them, and a way into any note in
  * one click — with the repository choice made here rather than assumed.
+ *
+ * Notebooks and folders are down the left; search is first on the right. What
+ * the page offers unasked — recent notes, echoes, fading ones — steps aside as
+ * soon as a search, folder or tag says what is wanted.
  */
 
 /** Rows rendered at once. Enough to fill a screen and scroll a little. */
@@ -73,16 +73,9 @@ export function DashboardPanel({
 }) {
   const library = useLibrary();
   const router = useRouter();
-  const [theme, , toggleTheme] = useTheme();
 
-  /**
-   * The index section, so choosing a repository can bring you to it.
-   *
-   * Clicking a repository card did select it, and the list below did change —
-   * three screens further down, past the stats, the other repositories and the
-   * recent notes. From where the card is, nothing appeared to happen at all.
-   */
-  const indexRef = useRef<HTMLElement | null>(null);
+  /** Where the right-hand side starts, to bring the reader back to it. */
+  const topRef = useRef<HTMLDivElement | null>(null);
 
   const [activeId, setActiveId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -96,6 +89,8 @@ export function DashboardPanel({
   // notes rendered every one of them into the DOM, which is both slow and an
   // invitation to scroll rather than to search.
   const [visible, setVisible] = useState(PAGE_SIZE);
+  /** The rail is behind a button where it does not fit beside the notes. */
+  const [railOpen, setRailOpen] = useState(false);
   const [addingRepo, setAddingRepo] = useState(false);
   const [skippedChoice, setSkippedChoice] = useState(false);
   const [prompt, setPrompt] = useState<PromptRequest | null>(null);
@@ -212,24 +207,42 @@ export function DashboardPanel({
     [],
   );
 
-  const selectWorkspace = useCallback((workspace: Workspace) => {
-    setActiveId(workspace.id);
-    setFolder(null);
-    setTag(null);
-    setQuery("");
+  /** After choosing in the rail: the answer is at the top, so be there to see it. */
+  const showTop = useCallback(() => {
     setVisible(PAGE_SIZE);
-    indexRef.current?.scrollIntoView({ behavior: gently(), block: "start" });
+    setRailOpen(false);
+    const top = topRef.current;
+    if (top && top.getBoundingClientRect().top < 0) {
+      top.scrollIntoView({ behavior: gently(), block: "start" });
+    }
   }, []);
 
-  const browseFolder = useCallback((next: string | null) => {
-    setFolder(next);
-    setVisible(PAGE_SIZE);
-  }, []);
+  const selectWorkspace = useCallback(
+    (slice: LibraryWorkspace) => {
+      setActiveId(slice.workspace.id);
+      setFolder(null);
+      setTag(null);
+      setQuery("");
+      showTop();
+    },
+    [showTop],
+  );
 
-  const filterTag = useCallback((next: string | null) => {
-    setTag(next);
-    setVisible(PAGE_SIZE);
-  }, []);
+  const browseFolder = useCallback(
+    (next: string | null) => {
+      setFolder(next);
+      showTop();
+    },
+    [showTop],
+  );
+
+  const filterTag = useCallback(
+    (next: string | null) => {
+      setTag(next);
+      showTop();
+    },
+    [showTop],
+  );
 
   // Connecting a repository is asking to write in it, so it opens straight in
   // the editor rather than leaving the person on the dashboard to find it.
@@ -243,7 +256,7 @@ export function DashboardPanel({
   );
 
   const disconnect = useCallback(
-    (slice: (typeof library.workspaces)[number]) => {
+    (slice: LibraryWorkspace) => {
       const unpushed = slice.pending;
 
       setPrompt({
@@ -312,45 +325,70 @@ export function DashboardPanel({
   if (!library.ready) return <BootScreen message="Reading your library…" />;
 
   const firstRun = library.needsRepoChoice && !skippedChoice;
+  const narrowed = query.trim().length > 0 || folder !== null || tag !== null;
+  const { notes, words, diagrams, read, unbacked } = library.totals;
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--fl-bg)] font-sans text-[var(--fl-text)]">
-      <Header
-        user={user}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        onSignOut={handleSignOut}
-        githubAvailable={githubAvailable}
-      />
+      <Header user={user} onSignOut={handleSignOut} githubAvailable={githubAvailable} />
 
-      <div className="mx-auto w-full max-w-6xl flex-1 px-6 pb-20 pt-8">
+      <div className="mx-auto w-full max-w-6xl flex-1 px-6 pb-24 pt-10 sm:pt-14">
         {library.error && <AccessError info={library.errorInfo} session={library.session} />}
 
         {/* ── Greeting ─────────────────────────────────────────────────── */}
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-[2rem] font-semibold tracking-tight">
+        <div className="mb-10 flex flex-wrap items-end justify-between gap-x-6 gap-y-5 sm:mb-14">
+          <div className="min-w-0">
+            <h1 className="text-[2rem] font-semibold leading-tight sm:text-[2.5rem]">
               {user ? `Welcome back, ${user.name?.split(" ")[0] ?? user.login}` : "Your notebook"}
             </h1>
-            <p className="mt-1 text-[14.5px] text-[var(--fl-muted)]">
-              {library.indexing
-                ? `Reading your notes — ${library.totals.read.toLocaleString()} of ${library.totals.notes.toLocaleString()} so far. Counts and search fill in as this runs.`
-                : describeLibrary(library.totals.notes, library.workspaces.length)}
-            </p>
+            {library.indexing ? (
+              <p className="mt-2 text-[15px] text-[var(--fl-muted)]">
+                Reading your notes: {read.toLocaleString()} of {notes.toLocaleString()} so far.
+                Counts and search fill in as this runs.
+              </p>
+            ) : notes === 0 ? (
+              <p className="mt-2 text-[15px] text-[var(--fl-muted)]">
+                Nothing written yet. Start with a note.
+              </p>
+            ) : (
+              <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[15px] text-[var(--fl-muted)]">
+                <Figure value={notes} one="note" many="notes" />
+                {/* Words and diagrams can only come from notes that have been
+                    read, so a count that is short of some says so. */}
+                <Figure
+                  value={words}
+                  one="word"
+                  many="words"
+                  {...(read < notes ? { note: `in the ${read.toLocaleString()} read so far` } : {})}
+                />
+                {diagrams > 0 && <Figure value={diagrams} one="diagram" many="diagrams" />}
+                <li className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={`h-2 w-2 rounded-full ${
+                      unbacked === 0 ? "bg-[var(--fl-ok)]" : "bg-[var(--fl-warn)]"
+                    }`}
+                  />
+                  {unbacked === 0
+                    ? "Everything is on GitHub"
+                    : `${unbacked.toLocaleString()} saved on this device only`}
+                </li>
+              </ul>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Link href="/editor" className="fl-btn fl-btn-ghost">
+              Open editor
+            </Link>
             <button
               type="button"
               onClick={newNote}
               disabled={!active}
-              className="fl-btn fl-btn-primary !py-2.5 disabled:opacity-40"
+              className="fl-btn fl-btn-primary disabled:opacity-40"
             >
               New note
             </button>
-            <Link href="/editor" className="fl-btn fl-btn-ghost !py-2.5">
-              Open editor
-            </Link>
           </div>
         </div>
 
@@ -361,286 +399,81 @@ export function DashboardPanel({
           </div>
         )}
 
-        {/* ── Stats ────────────────────────────────────────────────────── */}
-        <section className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label="Notes" value={library.totals.notes.toLocaleString()} />
-          {/* Word and diagram counts can only come from notes that have been
-              read. Saying so is the difference between a number that is filling
-              in and a number that appears to be changing on its own. */}
-          <Stat
-            label="Words"
-            value={library.totals.words.toLocaleString()}
-            hint={coverage(library.totals.read, library.totals.notes)}
-          />
-          <Stat
-            label="Diagrams"
-            value={library.totals.diagrams.toLocaleString()}
-            hint={coverage(library.totals.read, library.totals.notes)}
-          />
-          <Stat
-            label="Not backed up"
-            value={library.totals.unbacked.toLocaleString()}
-            hint={
-              library.totals.unbacked === 0
-                ? "Everything is on GitHub"
-                : "Saved on this device only"
-            }
-          />
-        </section>
-
-        {/* ── Repositories ─────────────────────────────────────────────── */}
-        <section className="mb-8">
-          <SectionLabel>Repositories</SectionLabel>
-
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {library.workspaces.map((slice) => {
-              const selected = active?.workspace.id === slice.workspace.id;
-              const words = slice.entries.reduce((total, entry) => total + entry.words, 0);
-
-              return (
-                /* The card is a group, not one big button: it holds the
-                   disconnect control, and a button cannot contain a button. */
-                <div
-                  key={slice.workspace.id}
-                  className={`relative rounded-xl border transition ${
-                    selected
-                      ? "border-[var(--fl-accent)] bg-[var(--fl-accent-soft)]"
-                      : "border-[var(--fl-border)] bg-[var(--fl-surface)] hover:border-[var(--fl-border-strong)]"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => selectWorkspace(slice.workspace)}
-                    className="block w-full rounded-xl p-4 pr-11 text-left"
-                  >
-                    <span className="mb-1 flex items-center gap-2">
-                      <span className="truncate font-semibold text-[var(--fl-text)]">
-                        {slice.workspace.name}
-                      </span>
-                      {slice.workspace.isLocal && (
-                        <span className="shrink-0 rounded bg-[var(--fl-elevated)] px-1.5 py-0.5 text-[11px] uppercase tracking-wide text-[var(--fl-muted)]">
-                          this device
-                        </span>
-                      )}
-                    </span>
-
-                    <span className="block truncate font-mono text-[11.5px] text-[var(--fl-muted)]">
-                      {slice.workspace.isLocal
-                        ? "Not backed by a repository"
-                        : `${slice.workspace.repo.owner}/${slice.workspace.repo.repo}@${slice.workspace.repo.branch}${
-                            slice.workspace.repo.directory
-                              ? `/${slice.workspace.repo.directory}`
-                              : ""
-                          }`}
-                    </span>
-
-                    <span className="mt-2 block text-[12.5px] text-[var(--fl-muted)]">
-                      {slice.entries.length} note{slice.entries.length === 1 ? "" : "s"} ·{" "}
-                      {words.toLocaleString()} words
-                      {slice.pending > 0 && ` · ${slice.pending} waiting`}
-                    </span>
-
-                    {slice.error && (
-                      <span className="mt-1.5 block text-[12px] text-[var(--fl-danger)]">
-                        {slice.error}
-                      </span>
-                    )}
-                  </button>
-
-                  {/* The on-device workspace has no repository to disconnect
-                      from, and is where notes go when there is nowhere else. */}
-                  {!slice.workspace.isLocal && (
-                    <button
-                      type="button"
-                      aria-label={`Disconnect ${slice.workspace.name}`}
-                      title={`Disconnect ${slice.workspace.name} from this device`}
-                      onClick={() => disconnect(slice)}
-                      className="absolute right-2 top-2 rounded-lg p-1.5 text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-danger)]"
-                    >
-                      <svg
-                        viewBox="0 0 16 16"
-                        className="h-3.5 w-3.5"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.6"
-                        strokeLinecap="round"
-                      >
-                        <path d="M4 4l8 8M12 4l-8 8" />
-                      </svg>
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-
-            {!firstRun && (
-              <button
-                type="button"
-                onClick={() => setAddingRepo((value) => !value)}
-                className="rounded-xl border border-dashed border-[var(--fl-border-strong)] p-4 text-left text-sm text-[var(--fl-muted)] transition hover:border-[var(--fl-accent)] hover:text-[var(--fl-text)]"
+        <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-14">
+          {/* ── Notebooks, folders and tags ────────────────────────────── */}
+          <aside className="mb-6 lg:mb-0">
+            <button
+              type="button"
+              onClick={() => setRailOpen((open) => !open)}
+              aria-expanded={railOpen}
+              aria-controls="library-rail"
+              className="flex w-full items-center gap-2.5 rounded-xl border border-[var(--fl-border)] px-4 py-3 text-left text-[15px] lg:hidden"
+            >
+              <HeaderIcon name="folder" />
+              <span className="min-w-0 flex-1 truncate font-medium">
+                {folder?.split("/").pop() ?? active?.workspace.name ?? "Notebooks"}
+              </span>
+              <svg
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+                className={`h-4 w-4 text-[var(--fl-muted)] transition-transform ${railOpen ? "rotate-180" : ""}`}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               >
-                <span className="block font-semibold text-[var(--fl-text)]">
-                  {addingRepo ? "Close" : "Connect a repository"}
-                </span>
-                <span className="mt-1 block text-[12.5px]">
-                  Use another repo, or a project&rsquo;s docs folder.
-                </span>
-              </button>
-            )}
-          </div>
-
-          {addingRepo && !firstRun && (
-            <div className="mt-4">
-              <RepoChooser onConnect={connect} />
+                <path d="m4 6 4 4 4-4" />
+              </svg>
+            </button>
+            <div
+              id="library-rail"
+              className={`${railOpen ? "mt-4" : "hidden"} lg:sticky lg:top-24 lg:mt-0 lg:-ml-2 lg:block lg:max-h-[calc(100vh-7.5rem)] lg:overflow-y-auto lg:pb-4`}
+            >
+              <LibraryRail
+                workspaces={library.workspaces}
+                active={active}
+                folder={folder}
+                onWorkspace={selectWorkspace}
+                onFolder={browseFolder}
+                onDisconnect={disconnect}
+                onConnect={
+                  firstRun
+                    ? undefined
+                    : () => {
+                        setAddingRepo((open) => !open);
+                        showTop();
+                      }
+                }
+                connecting={addingRepo}
+                tags={tags}
+                tag={tag}
+                onTag={filterTag}
+                showAllTags={showAllTags}
+                onToggleTags={() => setShowAllTags((value) => !value)}
+              />
             </div>
-          )}
-        </section>
+          </aside>
 
-        {/* ── Published pages ──────────────────────────────────────────── */}
-        {active && !active.workspace.isLocal && (
-          <PublishedPages
-            workspace={active.workspace}
-            state={published}
-            confirm={(request) =>
-              setPrompt({
-                title: request.title,
-                label: "",
-                destructive: true,
-                confirmLabel: "Unpublish",
-                body: request.body,
-                onConfirm: request.onConfirm,
-              })
-            }
-          />
-        )}
-
-        {/* ── Recent ───────────────────────────────────────────────────── */}
-        {recent.length > 0 && (
-          <section className="mb-8">
-            <SectionLabel>Pick up where you left off</SectionLabel>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {recent.map((entry) => (
-                <Link
-                  key={entry.id}
-                  href={editorHref(entry)}
-                  className="rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-4 transition hover:border-[var(--fl-border-strong)] hover:shadow-[var(--fl-shadow)]"
+          <div ref={topRef} className="min-w-0 scroll-mt-24">
+            {addingRepo && !firstRun && (
+              <div className="mb-10">
+                <RepoChooser onConnect={connect} />
+                <button
+                  type="button"
+                  onClick={() => setAddingRepo(false)}
+                  className="fl-btn fl-btn-ghost mt-3 !py-2 !text-[13px]"
                 >
-                  <span className="block truncate font-medium text-[var(--fl-text)]">
-                    {entry.title}
-                  </span>
-                  {entry.excerpt && (
-                    <span className="mt-1 block line-clamp-2 text-[13px] leading-relaxed text-[var(--fl-muted)]">
-                      {entry.excerpt}
-                    </span>
-                  )}
-                  <span className="mt-2 block text-[12px] text-[var(--fl-muted)]">
-                    {formatWhen(entry.updatedAt)}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* ── Echoes ───────────────────────────────────────────────────── */}
-        <EchoesSection
-          sources={echoSources}
-          today={dateStamp(new Date())}
-          hrefFor={(source) =>
-            `/editor?ws=${encodeURIComponent(active?.workspace.id ?? "")}&note=${encodeURIComponent(source.path)}`
-          }
-        />
-
-        {/* ── Fading ───────────────────────────────────────────────────── */}
-        {slipping.length > 0 && (
-          <section className="mb-8" aria-label="Fading from memory">
-            <SectionLabel>Fading from memory</SectionLabel>
-            <p className="-mt-1 mb-3 text-[12.5px] text-[var(--fl-muted)]">
-              Notes you came back to before and have not read in a while. An estimate from when you
-              last opened them on this device.
-            </p>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {slipping.map(({ item: entry, recall: left, since }) => (
-                <div
-                  key={entry.id}
-                  className="rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-4"
-                  data-testid="fading-note"
-                >
-                  <span className="block truncate font-medium text-[var(--fl-text)]">
-                    {entry.title}
-                  </span>
-                  <span className="mt-1 flex items-center gap-2 text-[12px] text-[var(--fl-muted)]">
-                    <span
-                      className="h-1.5 w-16 overflow-hidden rounded-full bg-[var(--fl-elevated)]"
-                      aria-hidden="true"
-                    >
-                      <span
-                        className="block h-full bg-[var(--fl-accent)]"
-                        style={{ width: `${Math.round(left * 100)}%` }}
-                      />
-                    </span>
-                    {left < 0.05 ? "Mostly forgotten" : `About ${Math.round(left * 100)}% left`} ·
-                    read {since} days ago
-                  </span>
-                  <span className="mt-3 flex gap-2 text-[12.5px]">
-                    <Link
-                      href={editorHref(entry)}
-                      className="rounded-lg border border-[var(--fl-border)] px-2.5 py-1 text-[var(--fl-text)] hover:bg-[var(--fl-elevated)]"
-                    >
-                      Reread
-                    </Link>
-                    <Link
-                      href={`${editorHref(entry)}&then=explain`}
-                      className="rounded-lg px-2.5 py-1 text-[var(--fl-muted)] hover:text-[var(--fl-text)]"
-                    >
-                      Test myself
-                    </Link>
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* ── The index ────────────────────────────────────────────────── */}
-        <section ref={indexRef} className="scroll-mt-20">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <SectionLabel className="!mb-0">
-              {/* The on-device workspace is already named as a place, so
-                  "all notes in On this device" would read twice over. */}
-              {!active || active.workspace.isLocal
-                ? "All notes on this device"
-                : `All notes in ${active.workspace.name}`}
-            </SectionLabel>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <div
-                role="tablist"
-                onKeyDown={tabKeys}
-                aria-label="How to show the notes"
-                className="flex shrink-0 rounded-lg border border-[var(--fl-border)] p-0.5"
-              >
-                {VIEWS.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    role="tab"
-                    aria-selected={view === option.value}
-                    tabIndex={tabStop(view === option.value)}
-                    title={option.hint}
-                    onClick={() => chooseView(option.value)}
-                    className={`rounded-[6px] px-2.5 py-1 text-[12.5px] font-medium transition-colors ${
-                      view === option.value
-                        ? "bg-[var(--fl-accent)] text-[var(--fl-accent-contrast)]"
-                        : "text-[var(--fl-muted)] hover:text-[var(--fl-text)]"
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
+                  Close
+                </button>
               </div>
+            )}
 
+            {/* ── Search ─────────────────────────────────────────────── */}
+            <div className="relative mb-10">
+              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--fl-muted)]">
+                <HeaderIcon name="search" className="h-5 w-5" />
+              </span>
               <input
                 type="search"
                 value={query}
@@ -650,10 +483,10 @@ export function DashboardPanel({
                 }}
                 placeholder="Search your notes…"
                 aria-label="Search notes"
-                className="fl-input w-56"
+                className="fl-input !rounded-xl !py-3.5 !pl-12 !pr-32 !text-[16px]"
               />
               <label
-                className="flex items-center gap-1.5 text-[12px] text-[var(--fl-muted)]"
+                className="absolute right-4 top-1/2 flex -translate-y-1/2 cursor-pointer items-center gap-1.5 text-[13px] text-[var(--fl-muted)]"
                 title="Also find notes about the same thing in other words — learned from your own notes, on this device"
               >
                 <input
@@ -664,100 +497,261 @@ export function DashboardPanel({
                 />
                 By meaning
               </label>
-              <label className="sr-only" htmlFor="dashboard-sort">
-                Sort notes
-              </label>
-              <select
-                id="dashboard-sort"
-                // The tree is ordered by the repository's own structure, so a
-                // sort key would have nothing to act on.
-                disabled={view === "tree"}
-                value={sort}
-                onChange={(event) => {
-                  setSort(event.target.value as SortKey);
-                  setVisible(PAGE_SIZE);
-                }}
-                className="fl-input !py-2 text-sm"
-              >
-                {SORTS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
             </div>
-          </div>
 
-          <FolderNav
-            entries={entries}
-            folder={folder}
-            onFolder={browseFolder}
-            tags={tags}
-            tag={tag}
-            onTag={filterTag}
-            showAllTags={showAllTags}
-            onToggleTags={() => setShowAllTags((value) => !value)}
-          />
+            {!narrowed && (
+              <>
+                {/* ── Recent ─────────────────────────────────────────── */}
+                {recent.length > 0 && (
+                  <section className="mb-14">
+                    <SectionTitle>Pick up where you left off</SectionTitle>
+                    <RecentCommits entries={recent} editorHref={editorHref} />
+                  </section>
+                )}
 
-          {meaningFallback && (
-            <p role="status" className="mb-2 text-[12.5px] text-[var(--fl-muted)]">
-              No note contains those words. These are the closest in meaning, going by how your
-              notes use them.
-            </p>
-          )}
+                {/* ── Echoes ───────────────────────────────────────────────────── */}
+                <EchoesSection
+                  sources={echoSources}
+                  today={dateStamp(new Date())}
+                  hrefFor={(source) =>
+                    `/editor?ws=${encodeURIComponent(active?.workspace.id ?? "")}&note=${encodeURIComponent(source.path)}`
+                  }
+                />
 
-          {view === "list" && (
-            <NoteList
-              entries={page}
-              editorHref={editorHref}
-              emptyMessage={emptyMessage}
-              snippets={snippets}
-            />
-          )}
+                {/* ── Fading ───────────────────────────────────────────────────── */}
+                {slipping.length > 0 && (
+                  <section className="mb-14" aria-label="Fading from memory">
+                    <SectionTitle note="Notes you came back to before and have not read in a while. An estimate from when you last opened them on this device.">
+                      Fading from memory
+                    </SectionTitle>
+                    <ul className="divide-y divide-[var(--fl-border)] border-y border-[var(--fl-border)]">
+                      {slipping.map(({ item: entry, recall: left, since }) => (
+                        <li
+                          key={entry.id}
+                          className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3"
+                          data-testid="fading-note"
+                        >
+                          <span className="min-w-[min(100%,14rem)] flex-1">
+                            <span className="block truncate text-[15px] font-medium">
+                              {entry.title}
+                            </span>
+                            <span className="mt-1 flex items-center gap-2 text-[12.5px] text-[var(--fl-muted)]">
+                              <span
+                                className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-[var(--fl-border)]"
+                                aria-hidden="true"
+                              >
+                                <span
+                                  className="block h-full bg-[var(--fl-accent)]"
+                                  style={{ width: `${Math.round(left * 100)}%` }}
+                                />
+                              </span>
+                              {left < 0.05
+                                ? "Mostly forgotten"
+                                : `About ${Math.round(left * 100)}% left`}{" "}
+                              · read {since} days ago
+                            </span>
+                          </span>
+                          <span className="flex gap-1 text-[13px] font-medium">
+                            <Link
+                              href={editorHref(entry)}
+                              className="rounded-lg px-2.5 py-1.5 text-[var(--fl-accent)] hover:bg-[var(--fl-accent-soft)]"
+                            >
+                              Reread
+                            </Link>
+                            <Link
+                              href={`${editorHref(entry)}&then=explain`}
+                              className="rounded-lg px-2.5 py-1.5 text-[var(--fl-muted)] hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
+                            >
+                              Test myself
+                            </Link>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
 
-          {view === "grid" && (
-            <NoteGrid
-              entries={page}
-              editorHref={editorHref}
-              emptyMessage={emptyMessage}
-              snippets={snippets}
-            />
-          )}
+                {/* ── Published pages ──────────────────────────────────────────── */}
+                {active && !active.workspace.isLocal && (
+                  <PublishedPages
+                    workspace={active.workspace}
+                    state={published}
+                    confirm={(request) =>
+                      setPrompt({
+                        title: request.title,
+                        label: "",
+                        destructive: true,
+                        confirmLabel: "Unpublish",
+                        body: request.body,
+                        onConfirm: request.onConfirm,
+                      })
+                    }
+                  />
+                )}
+              </>
+            )}
 
-          {/* The tree draws every match rather than a page of them: a folder
+            {/* ── The index ────────────────────────────────────────────────── */}
+            <section aria-labelledby="notes-heading">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                <h2
+                  id="notes-heading"
+                  className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[17px] font-semibold"
+                >
+                  {folder === null ? (
+                    "All notes"
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => browseFolder(null)}
+                      className="font-normal text-[var(--fl-muted)] hover:text-[var(--fl-text)]"
+                    >
+                      All notes
+                    </button>
+                  )}
+                  {folderTrail(folder).map((step) => (
+                    <span key={step.path} className="flex min-w-0 items-center gap-1.5">
+                      <span aria-hidden="true" className="font-normal text-[var(--fl-muted)]">
+                        /
+                      </span>
+                      {step.path === folder ? (
+                        <span className="truncate">{step.name}</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => browseFolder(step.path)}
+                          className="truncate font-normal text-[var(--fl-muted)] hover:text-[var(--fl-text)]"
+                        >
+                          {step.name}
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                  {tag !== null && (
+                    <button
+                      type="button"
+                      onClick={() => filterTag(null)}
+                      aria-label={`Stop filtering by #${tag}`}
+                      className="ml-1 rounded-lg bg-[var(--fl-accent-soft)] px-2 py-0.5 text-[13px] font-medium text-[var(--fl-accent)]"
+                    >
+                      #{tag} ×
+                    </button>
+                  )}
+                  <span className="ml-1 text-[13px] font-normal tabular-nums text-[var(--fl-muted)]">
+                    {results.length.toLocaleString()}
+                  </span>
+                </h2>
+
+                <div className="flex items-center gap-2">
+                  <div
+                    role="tablist"
+                    onKeyDown={tabKeys}
+                    aria-label="How to show the notes"
+                    className="flex shrink-0 rounded-[10px] bg-[var(--fl-elevated)] p-0.5"
+                  >
+                    {VIEWS.map((option) => (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="tab"
+                        aria-selected={view === option.value}
+                        tabIndex={tabStop(view === option.value)}
+                        title={option.hint}
+                        onClick={() => chooseView(option.value)}
+                        className={`rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
+                          view === option.value
+                            ? "bg-[var(--fl-surface)] text-[var(--fl-text)] shadow-sm"
+                            : "text-[var(--fl-muted)] hover:text-[var(--fl-text)]"
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                  {/* The tree is in the repository's own order, so there is
+                      nothing for a sort to act on. */}
+                  {view !== "tree" && (
+                    <select
+                      aria-label="Sort notes"
+                      value={sort}
+                      onChange={(event) => {
+                        setSort(event.target.value as SortKey);
+                        setVisible(PAGE_SIZE);
+                      }}
+                      className="fl-input !w-auto !border-transparent !bg-transparent !text-[13px]"
+                    >
+                      {SORTS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              </div>
+
+              {meaningFallback && (
+                <p role="status" className="mb-2 text-[12.5px] text-[var(--fl-muted)]">
+                  No note contains those words. These are the closest in meaning, going by how your
+                  notes use them.
+                </p>
+              )}
+
+              {view === "list" && (
+                <NoteList
+                  entries={page}
+                  editorHref={editorHref}
+                  emptyMessage={emptyMessage}
+                  snippets={snippets}
+                />
+              )}
+
+              {view === "grid" && (
+                <NoteGrid
+                  entries={page}
+                  editorHref={editorHref}
+                  emptyMessage={emptyMessage}
+                  snippets={snippets}
+                />
+              )}
+
+              {/* The tree draws every match rather than a page of them: a folder
               showing 3 of its 11 notes, with a "show 40 more" button below the
               whole tree, would be a lie about what is in the repository. */}
-          {view === "tree" && (
-            <NoteTree
-              entries={results}
-              editorHref={editorHref}
-              emptyMessage={emptyMessage}
-              expandAll={query.trim().length > 0 || tag !== null}
-            />
-          )}
-
-          {view !== "tree" && results.length > 0 && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[12.5px] text-[var(--fl-muted)]">
-                Showing {page.length.toLocaleString()} of {results.length.toLocaleString()}
-                {results.length === entries.length
-                  ? ""
-                  : ` matching note${results.length === 1 ? "" : "s"}`}
-                {library.indexing ? " — still reading, so search will get better." : ""}
-              </p>
-
-              {page.length < results.length && (
-                <button
-                  type="button"
-                  onClick={() => setVisible((count) => count + PAGE_SIZE)}
-                  className="fl-btn fl-btn-ghost !py-1.5 !text-[13px]"
-                >
-                  Show {Math.min(PAGE_SIZE, results.length - page.length)} more
-                </button>
+              {view === "tree" && (
+                <NoteTree
+                  entries={results}
+                  editorHref={editorHref}
+                  emptyMessage={emptyMessage}
+                  expandAll={query.trim().length > 0 || tag !== null}
+                  within={folder}
+                />
               )}
-            </div>
-          )}
-        </section>
+
+              {view !== "tree" && results.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-[12.5px] text-[var(--fl-muted)]">
+                    Showing {page.length.toLocaleString()} of {results.length.toLocaleString()}
+                    {results.length === entries.length
+                      ? ""
+                      : ` matching note${results.length === 1 ? "" : "s"}`}
+                    {library.indexing ? " — still reading, so search will get better." : ""}
+                  </p>
+
+                  {page.length < results.length && (
+                    <button
+                      type="button"
+                      onClick={() => setVisible((count) => count + PAGE_SIZE)}
+                      className="fl-btn fl-btn-ghost !py-1.5 !text-[13px]"
+                    >
+                      Show {Math.min(PAGE_SIZE, results.length - page.length)} more
+                    </button>
+                  )}
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
       </div>
 
       {/* The same footer every other page has.
@@ -777,14 +771,10 @@ export function DashboardPanel({
 
 function Header({
   user,
-  theme,
-  onToggleTheme,
   onSignOut,
   githubAvailable,
 }: {
   user: SessionUser | null;
-  theme: string;
-  onToggleTheme: () => void;
   onSignOut: () => void;
   githubAvailable: boolean;
 }) {
@@ -796,14 +786,7 @@ function Header({
         </Link>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
-          >
-            {theme === "dark" ? "☀" : "☾"}
-          </button>
+          <ThemeToggle />
 
           {user ? (
             <>
@@ -824,7 +807,7 @@ function Header({
               <button
                 type="button"
                 onClick={onSignOut}
-                className="fl-btn fl-btn-ghost !py-2 !text-sm"
+                className="rounded-lg px-3 py-2 text-sm text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
               >
                 Sign out
               </button>
@@ -839,16 +822,6 @@ function Header({
         </div>
       </div>
     </header>
-  );
-}
-
-function SectionLabel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <h2
-      className={`mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)] ${className}`}
-    >
-      {children}
-    </h2>
   );
 }
 
@@ -905,29 +878,27 @@ function AccessError({
   );
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+/** One count in the line under the greeting. */
+function Figure({
+  value,
+  one,
+  many,
+  note,
+}: {
+  value: number;
+  one: string;
+  many: string;
+  note?: string;
+}) {
   return (
-    <div className="rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-4">
-      <p className="text-2xl font-semibold tracking-tight text-[var(--fl-text)]">{value}</p>
-      <p className="mt-0.5 text-[13px] text-[var(--fl-muted)]">{label}</p>
-      {hint && <p className="mt-0.5 text-[11.5px] text-[var(--fl-muted)]">{hint}</p>}
-    </div>
+    <li>
+      <span className="font-medium tabular-nums text-[var(--fl-text)]">
+        {value.toLocaleString()}
+      </span>{" "}
+      {value === 1 ? one : many}
+      {note && ` ${note}`}
+    </li>
   );
-}
-
-/** "all 155 read" / "120 of 155 read" — never silent about what is missing. */
-function coverage(read: number, total: number): string {
-  if (total === 0) return "";
-  if (total === 1) return read >= 1 ? "from the one note" : "from 0 of 1 note read so far";
-  if (read >= total) return `from all ${total.toLocaleString()} notes`;
-  return `from ${read.toLocaleString()} of ${total.toLocaleString()} notes read so far`;
-}
-
-function describeLibrary(notes: number, repositories: number): string {
-  if (notes === 0) return "Nothing written yet — start with a note.";
-  return `${notes.toLocaleString()} note${notes === 1 ? "" : "s"} across ${repositories} ${
-    repositories === 1 ? "workspace" : "workspaces"
-  }.`;
 }
 
 function subscribeToStorage(onChange: () => void): () => void {
