@@ -161,6 +161,23 @@ describe("EditorSidebar — where new things go", () => {
     expect(onCreateFolder).toHaveBeenCalledWith("Fieldwork/Soil surveys");
   });
 
+  it("offers a new folder outside the one you are working in", () => {
+    const { onCreateFolder } = renderSidebar("Fieldwork/Soil surveys");
+
+    fireEvent.click(screen.getByLabelText("More ways to add"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "New folder…" }));
+
+    expect(onCreateFolder).toHaveBeenCalledWith("");
+  });
+
+  it("offers one new folder, not two, at the top of the repository", () => {
+    renderSidebar("");
+
+    fireEvent.click(screen.getByLabelText("More ways to add"));
+
+    expect(screen.getAllByRole("menuitem", { name: /^New folder/ })).toHaveLength(1);
+  });
+
   it("falls back to the repository root when no note is open", () => {
     const { onCreateNote } = renderSidebar("", { activePath: null });
 

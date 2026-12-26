@@ -641,11 +641,12 @@ export function EditorSidebar(props: EditorSidebarProps) {
           >
             {(
               [
+                // Starts at the top, where the dialog's list can move it. With
+                // only the line below, a folder looked possible nowhere else.
+                ["New folder…", () => props.onCreateFolder("")],
                 [
-                  props.currentFolder
-                    ? `New folder in ${nameOf(props.currentFolder)}`
-                    : "New folder",
-                  () => props.onCreateFolder(props.currentFolder),
+                  `New folder in ${nameOf(props.currentFolder)}`,
+                  props.currentFolder ? () => props.onCreateFolder(props.currentFolder) : undefined,
                 ],
                 ["Import Markdown files…", props.onImportFiles],
                 ["Open a Markdown file…", props.onOpenMarkdownFile],
