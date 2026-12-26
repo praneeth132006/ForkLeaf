@@ -662,6 +662,7 @@ select:not([multiple]):not([size]) {
   transition: background-color 140ms ease;
 }
 
+.fl-neighbours a:is(:hover, :focus-visible) .fl-footer-dot,
 .fl-footer-tree > nav:is(:hover, :focus-within) .fl-footer-dot {
   background: var(--branch);
 }
@@ -695,6 +696,59 @@ select:not([multiple]):not([size]) {
     height: 2px;
     background: var(--fl-border-strong);
   }
+}
+
+/* The documentation's front page: a branch for each section. */
+.fl-doc-section .fl-twigs > li:has(a:is(:hover, :focus-visible))::before,
+.fl-doc-section .fl-twigs > li:has(~ li a:is(:hover, :focus-visible))::after,
+.fl-doc-section .fl-twigs:has(a:is(:hover, :focus-visible))::before {
+  z-index: 1;
+  border-color: var(--branch);
+}
+
+/* The pages either side of an article, on one line. */
+.fl-neighbours {
+  position: relative;
+}
+
+.fl-neighbours::before {
+  content: "";
+  position: absolute;
+  inset: 0.625rem 0 auto 0;
+  height: 2px;
+  background: linear-gradient(to right, var(--fl-border-strong) 60%, transparent);
+}
+
+/* The features page: each area a line, each feature a commit on it. */
+.fl-commits > li {
+  position: relative;
+}
+
+.fl-commits > li::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 0.3125rem;
+  height: 0.875rem;
+  width: 0.875rem;
+  border: 2px solid var(--branch);
+  border-radius: 9999px;
+  background: var(--fl-bg);
+}
+
+.fl-commits > li:is([data-new], :target)::before {
+  background: var(--branch);
+}
+
+.fl-commits > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 0.375rem;
+  top: 0.75rem;
+  bottom: -0.75rem;
+  width: 2px;
+  background: color-mix(in oklab, var(--branch) 45%, var(--fl-bg));
 }
 
 /* What signing in does, as a branch that leaves main and is merged back. */

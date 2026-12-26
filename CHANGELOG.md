@@ -17,6 +17,10 @@ Notebooks and their folders are branches down the left, and search comes first. 
 
 The sign-in page shows what happens after you press the button, as a branch that leaves main and is merged back. The footer is four branches off one line, with each link listed once. Signing in for public repositories only has moved to the home page and the documentation.
 
+### Features and documentation, easier to find your way in
+
+The features page is a list you can scan, each feature a commit on its area's branch with where to find it beside it. The documentation has a search for its pages, opens only the section you are reading, lists the headings of the page beside it, and has its contents on a phone too.
+
 ### The dashboard opens as a tree
 
 Your notes appear in their folders first. List and Cards are one press away, and a view you have already chosen is kept.

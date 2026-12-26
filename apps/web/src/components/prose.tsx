@@ -14,7 +14,7 @@ export function H2({ id, children }: { id: string; children: React.ReactNode }) 
   return (
     <h2
       id={id}
-      className="mt-14 scroll-mt-24 border-t border-[var(--fl-border)] pt-8 text-[1.6rem] font-semibold tracking-[-0.02em] text-[var(--fl-text)] first:mt-0 first:border-0 first:pt-0"
+      className="mt-14 scroll-mt-8 text-[1.75rem] font-medium leading-tight tracking-[-0.03em] text-[var(--fl-text)] first:mt-0"
     >
       {children}
     </h2>
@@ -25,7 +25,7 @@ export function H3({ id, children }: { id?: string; children: React.ReactNode })
   return (
     <h3
       {...(id ? { id } : {})}
-      className="mt-9 scroll-mt-24 text-[1.15rem] font-semibold tracking-[-0.015em] text-[var(--fl-text)]"
+      className="mt-9 scroll-mt-8 text-[1.1875rem] font-medium tracking-[-0.015em] text-[var(--fl-text)]"
     >
       {children}
     </h3>
@@ -113,14 +113,14 @@ export function Note({
 
 export function Table({ head, rows }: { head: string[]; rows: React.ReactNode[][] }) {
   return (
-    <div className="mt-5 overflow-x-auto rounded-xl border border-[var(--fl-border)]">
+    <div className="mt-6 overflow-x-auto">
       <table className="w-full border-collapse text-[14px]">
         <thead>
-          <tr className="bg-[var(--fl-elevated)]">
+          <tr>
             {head.map((cell) => (
               <th
                 key={cell}
-                className="whitespace-nowrap px-4 py-2.5 text-left font-semibold text-[var(--fl-text)]"
+                className="whitespace-nowrap py-2.5 pr-6 text-left font-medium text-[var(--fl-text)]"
               >
                 {cell}
               </th>
@@ -133,7 +133,7 @@ export function Table({ head, rows }: { head: string[]; rows: React.ReactNode[][
               {row.map((cell, cellIndex) => (
                 <td
                   key={cellIndex}
-                  className="px-4 py-2.5 align-top leading-[1.6] text-[var(--fl-muted)] [&>strong]:text-[var(--fl-text)]"
+                  className="py-3 pr-6 align-top leading-[1.6] text-[var(--fl-muted)] [&>strong]:text-[var(--fl-text)]"
                 >
                   {cell}
                 </td>

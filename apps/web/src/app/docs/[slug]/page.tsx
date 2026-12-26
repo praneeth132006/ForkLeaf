@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ALL_DOC_PAGES, docNeighbours, findDocPage } from "../nav";
+import { ALL_DOC_PAGES, DOC_SECTIONS, docNeighbours, findDocPage } from "../nav";
+import { OnThisPage } from "../OnThisPage";
 import { DOC_CONTENT } from "../content";
 
 /** Every documentation page is static — there is nothing per-request about them. */
@@ -36,60 +37,58 @@ export default async function DocPage({ params }: { params: Promise<{ slug: stri
 
   const { previous, next } = docNeighbours(slug);
 
+  const section = DOC_SECTIONS.find((item) => item.pages.includes(page));
+  const article = `doc-${slug}`;
+
   return (
-    <article className="min-w-0">
-      <nav aria-label="Breadcrumb" className="mb-4 text-[13px] text-[var(--fl-muted)]">
-        <Link href="/docs" className="transition-colors hover:text-[var(--fl-text)]">
-          Documentation
-        </Link>
-        <span aria-hidden="true" className="mx-1.5">
-          /
-        </span>
-        <span className="text-[var(--fl-text)]">{page.title}</span>
-      </nav>
+    <div className="gap-x-12 xl:grid xl:grid-cols-[minmax(0,1fr)_11rem]">
+      <article id={article} className="min-w-0 max-w-2xl">
+        <nav aria-label="Breadcrumb" className="mb-4 text-[14px] text-[var(--fl-muted)]">
+          <Link href="/docs" className="transition-colors hover:text-[var(--fl-text)]">
+            Documentation
+          </Link>
+          {section && (
+            <>
+              <span aria-hidden="true" className="mx-1.5">
+                /
+              </span>
+              <span>{section.title}</span>
+            </>
+          )}
+        </nav>
 
-      <h1 className="text-[2.25rem] font-semibold leading-[1.12] tracking-[-0.03em] text-[var(--fl-text)]">
+        <h1 className="text-balance text-[2.25rem] font-medium leading-[1.08] tracking-[-0.035em] text-[var(--fl-text)] sm:text-[3rem]">
+          {page.title}
+        </h1>
+
+        <div className="mt-6">
+          <Content />
+        </div>
+
+        <nav aria-label="More documentation" className="fl-neighbours mt-20 grid grid-cols-2">
+          {previous ? <Neighbour page={previous} label="Previous" /> : <span aria-hidden="true" />}
+          {next && <Neighbour page={next} label="Next" />}
+        </nav>
+      </article>
+
+      <aside className="hidden xl:block">
+        <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">
+          <OnThisPage key={article} article={article} />
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+/** The page before or after this one, as the next commit along the line. */
+function Neighbour({ page, label }: { page: { slug: string; title: string }; label: string }) {
+  return (
+    <Link href={`/docs/${page.slug}`} className="group relative block pr-4 pt-7">
+      <span aria-hidden="true" className="fl-footer-dot [--branch:var(--fl-accent)]" />
+      <span className="block text-[13px] text-[var(--fl-muted)]">{label}</span>
+      <span className="mt-0.5 block text-[16px] font-medium text-[var(--fl-text)] underline-offset-4 group-hover:underline">
         {page.title}
-      </h1>
-
-      <div className="mt-8 max-w-2xl">
-        <Content />
-      </div>
-
-      <nav
-        aria-label="More documentation"
-        className="mt-16 grid gap-3 border-t border-[var(--fl-border)] pt-8 sm:grid-cols-2"
-      >
-        {previous ? (
-          <Link
-            href={`/docs/${previous.slug}`}
-            className="fl-card group p-4 transition-colors hover:border-[var(--fl-accent)]"
-          >
-            <span className="text-[11.5px] uppercase tracking-[0.12em] text-[var(--fl-muted)]">
-              ← Previous
-            </span>
-            <span className="mt-1 block text-[14.5px] font-medium text-[var(--fl-text)] group-hover:text-[var(--fl-accent)]">
-              {previous.title}
-            </span>
-          </Link>
-        ) : (
-          <span />
-        )}
-
-        {next && (
-          <Link
-            href={`/docs/${next.slug}`}
-            className="fl-card group p-4 text-right transition-colors hover:border-[var(--fl-accent)] sm:col-start-2"
-          >
-            <span className="text-[11.5px] uppercase tracking-[0.12em] text-[var(--fl-muted)]">
-              Next →
-            </span>
-            <span className="mt-1 block text-[14.5px] font-medium text-[var(--fl-text)] group-hover:text-[var(--fl-accent)]">
-              {next.title}
-            </span>
-          </Link>
-        )}
-      </nav>
-    </article>
+      </span>
+    </Link>
   );
 }
