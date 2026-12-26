@@ -150,6 +150,16 @@ export function A({ href, children }: { href: string; children: React.ReactNode 
   const className =
     "text-[var(--fl-accent)] underline decoration-[var(--fl-accent)]/40 underline-offset-[3px] transition-colors hover:decoration-[var(--fl-accent)]";
 
+  // Not a page: `Link` would fetch it before anyone pressed it, and fetching the
+  // sign-in route starts a sign-in.
+  if (href.startsWith("/api/")) {
+    return (
+      <a href={href} className={className}>
+        {children}
+      </a>
+    );
+  }
+
   if (href.startsWith("/") || href.startsWith("#")) {
     return (
       <Link href={href} className={className}>

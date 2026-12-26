@@ -21,9 +21,9 @@ export const metadata = {
  * that, and GitHub's own screen names the permission before anything is
  * granted.
  *
- * The narrower grant has not gone anywhere: somebody who only keeps public
- * notes can still ask for `public_repo`, from a quiet link under the button,
- * and the documentation explains both. It is an option, not a step.
+ * The narrower grant, `public_repo`, is not offered here: beside the button it
+ * read as a question nobody could answer yet. The home page's ownership section
+ * and the documentation explain it, and link straight to it.
  */
 export default async function SignInPage({
   searchParams,
@@ -38,8 +38,7 @@ export default async function SignInPage({
   const params = await searchParams;
   const back = safeReturnPath(params.next);
   const expired = params.expired === "1";
-  // Appended to both grant links, so whichever level is chosen ends up in the
-  // same place. Encoded once, here, rather than in each href.
+  // Where GitHub sends them back to, encoded for the sign-in link.
   const next = back ? `&next=${encodeURIComponent(back)}` : "";
 
   if (!githubOAuthConfigured()) {
@@ -87,14 +86,6 @@ export default async function SignInPage({
             <Link href={back ?? "/editor"} className="fl-link">
               Continue without an account
             </Link>
-            <a
-              href={`/api/auth/github?access=public${next}`}
-              data-place={expired ? "expired" : "sign_in_page_public"}
-              className="fl-link"
-              title="Grants public_repo: ForkLeaf cannot open any private repository"
-            >
-              Public repositories only
-            </a>
           </div>
 
           <p className="mt-10 max-w-md text-[13.5px] leading-relaxed text-[var(--fl-muted)]">

@@ -171,8 +171,8 @@ how the test suite and CI exercise the app.
 3. Generate the session secret with `openssl rand -base64 32`, then restart `pnpm dev`.
 
 ForkLeaf requests the `repo` scope because it writes to private repositories;
-`public_repo` is offered on the sign-in page for anyone keeping notes in public
-repositories only.
+`/api/auth/github?access=public` asks for `public_repo` instead, for anyone
+keeping notes in public repositories only.
 
 </details>
 

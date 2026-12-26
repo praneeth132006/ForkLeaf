@@ -15,7 +15,7 @@ Notebooks and their folders are branches down the left, and search comes first. 
 
 ### Sign-in and footer, drawn as branches
 
-The sign-in page shows what happens after you press the button, as a branch that leaves main and is merged back. The footer is four branches off one line, with each link listed once.
+The sign-in page shows what happens after you press the button, as a branch that leaves main and is merged back. The footer is four branches off one line, with each link listed once. Signing in for public repositories only has moved to the home page and the documentation.
 
 ### The dashboard opens as a tree
 
