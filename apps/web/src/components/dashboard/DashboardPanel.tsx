@@ -2,7 +2,7 @@
 
 import { tabKeys, tabStop } from "@/lib/tab-keys";
 import { gently } from "@/lib/scroll-motion";
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { SessionUser, Workspace } from "@forkleaf/types";
@@ -51,6 +51,9 @@ import { track } from "@/lib/firebase/analytics";
 /** Rows rendered at once. Enough to fill a screen and scroll a little. */
 const PAGE_SIZE = 40;
 
+/** The bar that stays at the top of the page, in pixels. */
+const HEADER_HEIGHT = 64;
+
 const VIEWS: { value: IndexView; label: string; hint: string }[] = [
   { value: "tree", label: "Tree", hint: "Folders, as they are in the repository" },
   { value: "list", label: "List", hint: "One row per note, newest first" },
@@ -74,8 +77,11 @@ export function DashboardPanel({
   const library = useLibrary();
   const router = useRouter();
 
-  /** Where the right-hand side starts, to bring the reader back to it. */
-  const topRef = useRef<HTMLDivElement | null>(null);
+  /** The places a click in the rail can lead to. */
+  const chooserRef = useRef<HTMLDivElement | null>(null);
+  const notesRef = useRef<HTMLElement | null>(null);
+  /** Where the last click leads. A new object each time, so a repeat counts. */
+  const [landing, setLanding] = useState<{ on: "notes" | "chooser" } | null>(null);
 
   const [activeId, setActiveId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -207,14 +213,29 @@ export function DashboardPanel({
     [],
   );
 
-  /** After choosing in the rail: the answer is at the top, so be there to see it. */
-  const showTop = useCallback(() => {
+  /**
+   * Once the page has been redrawn for a click, go to what was asked for.
+   *
+   * After, not during: the click also closes the repository chooser and folds
+   * away what the page offers unasked, both of which move the notes. Somewhere
+   * already in the upper half of the screen stays put, so walking down the
+   * folders does not shift the page at every step.
+   */
+  useEffect(() => {
+    const place = landing?.on === "chooser" ? chooserRef.current : notesRef.current;
+    if (!landing || !place) return;
+    const { top } = place.getBoundingClientRect();
+    if (top < HEADER_HEIGHT || top > window.innerHeight / 2) {
+      place.scrollIntoView({ behavior: gently(), block: "start" });
+    }
+  }, [landing]);
+
+  /** After choosing a notebook, folder or tag: its notes, with nothing above them. */
+  const showNotes = useCallback(() => {
     setVisible(PAGE_SIZE);
     setRailOpen(false);
-    const top = topRef.current;
-    if (top && top.getBoundingClientRect().top < 0) {
-      top.scrollIntoView({ behavior: gently(), block: "start" });
-    }
+    setAddingRepo(false);
+    setLanding({ on: "notes" });
   }, []);
 
   const selectWorkspace = useCallback(
@@ -223,25 +244,25 @@ export function DashboardPanel({
       setFolder(null);
       setTag(null);
       setQuery("");
-      showTop();
+      showNotes();
     },
-    [showTop],
+    [showNotes],
   );
 
   const browseFolder = useCallback(
     (next: string | null) => {
       setFolder(next);
-      showTop();
+      showNotes();
     },
-    [showTop],
+    [showNotes],
   );
 
   const filterTag = useCallback(
     (next: string | null) => {
       setTag(next);
-      showTop();
+      showNotes();
     },
-    [showTop],
+    [showNotes],
   );
 
   // Connecting a repository is asking to write in it, so it opens straight in
@@ -441,8 +462,9 @@ export function DashboardPanel({
                   firstRun
                     ? undefined
                     : () => {
-                        setAddingRepo((open) => !open);
-                        showTop();
+                        setAddingRepo(!addingRepo);
+                        setRailOpen(false);
+                        if (!addingRepo) setLanding({ on: "chooser" });
                       }
                 }
                 connecting={addingRepo}
@@ -455,9 +477,9 @@ export function DashboardPanel({
             </div>
           </aside>
 
-          <div ref={topRef} className="min-w-0 scroll-mt-24">
+          <div className="min-w-0">
             {addingRepo && !firstRun && (
-              <div className="mb-10">
+              <div ref={chooserRef} className="mb-10 scroll-mt-24">
                 <RepoChooser onConnect={connect} />
                 <button
                   type="button"
@@ -592,7 +614,7 @@ export function DashboardPanel({
             )}
 
             {/* ── The index ────────────────────────────────────────────────── */}
-            <section aria-labelledby="notes-heading">
+            <section ref={notesRef} aria-labelledby="notes-heading" className="scroll-mt-24">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
                 <h2
                   id="notes-heading"

@@ -20,7 +20,10 @@ interface State {
   atBlockStart: boolean;
   text: (text: string, escape?: boolean) => void;
   write: (text?: string) => void;
+  render: (node: ProseNode, parent: ProseNode, index: number) => void;
   renderInline: (node: ProseNode) => void;
+  /** Bold and the like, by where it is in `out`, until its spaces are tidied. */
+  inlines: { start: number; end?: number }[];
   ensureNewLine: () => void;
   closeBlock: (node: ProseNode) => void;
 }
@@ -146,13 +149,27 @@ export const MixedTaskList = Extension.create({
 
 const DELIMITER: Record<string, string> = { left: ":---", center: ":---:", right: "---:" };
 
-/** One cell on one line, with the pipes in it kept from ending it. */
+/**
+ * One cell on one line, with the pipes in it kept from ending it.
+ *
+ * Bold is tidied when the piece after it is written, going by where the bold
+ * was in `out`. Taking a cell's text back out before that left the tidying to
+ * the next cell, where it cut letters out of whatever was there instead: "in
+ * Caido" was saved as "in ido". So each cell finishes its own, and the space
+ * written to make it do that is trimmed off again.
+ */
 function cellText(state: State, cell: ProseNode): string {
   const parts: string[] = [];
   cell.descendants((node) => {
     if (!node.isTextblock) return true;
     const start = state.out.length;
-    if (node.textContent || node.childCount > 0) state.renderInline(node);
+    const outside = state.inlines;
+    state.inlines = [];
+    if (node.childCount > 0) state.renderInline(node);
+    for (let left = state.inlines.length; left > 0; left -= 1) {
+      state.render(node.type.schema.text(" "), node, node.childCount);
+    }
+    state.inlines = outside;
     parts.push(state.out.slice(start).trim());
     state.out = state.out.slice(0, start);
     return false;
