@@ -948,16 +948,11 @@ export function VisualBuilder({ graph, onChange }: VisualBuilderProps) {
           dialog before the diagram had begun. */}
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[var(--fl-border)] bg-[var(--fl-surface)] px-3 py-2">
         <div className="flex items-center gap-2">
-          <div className="flex items-center rounded-lg border border-[var(--fl-border-strong)] bg-[var(--fl-bg)]">
+          <div className="flex items-center rounded-full bg-[var(--fl-elevated)]">
             <ZoomButton label="Undo (⌘Z)" onClick={undo} disabled={!history.canUndo}>
               <UndoGlyph />
             </ZoomButton>
-            <ZoomButton
-              label="Redo (⌘⇧Z)"
-              onClick={redo}
-              disabled={!history.canRedo}
-              className="border-l border-[var(--fl-border-strong)]"
-            >
+            <ZoomButton label="Redo (⌘⇧Z)" onClick={redo} disabled={!history.canRedo} className="">
               <UndoGlyph flipped />
             </ZoomButton>
           </div>
@@ -967,7 +962,7 @@ export function VisualBuilder({ graph, onChange }: VisualBuilderProps) {
             onClick={tidy}
             disabled={graph.nodes.length === 0}
             title="Lay the diagram out in layers that follow its own arrows"
-            className="rounded-lg border border-[var(--fl-border-strong)] bg-[var(--fl-bg)] px-2.5 py-1 text-[12.5px] text-[var(--fl-text)] transition-colors hover:border-[var(--fl-accent)] hover:text-[var(--fl-accent)] disabled:opacity-40 disabled:hover:border-[var(--fl-border-strong)] disabled:hover:text-[var(--fl-text)]"
+            className="rounded-full px-3 py-1 text-[13px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)] disabled:opacity-40 disabled:hover:text-[var(--fl-text)]"
           >
             Tidy up
           </button>
@@ -997,7 +992,7 @@ export function VisualBuilder({ graph, onChange }: VisualBuilderProps) {
             </label>
           )}
 
-          <div className="flex items-center rounded-lg border border-[var(--fl-border-strong)] bg-[var(--fl-bg)]">
+          <div className="flex items-center rounded-full bg-[var(--fl-elevated)]">
             <ZoomButton
               label="Zoom out"
               onClick={() => {
@@ -1011,7 +1006,7 @@ export function VisualBuilder({ graph, onChange }: VisualBuilderProps) {
               type="button"
               onClick={fit}
               title="Fit the diagram to the canvas (⌘0)"
-              className="w-14 border-x border-[var(--fl-border-strong)] py-1 text-center font-mono text-[11.5px] text-[var(--fl-muted)] transition-colors hover:text-[var(--fl-text)]"
+              className="w-14 py-1 text-center font-mono text-[11.5px] text-[var(--fl-muted)] transition-colors hover:text-[var(--fl-text)]"
             >
               {Math.round(zoom * 100)}%
             </button>
@@ -2023,7 +2018,7 @@ function ShortcutsButton({ freeform }: { freeform: boolean }) {
         aria-expanded={open}
         aria-label="Canvas shortcuts"
         title="Canvas shortcuts"
-        className="flex h-[28px] w-[28px] items-center justify-center rounded-lg border border-[var(--fl-border-strong)] bg-[var(--fl-bg)] text-[12.5px] font-semibold text-[var(--fl-muted)] transition-colors hover:text-[var(--fl-text)]"
+        className="flex h-[28px] w-[28px] items-center justify-center rounded-full bg-[var(--fl-elevated)] text-[12.5px] font-semibold text-[var(--fl-muted)] transition-colors hover:text-[var(--fl-text)]"
       >
         ?
       </button>

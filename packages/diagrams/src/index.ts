@@ -4,6 +4,7 @@ export {
   CANVAS_KINDS,
   isDrawable,
   blankDiagram,
+  isBlankDiagram,
   templatesByKind,
   findTemplate,
   detectKind,

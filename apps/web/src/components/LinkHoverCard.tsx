@@ -260,9 +260,7 @@ export function LinkHoverCard({ within, canRead = true }: LinkHoverCardProps) {
               className="mb-2 h-32 w-full rounded-lg border border-[var(--fl-border)] bg-[var(--fl-elevated)] object-cover"
             />
           )}
-          <p className="truncate text-[11px] uppercase tracking-wide text-[var(--fl-muted)]">
-            {loaded.preview.host}
-          </p>
+          <p className="truncate text-[12.5px] text-[var(--fl-muted)]">{loaded.preview.host}</p>
 
           {loaded.preview.title ? (
             <p className="line-clamp-2 text-[13px] font-medium leading-snug text-[var(--fl-text)]">

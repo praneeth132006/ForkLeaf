@@ -120,7 +120,7 @@ export function PromptDialog({ request, onClose }: PromptDialogProps) {
 
         {request.parent && (
           <label className="mb-4 block">
-            <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
+            <span className="mb-1 block text-xs font-medium text-[var(--fl-muted)]">
               {request.parent.label}
             </span>
             <select
@@ -141,7 +141,7 @@ export function PromptDialog({ request, onClose }: PromptDialogProps) {
 
         {asksName && (
           <label className="mb-4 block">
-            <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
+            <span className="mb-1 block text-xs font-medium text-[var(--fl-muted)]">
               {request.label}
             </span>
             <input

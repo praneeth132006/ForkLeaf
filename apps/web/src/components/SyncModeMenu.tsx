@@ -94,7 +94,7 @@ export function SyncModeMenu({ preference, onChange, onSyncNow, pendingCount }: 
           role="menu"
           className="absolute bottom-full left-0 z-40 mb-1.5 w-[19rem] whitespace-normal overflow-hidden rounded-xl border border-[var(--fl-border)] bg-[var(--fl-surface)] p-1 shadow-[var(--fl-shadow-lg)]"
         >
-          <p className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+          <p className="px-2.5 pb-1 pt-2 text-[12.5px] font-medium text-[var(--fl-muted)]">
             Push to GitHub
           </p>
 
@@ -125,7 +125,7 @@ export function SyncModeMenu({ preference, onChange, onSyncNow, pendingCount }: 
                         {option.label}
                       </span>
                       {option.value === "auto" && (
-                        <span className="rounded bg-[var(--fl-accent-soft)] px-1 py-px text-[11px] font-semibold uppercase tracking-wide text-[var(--fl-accent)]">
+                        <span className="rounded bg-[var(--fl-accent-soft)] px-1 py-px text-[12.5px] font-medium text-[var(--fl-accent)]">
                           Default
                         </span>
                       )}

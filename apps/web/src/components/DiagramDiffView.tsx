@@ -178,7 +178,7 @@ export function DiagramDiffView() {
 
   return (
     <div className="min-h-screen bg-[var(--fl-bg)] font-sans text-[var(--fl-text)]">
-      <header className="sticky top-0 z-10 border-b border-[var(--fl-border)] bg-[var(--fl-bg)]/95 backdrop-blur">
+      <header className="sticky top-0 z-10 bg-[var(--fl-bg)]/95 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
           <ForkLeafLogo markClassName="h-5 w-5" textClassName="text-sm" />
           <span aria-hidden="true" className="h-5 w-px shrink-0 bg-[var(--fl-border)]" />
@@ -199,7 +199,7 @@ export function DiagramDiffView() {
               href={load.data.pull.url}
               target="_blank"
               rel="noreferrer noopener"
-              className="hidden shrink-0 rounded-lg border border-[var(--fl-border)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--fl-muted)] transition-colors hover:border-[var(--fl-border-strong)] hover:text-[var(--fl-text)] sm:inline-block"
+              className="hidden shrink-0 rounded-full px-3 py-1.5 text-[13px] font-medium text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)] sm:inline-block"
             >
               On GitHub
             </a>
@@ -208,7 +208,7 @@ export function DiagramDiffView() {
           <button
             type="button"
             onClick={toggleTheme}
-            className="shrink-0 rounded-lg border border-[var(--fl-border)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--fl-muted)] transition-colors hover:border-[var(--fl-border-strong)] hover:text-[var(--fl-text)]"
+            className="shrink-0 rounded-full px-3 py-1.5 text-[13px] font-medium text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
           >
             {theme === "dark" ? "Light" : "Dark"}
           </button>
@@ -234,9 +234,11 @@ function Result({ data, theme }: { data: Payload; theme: "light" | "dark" }) {
 
   if (changed === 0) {
     return (
-      <div className="fl-panel px-5 py-8 text-center">
-        <h2 className="text-base font-semibold">No diagram changed</h2>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[var(--fl-muted)]">
+      <div className="px-5 py-20 text-center">
+        <h2 className="text-balance text-[2.25rem] font-medium leading-[1.05] tracking-[-0.04em]">
+          No diagram changed
+        </h2>
+        <p className="mx-auto mt-4 max-w-lg text-[16px] leading-relaxed text-[var(--fl-muted)]">
           {data.markdownFiles === 0
             ? "This pull request does not touch any markdown."
             : `${data.markdownFiles} markdown ${data.markdownFiles === 1 ? "file was" : "files were"} changed, but every diagram in them is the same as before — reordering and reformatting included.`}
@@ -312,16 +314,16 @@ function DiagramCard({ entry, theme }: { entry: DiagramEntry; theme: "light" | "
         </p>
 
         {canOverlay && (
-          <div className="flex shrink-0 rounded-lg border border-[var(--fl-border)] p-0.5 text-[11.5px]">
+          <div className="flex shrink-0 rounded-full bg-[var(--fl-elevated)] p-0.5 text-[13px]">
             {(["overlay", "sides"] as const).map((option) => (
               <button
                 key={option}
                 type="button"
                 onClick={() => setView(option)}
                 aria-pressed={showing === option}
-                className={`rounded-md px-2 py-1 font-medium transition-colors ${
+                className={`rounded-full px-3 py-1 font-medium transition-colors ${
                   showing === option
-                    ? "bg-[var(--fl-surface-raised)] text-[var(--fl-text)]"
+                    ? "bg-[var(--fl-surface)] text-[var(--fl-text)] shadow-[var(--fl-shadow)]"
                     : "text-[var(--fl-muted)] hover:text-[var(--fl-text)]"
                 }`}
               >
@@ -369,9 +371,7 @@ function Side({
 
   return (
     <div className="bg-[var(--fl-surface)] p-4">
-      <h3 className="mb-2 text-[11.5px] font-semibold uppercase tracking-wide text-[var(--fl-muted)]">
-        {title}
-      </h3>
+      <h3 className="mb-2 text-[12.5px] font-medium text-[var(--fl-muted)]">{title}</h3>
 
       {code === null ? (
         <p className="py-8 text-center text-[12.5px] text-[var(--fl-muted)]">
@@ -514,12 +514,14 @@ function StatusPill({ status }: { status: DiagramEntry["status"] }) {
 
 function Problem({ message }: { message: string }) {
   return (
-    <div className="fl-panel px-5 py-8 text-center">
-      <h2 className="text-base font-semibold">That pull request could not be read</h2>
-      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[var(--fl-muted)]">
+    <div className="px-5 py-20 text-center">
+      <h2 className="text-balance text-[2.25rem] font-medium leading-[1.05] tracking-[-0.04em]">
+        That pull request could not be read
+      </h2>
+      <p className="mx-auto mt-4 max-w-lg text-[16px] leading-relaxed text-[var(--fl-muted)]">
         {message}
       </p>
-      <p className="mx-auto mt-3 max-w-md text-[12.5px] text-[var(--fl-muted)]">
+      <p className="mx-auto mt-3 max-w-md text-[14px] text-[var(--fl-muted)]">
         Private repositories need you to be signed in with an account that can see them.
       </p>
     </div>
@@ -531,16 +533,18 @@ function Landing() {
   const [value, setValue] = useState("");
 
   return (
-    <div className="fl-panel mx-auto max-w-xl px-6 py-10 text-center">
-      <h2 className="text-lg font-semibold">See what a pull request did to your diagrams</h2>
-      <p className="mt-2 text-sm leading-relaxed text-[var(--fl-muted)]">
+    <div className="max-w-3xl pb-20 pt-16 sm:pt-24">
+      <h2 className="text-balance text-[2.5rem] font-medium leading-[1.05] tracking-[-0.04em] sm:text-[4rem]">
+        See what a pull request did to your diagrams
+      </h2>
+      <p className="mt-6 max-w-2xl text-[17px] leading-relaxed text-[var(--fl-muted)]">
         Paste a pull request. Every Mermaid diagram in every changed markdown file is compared as a
         graph — so a renamed box reads as a rename, and a reformatted diagram reads as no change at
         all.
       </p>
 
       <form
-        className="mt-5 flex flex-col gap-2 sm:flex-row"
+        className="mt-8 flex max-w-2xl flex-col gap-3 sm:flex-row"
         onSubmit={(event) => {
           event.preventDefault();
           const target = parseTarget(new URLSearchParams({ pr: value }));
@@ -555,7 +559,7 @@ function Landing() {
           onChange={(event) => setValue(event.target.value)}
           placeholder="https://github.com/owner/repo/pull/12"
           aria-label="Pull request URL"
-          className="min-w-0 flex-1 rounded-lg border border-[var(--fl-border)] bg-[var(--fl-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--fl-border-strong)]"
+          className="min-w-0 flex-1 rounded-full border border-[var(--fl-border-strong)] bg-[var(--fl-surface)] px-5 py-3 text-[15px] outline-none focus:border-[var(--fl-accent)]"
         />
         <button type="submit" className="fl-btn fl-btn-primary shrink-0">
           Show the diagrams

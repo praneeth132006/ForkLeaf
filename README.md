@@ -28,7 +28,7 @@ with nothing stored on our servers and nothing to be locked out of.
 
 <br>
 
-<a href="https://www.forkleaf.in"><img src="docs/assets/hero.png" alt="The ForkLeaf home page" width="900"></a>
+<a href="https://www.forkleaf.in"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/home-dark.webp"><img src="docs/assets/home-light.webp" alt="The ForkLeaf home page" width="900"></picture></a>
 
 </div>
 
@@ -39,14 +39,14 @@ with nothing stored on our servers and nothing to be locked out of.
 Most note apps ask you to trust them with your writing. ForkLeaf doesn't hold your
 notes at all. Every note is a plain `.md` file in a GitHub repository you own.
 
-|                   |                                                                     |
-| ----------------- | ------------------------------------------------------------------- |
-| 🗂 **Storage**     | Your GitHub repository. Nothing is stored on our servers.           |
-| 🕰 **History**     | Ordinary git commits. `git log` your notes, blame a paragraph.      |
-| ✈️ **Offline**    | Everything is written to IndexedDB first, then pushed.              |
-| 📤 **Export**     | PDF, HTML, Word, Markdown, plain text and JSON, all in the browser. |
-| 🌐 **Publishing** | Public pages, books and digital gardens served by GitHub Pages.     |
-| 🔓 **Lock-in**    | None. Clone the repository and every note is still there.           |
+|                                                                                                                                                                                                       |                                                                     |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/folder-dark.svg"><img src="docs/assets/icons/folder-light.svg" alt="" width="18" align="top"></picture> **Storage**   | Your GitHub repository. Nothing is stored on our servers.           |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/history-dark.svg"><img src="docs/assets/icons/history-light.svg" alt="" width="18" align="top"></picture> **History** | Ordinary git commits. `git log` your notes, blame a paragraph.      |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/sync-dark.svg"><img src="docs/assets/icons/sync-light.svg" alt="" width="18" align="top"></picture> **Offline**       | Everything is written to IndexedDB first, then pushed.              |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/export-dark.svg"><img src="docs/assets/icons/export-light.svg" alt="" width="18" align="top"></picture> **Export**    | PDF, HTML, Word, Markdown, plain text and JSON, all in the browser. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/share-dark.svg"><img src="docs/assets/icons/share-light.svg" alt="" width="18" align="top"></picture> **Publishing**  | Public pages, books and digital gardens served by GitHub Pages.     |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/locked-dark.svg"><img src="docs/assets/icons/locked-light.svg" alt="" width="18" align="top"></picture> **Lock-in**   | None. Clone the repository and every note is still there.           |
 
 **Free, all of it, with no tiers.** The expensive part of a notes app is storage,
 and ForkLeaf has none.
@@ -57,23 +57,23 @@ and ForkLeaf has none.
 <tr>
 <td width="50%" valign="top">
 
-### ✍️ Write the way you like
+### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/note-dark.svg"><img src="docs/assets/icons/note-light.svg" alt="" width="19" align="top"></picture> Write the way you like
 
 Rich text, split source and preview, or raw Markdown, switchable per note.
 Slash commands, a `⌘K` command palette, a properties panel that edits YAML
 frontmatter, and live stats and outline for every note.
 
 </td>
-<td width="50%"><img src="docs/assets/editor.png" alt="Split view: Markdown source beside the rendered preview"></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/editor-dark.webp"><img src="docs/assets/editor-light.webp" alt="Split view: Markdown source beside the rendered preview"></picture></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/assets/links.png" alt="Hovering a wikilink shows a preview card; backlinks in the side panel"></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/links-dark.webp"><img src="docs/assets/links-light.webp" alt="A note with wikilinks, and the notes that link to it in the side panel"></picture></td>
 <td width="50%" valign="top">
 
-### 🔗 Notes that link to each other
+### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/link-dark.svg"><img src="docs/assets/icons/link-light.svg" alt="" width="19" align="top"></picture> Notes that link to each other
 
-`[[Wikilinks]]` in the Obsidian dialect, with hover previews, backlinks quoted at
-the line they were written on, and links to notes you haven't written yet.
+`[[Wikilinks]]` in the Obsidian dialect, with backlinks quoted at the line
+they were written on, and links to notes you haven't written yet.
 Full-text search ranks every word of every note, offline.
 
 </td>
@@ -81,27 +81,27 @@ Full-text search ranks every word of every note, offline.
 <tr>
 <td width="50%" valign="top">
 
-### 📊 A real diagram studio
+### <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/diagram-dark.svg"><img src="docs/assets/icons/diagram-light.svg" alt="" width="19" align="top"></picture> A real diagram studio
 
 Mermaid diagrams drawn on a canvas or typed with autocomplete. A gallery of
 14 templates, and node positions that survive the round trip between the
 visual builder and the source.
 
 </td>
-<td width="50%"><img src="docs/assets/diagrams.png" alt="Mermaid flowchart source beside its rendered diagram"></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagrams-dark.webp"><img src="docs/assets/diagrams-light.webp" alt="Mermaid source beside the same flowchart on a canvas"></picture></td>
 </tr>
 </table>
 
 **And much more:**
 
-- 📄 **Read PDFs beside your notes.** Quote a passage and the citation records the sentence, not the page number.
-- 🔄 **Local-first sync.** Rapid edits coalesce into one clean commit. Offline changes queue up, and conflicts are shown, never silently merged.
-- 🕵️ **History and review.** Every version of every note, blame for prose, a timeline replay of how your notebook grew, and spaced reading.
-- 🌿 **Branches and pull requests.** Write on any branch, or propose changes to a repository you can't push to.
-- 🌍 **Publish** a note, a book or a digital garden to GitHub Pages, with backlinks and a link map.
-- 🧩 **Browser extension.** Save pages, selections and highlights from anywhere on the web to your inbox.
-- 🤖 **AI assistants.** A built-in [MCP server](packages/mcp) lets Claude and other assistants search, read and write your notes as ordinary commits.
-- 🎨 **Themes**, keyboard shortcuts for everything, and installable as an app on desktop.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/pdf-dark.svg"><img src="docs/assets/icons/pdf-light.svg" alt="" width="18" align="top"></picture> **Read PDFs beside your notes.** Quote a passage and the citation records the sentence, not the page number.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/sync-dark.svg"><img src="docs/assets/icons/sync-light.svg" alt="" width="18" align="top"></picture> **Local-first sync.** Rapid edits coalesce into one clean commit. Offline changes queue up, and conflicts are shown, never silently merged.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/history-dark.svg"><img src="docs/assets/icons/history-light.svg" alt="" width="18" align="top"></picture> **History and review.** Every version of every note, blame for prose, a timeline replay of how your notebook grew, and spaced reading.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/branch-dark.svg"><img src="docs/assets/icons/branch-light.svg" alt="" width="18" align="top"></picture> **Branches and pull requests.** Write on any branch, or propose changes to a repository you can't push to.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/share-dark.svg"><img src="docs/assets/icons/share-light.svg" alt="" width="18" align="top"></picture> **Publish** a note, a book or a digital garden to GitHub Pages, with backlinks and a link map.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/export-dark.svg"><img src="docs/assets/icons/export-light.svg" alt="" width="18" align="top"></picture> **Browser extension.** Save pages, selections and highlights from anywhere on the web to your inbox.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/assistant-dark.svg"><img src="docs/assets/icons/assistant-light.svg" alt="" width="18" align="top"></picture> **AI assistants.** A built-in [MCP server](packages/mcp) lets Claude and other assistants search, read and write your notes as ordinary commits.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/theme-dark.svg"><img src="docs/assets/icons/theme-light.svg" alt="" width="18" align="top"></picture> **Themes**, keyboard shortcuts for everything, and installable as an app on desktop.
 
 See the full list on the [features page](https://www.forkleaf.in/features) or in [features.md](features.md).
 
@@ -228,10 +228,10 @@ pnpm check        # everything above, in order (run this before a pull request)
 
 ## Community
 
-- 💬 **[Discussions](https://github.com/praneeth132006/ForkLeaf/discussions):** questions, ideas and showing what you've built.
-- 🐛 **[Issues](https://github.com/praneeth132006/ForkLeaf/issues/new/choose):** bug reports and feature requests.
-- 📚 **[Wiki](https://github.com/praneeth132006/ForkLeaf/wiki):** guides, FAQ and recipes from the community.
-- ✉️ **Email:** [support@forkleaf.in](mailto:support@forkleaf.in) for anything private. Replies sometimes land in spam, so check there if you haven't heard back.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/chat-dark.svg"><img src="docs/assets/icons/chat-light.svg" alt="" width="18" align="top"></picture> **[Discussions](https://github.com/praneeth132006/ForkLeaf/discussions):** questions, ideas and showing what you've built.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/issue-dark.svg"><img src="docs/assets/icons/issue-light.svg" alt="" width="18" align="top"></picture> **[Issues](https://github.com/praneeth132006/ForkLeaf/issues/new/choose):** bug reports and feature requests.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/note-dark.svg"><img src="docs/assets/icons/note-light.svg" alt="" width="18" align="top"></picture> **[Wiki](https://github.com/praneeth132006/ForkLeaf/wiki):** guides, FAQ and recipes from the community.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/icons/mail-dark.svg"><img src="docs/assets/icons/mail-light.svg" alt="" width="18" align="top"></picture> **Email:** [support@forkleaf.in](mailto:support@forkleaf.in) for anything private. Replies sometimes land in spam, so check there if you haven't heard back.
 
 ## Contributing
 
@@ -241,7 +241,7 @@ and please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 Found a security issue? Please don't open a public issue. See [SECURITY.md](SECURITY.md).
 
-If ForkLeaf is useful to you, a ⭐ on the repository helps other people find it.
+If ForkLeaf is useful to you, a star on the repository helps other people find it.
 
 ## License
 

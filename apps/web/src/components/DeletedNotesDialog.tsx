@@ -125,9 +125,7 @@ export function DeletedNotesDialog({
       <div className="flex min-h-0 flex-col gap-3 text-[13px]">
         <div className="flex flex-wrap items-end gap-2">
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--fl-muted)]">
-              Deleted in
-            </span>
+            <span className="text-[12.5px] font-medium text-[var(--fl-muted)]">Deleted in</span>
             <select
               value={days}
               onChange={(event) => setDays(Number(event.target.value))}

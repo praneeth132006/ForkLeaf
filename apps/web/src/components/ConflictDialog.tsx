@@ -136,9 +136,7 @@ function FullText({
 }) {
   return (
     <div>
-      <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
-        {label}
-      </p>
+      <p className="mb-1 text-xs font-medium text-[var(--fl-muted)]">{label}</p>
       <pre
         style={{ borderColor: accent === "warn" ? "var(--fl-warn)" : "var(--fl-accent)" }}
         className="max-h-[38vh] overflow-auto rounded-md border-l-4 bg-[var(--fl-inverse-bg)] p-2.5 font-mono text-[12px] leading-relaxed text-[var(--fl-inverse-text)]"

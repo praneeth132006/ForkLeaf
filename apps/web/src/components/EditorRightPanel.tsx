@@ -837,9 +837,7 @@ function Section({
 }) {
   return (
     <section className={`px-3 py-3.5 ${last ? "" : "border-b border-[var(--fl-border)]"}`}>
-      <h2 className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
-        {title}
-      </h2>
+      <h2 className="mb-2.5 text-[12.5px] font-medium text-[var(--fl-muted)]">{title}</h2>
       {children}
     </section>
   );

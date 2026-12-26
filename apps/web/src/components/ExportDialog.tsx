@@ -134,7 +134,7 @@ export function ExportDialog({
       )}
       {readable && (
         <fieldset className="mb-4 space-y-1.5 text-[13px] text-[var(--fl-text)]">
-          <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
+          <legend className="mb-2 text-xs font-medium text-[var(--fl-muted)]">
             This note is encrypted
           </legend>
           {[
@@ -155,9 +155,7 @@ export function ExportDialog({
         </fieldset>
       )}
       <fieldset className="mb-4">
-        <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
-          Format
-        </legend>
+        <legend className="mb-2 text-xs font-medium text-[var(--fl-muted)]">Format</legend>
 
         <div className="grid gap-1.5 sm:grid-cols-2">
           {EXPORT_FORMATS.map((option) => (
@@ -191,9 +189,7 @@ export function ExportDialog({
       </fieldset>
 
       <fieldset className="mb-4 space-y-2">
-        <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
-          Options
-        </legend>
+        <legend className="mb-2 text-xs font-medium text-[var(--fl-muted)]">Options</legend>
 
         <Toggle
           checked={renderDiagrams}

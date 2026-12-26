@@ -455,9 +455,7 @@ export function EditorToolbar({
       {/* ── Table row, only while the caret is in one ──────────────────── */}
       {surface?.table && (
         <div className="flex max-w-full flex-wrap items-center justify-center gap-0.5 rounded-2xl border border-[var(--fl-border)] bg-[var(--fl-surface)] px-1.5 py-1">
-          <span className="px-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--fl-muted)]">
-            Table
-          </span>
+          <span className="px-1.5 text-[12.5px] font-medium text-[var(--fl-muted)]">Table</span>
           <TableButton onClick={surface.table.addRowBefore}>Row above</TableButton>
           <TableButton onClick={surface.table.addRowAfter}>Row below</TableButton>
           <TableButton onClick={surface.table.deleteRow}>Delete row</TableButton>
@@ -814,7 +812,7 @@ function OverflowMenu({
             {rows.map((row, index) => (
               <React.Fragment key={row.action.id}>
                 {row.heading && (
-                  <p className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--fl-muted)]">
+                  <p className="px-2 pb-1 pt-2 text-[12.5px] font-medium text-[var(--fl-muted)]">
                     {row.heading}
                   </p>
                 )}

@@ -241,9 +241,7 @@ export function CaptureDialog({ onInsert, onClose }: CaptureDialogProps) {
 
             {citation && (
               <>
-                <p className="pt-1 text-[11.5px] uppercase tracking-wide text-[var(--fl-muted)]">
-                  What goes into the note
-                </p>
+                <p className="pt-1 text-[12.5px] text-[var(--fl-muted)]">What goes into the note</p>
                 <pre className="overflow-x-auto whitespace-pre-wrap rounded-md bg-[var(--fl-surface)] p-2 font-mono text-[11px] text-[var(--fl-text)]">
                   {citation}
                 </pre>

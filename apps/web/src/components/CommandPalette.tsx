@@ -304,7 +304,7 @@ export function CommandPalette({
             return (
               <li key={keyOf(row, index)}>
                 {group !== previousGroup && (
-                  <p className="px-2.5 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-[0.13em] text-[var(--fl-muted)]">
+                  <p className="px-2.5 pb-1 pt-2.5 text-[12.5px] font-medium text-[var(--fl-muted)]">
                     {group}
                   </p>
                 )}

@@ -63,7 +63,7 @@ export function DiffView({
       </div>
 
       {mode === "split" && (
-        <div className="mb-1 grid shrink-0 grid-cols-2 gap-px text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+        <div className="mb-1 grid shrink-0 grid-cols-2 gap-px text-[12.5px] font-medium text-[var(--fl-muted)]">
           <span className="px-3">{oldLabel}</span>
           <span className="px-3">{newLabel}</span>
         </div>

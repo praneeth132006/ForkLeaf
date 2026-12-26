@@ -178,13 +178,9 @@ export function ProfilePanel({ user, githubAvailable }: ProfilePanelProps) {
   );
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-6 py-14">
-      <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-[var(--fl-accent)]">
-        Profile
-      </p>
-
+    <div className="mx-auto w-full max-w-5xl px-6 pb-24 pt-16 sm:pt-24">
       {/* ── Identity ──────────────────────────────────────────────────── */}
-      <div className="mt-4 flex flex-wrap items-center gap-5">
+      <div className="flex flex-wrap items-center gap-5">
         {user ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- remote GitHub
@@ -198,7 +194,7 @@ export function ProfilePanel({ user, githubAvailable }: ProfilePanelProps) {
               style={{ width: 72, height: 72 }}
             />
             <div className="min-w-0 flex-1">
-              <h1 className="truncate text-[2rem] font-semibold leading-tight tracking-[-0.03em] text-[var(--fl-text)]">
+              <h1 className="truncate pb-1 text-[2.25rem] font-medium leading-[1.1] tracking-[-0.04em] sm:text-[3rem] text-[var(--fl-text)]">
                 {user.name ?? user.login}
               </h1>
               <p className="mt-1 text-[14px] text-[var(--fl-muted)]">
@@ -240,15 +236,15 @@ export function ProfilePanel({ user, githubAvailable }: ProfilePanelProps) {
           </>
         ) : (
           <div className="min-w-0 flex-1">
-            <h1 className="text-[2rem] font-semibold leading-tight tracking-[-0.03em] text-[var(--fl-text)]">
+            <h1 className="text-[2.5rem] font-medium leading-[1.05] tracking-[-0.04em] sm:text-[3.5rem] text-[var(--fl-text)]">
               Writing on this device
             </h1>
-            <p className="mt-2 max-w-xl text-[14.5px] leading-relaxed text-[var(--fl-muted)]">
+            <p className="mt-5 max-w-2xl text-[17px] leading-relaxed text-[var(--fl-muted)]">
               You are not signed in, so your notes live in this browser and nowhere else. Nothing is
               backed up, and they will not follow you to another machine.
             </p>
             {githubAvailable && (
-              <a href="/sign-in" className="fl-btn fl-btn-primary mt-4">
+              <a href="/sign-in" className="fl-btn fl-btn-primary mt-7">
                 Continue with GitHub
               </a>
             )}
@@ -257,177 +253,192 @@ export function ProfilePanel({ user, githubAvailable }: ProfilePanelProps) {
       </div>
 
       {/* ── What you have written ─────────────────────────────────────── */}
-      <section className="mt-10">
+      <section className="mt-14 grid gap-x-12 gap-y-6 border-t border-[var(--fl-border)] pt-8 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <SectionHeading>What you have written</SectionHeading>
-
-        {blocked ? (
-          <p className="fl-card mt-3 p-6 text-[14px] leading-relaxed text-[var(--fl-muted)]">
-            Another ForkLeaf tab is holding local storage open, so these counts cannot be read.
-            Close the other tabs and reload.
-          </p>
-        ) : unavailable ? (
-          <p className="fl-card mt-3 p-6 text-[14px] leading-relaxed text-[var(--fl-muted)]">
-            This browser is not letting ForkLeaf use local storage, so there is nothing to count.
-            Private windows and blocked third-party storage both do this.
-          </p>
-        ) : (
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label="Notes" value={library?.notes} />
-            <Stat label="Words" value={library?.words} />
-            <Stat label="Diagrams" value={library?.diagrams} />
-            <Stat
-              label="Not backed up"
-              value={library?.pending}
-              hint={
-                library && library.pending > 0
-                  ? "Saved on this device only"
-                  : "Everything is on GitHub"
-              }
-            />
-          </div>
-        )}
+        <div className="min-w-0">
+          {blocked ? (
+            <p className="text-[15px] leading-relaxed text-[var(--fl-muted)]">
+              Another ForkLeaf tab is holding local storage open, so these counts cannot be read.
+              Close the other tabs and reload.
+            </p>
+          ) : unavailable ? (
+            <p className="text-[15px] leading-relaxed text-[var(--fl-muted)]">
+              This browser is not letting ForkLeaf use local storage, so there is nothing to count.
+              Private windows and blocked third-party storage both do this.
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-4">
+              <Stat label="Notes" value={library?.notes} />
+              <Stat label="Words" value={library?.words} />
+              <Stat label="Diagrams" value={library?.diagrams} />
+              <Stat
+                label="Not backed up"
+                value={library?.pending}
+                hint={
+                  library && library.pending > 0
+                    ? "Saved on this device only"
+                    : library?.notes === 0
+                      ? "Nothing written yet"
+                      : "Everything is on GitHub"
+                }
+              />
+            </div>
+          )}
+        </div>
       </section>
 
       {/* ── Repositories ──────────────────────────────────────────────── */}
-      <section className="mt-10">
+      <section className="mt-14 grid gap-x-12 gap-y-6 border-t border-[var(--fl-border)] pt-8 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <SectionHeading>Connected repositories</SectionHeading>
+        <div className="min-w-0">
+          {library && library.workspaces.length > 0 ? (
+            <ul
+              className="fl-commits"
+              style={{ "--branch": "var(--fl-line-a)" } as React.CSSProperties}
+            >
+              {library.workspaces.map(({ workspace, ...summary }) => (
+                <li key={workspace.id} className="pb-8 pl-9">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <h3 className="text-[17px] font-medium leading-6 text-[var(--fl-text)]">
+                      {workspace.name}
+                    </h3>
+                    {workspace.isLocal ? (
+                      <span className="text-[12.5px] text-[var(--fl-muted)]">
+                        This device only — not backed by a repository
+                      </span>
+                    ) : (
+                      <a
+                        href={`https://github.com/${workspace.repo.owner}/${workspace.repo.repo}/tree/${workspace.repo.branch}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-mono text-[12.5px] text-[var(--fl-accent)] hover:underline"
+                      >
+                        {workspace.repo.owner}/{workspace.repo.repo}@{workspace.repo.branch}↗
+                      </a>
+                    )}
+                  </div>
 
-        {library && library.workspaces.length > 0 ? (
-          <ul className="mt-3 grid gap-3">
-            {library.workspaces.map(({ workspace, ...summary }) => (
-              <li key={workspace.id} className="fl-card p-5">
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h3 className="text-[15px] font-semibold text-[var(--fl-text)]">
-                    {workspace.name}
-                  </h3>
-                  {workspace.isLocal ? (
-                    <span className="text-[12.5px] text-[var(--fl-muted)]">
-                      This device only — not backed by a repository
-                    </span>
-                  ) : (
-                    <a
-                      href={`https://github.com/${workspace.repo.owner}/${workspace.repo.repo}/tree/${workspace.repo.branch}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-mono text-[12.5px] text-[var(--fl-accent)] hover:underline"
-                    >
-                      {workspace.repo.owner}/{workspace.repo.repo}@{workspace.repo.branch}↗
-                    </a>
-                  )}
-                </div>
+                  <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[13px] text-[var(--fl-muted)]">
+                    <Pair label="Notes" value={summary.notes.toLocaleString()} />
+                    <Pair label="Words" value={summary.words.toLocaleString()} />
+                    <Pair label="Diagrams" value={summary.diagrams.toLocaleString()} />
+                    {!workspace.isLocal && (
+                      <Pair label="Sync" value={SYNC_LABELS[summary.syncMode]} />
+                    )}
+                    {summary.pending > 0 && (
+                      <Pair label="Not backed up" value={`${summary.pending} change(s)`} />
+                    )}
+                    {summary.lastEditedAt && (
+                      <Pair label="Last edited" value={formatDate(summary.lastEditedAt)} />
+                    )}
+                  </dl>
 
-                <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[13px] text-[var(--fl-muted)]">
-                  <Pair label="Notes" value={summary.notes.toLocaleString()} />
-                  <Pair label="Words" value={summary.words.toLocaleString()} />
-                  <Pair label="Diagrams" value={summary.diagrams.toLocaleString()} />
-                  {!workspace.isLocal && (
-                    <Pair label="Sync" value={SYNC_LABELS[summary.syncMode]} />
-                  )}
-                  {summary.pending > 0 && (
-                    <Pair label="Not backed up" value={`${summary.pending} change(s)`} />
-                  )}
-                  {summary.lastEditedAt && (
-                    <Pair label="Last edited" value={formatDate(summary.lastEditedAt)} />
-                  )}
-                </dl>
-
-                {/* Only for a repository: a local workspace has no GitHub for
+                  {/* Only for a repository: a local workspace has no GitHub for
                     anything to be left behind on. */}
-                {!workspace.isLocal && <UnusedImages workspace={workspace} />}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="fl-card mt-3 p-6 text-[14px] leading-relaxed text-[var(--fl-muted)]">
-            {library
-              ? "Nothing connected yet. Open the dashboard and choose a repository to back your notes up."
-              : "Reading your library…"}
-          </p>
-        )}
+                  {!workspace.isLocal && <UnusedImages workspace={workspace} />}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-[15px] leading-relaxed text-[var(--fl-muted)]">
+              {library
+                ? "Nothing connected yet. Open the dashboard and choose a repository to back your notes up."
+                : "Reading your library…"}
+            </p>
+          )}
 
-        <Link href="/dashboard" className="fl-btn fl-btn-ghost mt-3 !py-2 !text-[13px]">
-          Open the dashboard
-        </Link>
+          <Link href="/dashboard" className="fl-btn fl-btn-ghost mt-2 !py-2 !text-[13px]">
+            Open the dashboard
+          </Link>
+        </div>
       </section>
 
       {/* ── Preferences ───────────────────────────────────────────────── */}
-      <section className="mt-10">
+      <section className="mt-14 grid gap-x-12 gap-y-6 border-t border-[var(--fl-border)] pt-8 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <SectionHeading>Preferences</SectionHeading>
+        <div className="min-w-0">
+          <div className="divide-y divide-[var(--fl-border)]">
+            <Setting
+              title="Appearance"
+              description="Applied before the page paints, so there is no flash of the wrong theme."
+            >
+              <Choices<Theme>
+                options={[
+                  { value: "light", label: "Light" },
+                  { value: "dark", label: "Dark" },
+                ]}
+                selected={theme}
+                onSelect={setTheme}
+              />
+            </Setting>
 
-        <div className="fl-card mt-3 divide-y divide-[var(--fl-border)]">
-          <Setting
-            title="Appearance"
-            description="Applied before the page paints, so there is no flash of the wrong theme."
-          >
-            <Choices<Theme>
-              options={[
-                { value: "light", label: "Light" },
-                { value: "dark", label: "Dark" },
-              ]}
-              selected={theme}
-              onSelect={setTheme}
-            />
-          </Setting>
+            <AccentPicker mode={theme} accents={accents} />
 
-          <AccentPicker mode={theme} accents={accents} />
-
-          <Setting
-            title="New notes open in"
-            description="Each note remembers the view you last used for it; this is where new ones start."
-          >
-            <Choices<EditorViewMode>
-              options={VIEW_MODES.map((mode) => ({
-                value: mode.value,
-                label: mode.label,
-                title: mode.hint,
-              }))}
-              selected={library?.defaultViewMode ?? "wysiwyg"}
-              onSelect={setDefaultViewMode}
-              disabled={!library}
-            />
-          </Setting>
+            <Setting
+              title="New notes open in"
+              description="Each note remembers the view you last used for it; this is where new ones start."
+            >
+              <Choices<EditorViewMode>
+                options={VIEW_MODES.map((mode) => ({
+                  value: mode.value,
+                  label: mode.label,
+                  title: mode.hint,
+                }))}
+                selected={library?.defaultViewMode ?? "wysiwyg"}
+                onSelect={setDefaultViewMode}
+                disabled={!library}
+              />
+            </Setting>
+          </div>
         </div>
       </section>
 
       {/* ── What you get ──────────────────────────────────────────────── */}
-      <section className="mt-10">
+      <section className="mt-14 grid gap-x-12 gap-y-6 border-t border-[var(--fl-border)] pt-8 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <SectionHeading>What you get</SectionHeading>
-        <div className="fl-card mt-3 p-6">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="text-[24px] font-semibold tracking-tight text-[var(--fl-text)]">
-              Everything
-            </span>
-            <span className="text-[14px] text-[var(--fl-muted)]">
-              Free forever, no card, no tiers, no limits on your own writing
-            </span>
+        <div className="min-w-0">
+          <div>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="text-[1.75rem] font-medium tracking-[-0.03em] text-[var(--fl-text)]">
+                Everything
+              </span>
+              <span className="text-[14px] text-[var(--fl-muted)]">
+                Free forever, no card, no tiers, no limits on your own writing
+              </span>
+            </div>
+            <ul className="mt-5 grid gap-2 text-[14px] text-[var(--fl-muted)] sm:grid-cols-2">
+              {EVERYTHING.map((feature) => (
+                <li key={feature}>{feature}</li>
+              ))}
+            </ul>
           </div>
-          <ul className="mt-5 grid gap-2 text-[14px] text-[var(--fl-muted)] sm:grid-cols-2">
-            {EVERYTHING.map((feature) => (
-              <li key={feature}>{feature}</li>
-            ))}
-          </ul>
         </div>
       </section>
 
       {/* ── Your data ─────────────────────────────────────────────────── */}
-      <section className="mt-10">
+      <section className="mt-14 grid gap-x-12 gap-y-6 border-t border-[var(--fl-border)] pt-8 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <SectionHeading>Your data</SectionHeading>
-        <div className="fl-card mt-3 p-6">
-          <p className="text-[14.5px] leading-relaxed text-[var(--fl-muted)]">
-            ForkLeaf does not store your notes. They are in this browser and in your GitHub
-            repository — which means deleting them is something you do directly, not something you
-            ask us to do.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link href="/docs/privacy-and-data" className="fl-btn fl-btn-ghost !py-2 !text-[13px]">
-              What is stored, exactly
-            </Link>
-            <Link href="/privacy" className="fl-btn fl-btn-ghost !py-2 !text-[13px]">
-              Privacy Policy
-            </Link>
-            <Link href="/terms" className="fl-btn fl-btn-ghost !py-2 !text-[13px]">
-              Terms &amp; Conditions
-            </Link>
+        <div className="min-w-0">
+          <div>
+            <p className="text-[14.5px] leading-relaxed text-[var(--fl-muted)]">
+              ForkLeaf does not store your notes. They are in this browser and in your GitHub
+              repository — which means deleting them is something you do directly, not something you
+              ask us to do.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link
+                href="/docs/privacy-and-data"
+                className="fl-btn fl-btn-ghost !py-2 !text-[13px]"
+              >
+                What is stored, exactly
+              </Link>
+              <Link href="/privacy" className="fl-btn fl-btn-ghost !py-2 !text-[13px]">
+                Privacy Policy
+              </Link>
+              <Link href="/terms" className="fl-btn fl-btn-ghost !py-2 !text-[13px]">
+                Terms &amp; Conditions
+              </Link>
+            </div>
           </div>
         </div>
       </section>
@@ -444,7 +455,7 @@ export function ProfilePanel({ user, githubAvailable }: ProfilePanelProps) {
 
 function SectionHeading({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+    <h2 className="text-[1.1875rem] font-medium leading-6 tracking-[-0.015em] text-[var(--fl-text)]">
       {children}
     </h2>
   );
@@ -453,11 +464,11 @@ function SectionHeading({ children }: { children: React.ReactNode }) {
 /** A counted thing. Shows a dash rather than a zero while the count is loading. */
 function Stat({ label, value, hint }: { label: string; value?: number; hint?: string }) {
   return (
-    <div className="fl-card p-5">
-      <p className="text-[26px] font-semibold tracking-tight text-[var(--fl-text)]">
+    <div>
+      <p className="text-[2rem] font-medium leading-none tracking-[-0.03em] text-[var(--fl-text)]">
         {value === undefined ? "—" : value.toLocaleString()}
       </p>
-      <p className="mt-0.5 text-[13px] text-[var(--fl-text)]">{label}</p>
+      <p className="mt-2 text-[14px] text-[var(--fl-text)]">{label}</p>
       {hint && <p className="mt-1 text-[12px] text-[var(--fl-muted)]">{hint}</p>}
     </div>
   );
@@ -493,8 +504,8 @@ function AccentPicker({ mode, accents }: { mode: Theme; accents: ReturnType<type
   const customPreview = normalizeHex(draft) ?? accents.customHex ?? "#6fb7ee";
 
   return (
-    <div className="p-5">
-      <p className="text-[14.5px] font-medium text-[var(--fl-text)]">Accent colour</p>
+    <div className="py-5">
+      <p className="text-[15px] font-medium text-[var(--fl-text)]">Accent colour</p>
       <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--fl-muted)]">
         Only the accent changes. Backgrounds, borders and text stay as they are, in both light and
         dark.
@@ -615,7 +626,7 @@ function Setting({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-4 p-5">
+    <div className="flex flex-wrap items-center gap-4 py-5 first:pt-0">
       <div className="min-w-0 flex-1">
         <p className="text-[14.5px] font-medium text-[var(--fl-text)]">{title}</p>
         <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--fl-muted)]">{description}</p>
@@ -637,7 +648,7 @@ function Choices<T extends string>({
   disabled?: boolean;
 }) {
   return (
-    <div className="flex rounded-lg border border-[var(--fl-border)] bg-[var(--fl-bg)] p-0.5">
+    <div className="flex rounded-full bg-[var(--fl-elevated)] p-0.5">
       {options.map((option) => (
         <button
           key={option.value}
@@ -646,9 +657,9 @@ function Choices<T extends string>({
           disabled={disabled}
           title={option.title ?? option.label}
           onClick={() => onSelect(option.value)}
-          className={`rounded-[6px] px-3 py-1.5 text-[13px] font-medium transition-colors disabled:opacity-50 ${
+          className={`rounded-full px-3.5 py-1.5 text-[13.5px] font-medium transition-colors disabled:opacity-50 ${
             selected === option.value
-              ? "bg-[var(--fl-accent)] text-[var(--fl-accent-contrast)]"
+              ? "bg-[var(--fl-surface)] text-[var(--fl-text)] shadow-[var(--fl-shadow)]"
               : "text-[var(--fl-muted)] hover:text-[var(--fl-text)]"
           }`}
         >

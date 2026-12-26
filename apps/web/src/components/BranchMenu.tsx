@@ -136,14 +136,12 @@ export function BranchMenu({ workspace, onSwitch }: BranchMenuProps) {
                     {branch.name}
                   </span>
                   {branch.isDefault && (
-                    <span className="shrink-0 text-[11px] uppercase tracking-wide text-[var(--fl-muted)]">
-                      default
-                    </span>
+                    <span className="shrink-0 text-[12.5px] text-[var(--fl-muted)]">default</span>
                   )}
                   {branch.protected && (
                     <span
                       title="Protected — direct pushes may be rejected"
-                      className="shrink-0 text-[11px] uppercase tracking-wide text-[var(--fl-muted)]"
+                      className="shrink-0 text-[12.5px] text-[var(--fl-muted)]"
                     >
                       protected
                     </span>

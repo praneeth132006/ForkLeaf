@@ -1,5 +1,7 @@
 import React from "react";
 import Link from "next/link";
+import { OnThisPage } from "@/components/OnThisPage";
+import { PageHeader } from "@/components/page-parts";
 import { SUPPORT_EMAIL } from "@/lib/constants";
 
 /**
@@ -22,36 +24,34 @@ export const LAST_UPDATED = "17 August 2026";
 /** Shared frame for the privacy policy and terms: title, date, and back link. */
 export function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="mx-auto w-full max-w-3xl px-6 py-14">
-      <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-[var(--fl-accent)]">
-        Legal
-      </p>
-      <h1 className="mt-3 text-[2.5rem] font-semibold leading-[1.1] tracking-[-0.03em] text-[var(--fl-text)]">
-        {title}
-      </h1>
-      <p className="mt-3 text-[13.5px] text-[var(--fl-muted)]">Last updated {LAST_UPDATED}</p>
+    <div className="mx-auto w-full max-w-6xl px-6 pb-24">
+      <PageHeader title={title} lead={`Last updated ${LAST_UPDATED}`} />
 
-      <div className="mt-10">{children}</div>
+      <div className="gap-x-16 lg:grid lg:grid-cols-[minmax(0,1fr)_15rem]">
+        <article id="legal" className="min-w-0 max-w-3xl">
+          {children}
 
-      <div className="mt-16 flex flex-wrap gap-2 border-t border-[var(--fl-border)] pt-8 text-[13.5px]">
-        <Link
-          href="/privacy"
-          className="rounded-lg border border-[var(--fl-border)] px-3 py-2 text-[var(--fl-text)] transition-colors hover:border-[var(--fl-accent)] hover:text-[var(--fl-accent)]"
-        >
-          Privacy Policy
-        </Link>
-        <Link
-          href="/terms"
-          className="rounded-lg border border-[var(--fl-border)] px-3 py-2 text-[var(--fl-text)] transition-colors hover:border-[var(--fl-accent)] hover:text-[var(--fl-accent)]"
-        >
-          Terms &amp; Conditions
-        </Link>
-        <Link
-          href="/docs"
-          className="rounded-lg border border-[var(--fl-border)] px-3 py-2 text-[var(--fl-text)] transition-colors hover:border-[var(--fl-accent)] hover:text-[var(--fl-accent)]"
-        >
-          Documentation
-        </Link>
+          <nav
+            aria-label="Related pages"
+            className="mt-16 flex flex-wrap gap-x-6 gap-y-2 border-t border-[var(--fl-border)] pt-6 text-[15px]"
+          >
+            <Link href="/privacy" className="fl-link">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="fl-link">
+              Terms &amp; Conditions
+            </Link>
+            <Link href="/docs" className="fl-link">
+              Documentation
+            </Link>
+          </nav>
+        </article>
+
+        <aside className="hidden lg:block">
+          <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">
+            <OnThisPage article="legal" />
+          </div>
+        </aside>
       </div>
     </div>
   );

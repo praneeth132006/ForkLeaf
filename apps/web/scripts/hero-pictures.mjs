@@ -1,7 +1,8 @@
 /**
- * Photographs the real editor for the home page.
+ * Photographs the real editor for the home page, and for the README.
  *
  *   PLAYWRIGHT=/path/to/playwright/index.mjs node scripts/hero-pictures.mjs [slide …]
+ *   README=1 PLAYWRIGHT=… node scripts/hero-pictures.mjs [picture …]
  *
  * The pictures at the top of the home page are the running app, not drawings of
  * it, so run this again after changing how the editor looks. It needs a dev
@@ -22,7 +23,11 @@ const fromHere = createRequire(import.meta.url);
 const sharp = createRequire(fromHere.resolve("next/package.json"))("sharp");
 const { chromium } = await import(process.env.PLAYWRIGHT ?? "playwright");
 const APP = process.env.APP ?? "http://localhost:3001";
-const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), "../public/hero");
+const README = Boolean(process.env.README);
+const OUT = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  README ? "../../../docs/assets" : "../public/hero",
+);
 
 const FACE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#e58a66"/><circle cx="20" cy="16" r="7" fill="#fff3ea"/><path d="M6 40a14 14 0 0 1 28 0Z" fill="#fff3ea"/></svg>`;
 const USER = {
@@ -115,6 +120,49 @@ What do ribosomes build? :: Proteins
     "# On street life\n\nThe paper follows one street for a year after it closed to cars.\n\n## What to use\n\n",
   "reading-list.md": "# Reading list\n\n- [ ] The death and life of great cities\n",
 };
+
+// Shown at half the width of a page there, so with more in the note to see.
+if (README) {
+  FILES["Research/street-trial.md"] = `# Street trial
+
+The trial on **Mill Road** started in 2023 with *twelve* streets.
+
+## What we count
+
+- [x] People walking, every Tuesday
+- [x] Cars on the next road
+- [ ] Shop takings, from the council
+
+| Street    | Before | After |
+| --------- | -----: | ----: |
+| Mill Road |    410 |   537 |
+| Park Lane |    265 |   349 |
+
+> A street is quiet when you can hear a conversation across it.
+`;
+  FILES["Projects/council-talk.md"] = `# Council talk
+
+Open with [[interviews]], because people remember people. Then the numbers in [[traffic-counts]], and end on [[quiet-streets]].
+
+## Still to write
+
+The answer to [[what about deliveries]] is not written yet.
+`;
+  FILES["Research/interviews.md"] =
+    "# Interviews\n\nThe baker's story is the way into the [[council-talk]].\n";
+  FILES["reading-list.md"] =
+    "# Reading list\n\nFinish the chapter on corners before the [[council-talk]].\n";
+  FILES["Projects/app-sign-in.md"] = `# How signing in works
+
+\`\`\`mermaid
+flowchart TD
+  A[Open the app] --> B{Signed in?}
+  B -->|Yes| C[Your notes]
+  B -->|No| D[Get a code]
+  D --> E[Type it in]
+\`\`\`
+`;
+}
 
 /** A paper to read, set by the browser itself. Made up, like the rest. */
 const PAPER = "Research/street-life.pdf";
@@ -347,9 +395,47 @@ const SLIDES = {
   },
 };
 
+/** The pictures in the README, taken the same way. */
+const README_SLIDES = {
+  home: { size: "home", url: "/?home=1", act: async () => {} },
+  editor: {
+    note: "Research/street-trial.md",
+    act: async (page) => {
+      await page.getByRole("tab", { name: "Split", exact: true }).click();
+    },
+  },
+  links: {
+    size: "panel",
+    note: "Projects/council-talk.md",
+    act: async (page) => {
+      await page.getByRole("button", { name: "Toggle document panel" }).click();
+      await page.waitForTimeout(800);
+      await page.getByRole("heading", { name: "Links", exact: true }).evaluate((heading) => {
+        // Only the panel: `scrollIntoView` moves the window with it.
+        let panel = heading.parentElement;
+        while (!/auto|scroll/.test(getComputedStyle(panel).overflowY)) panel = panel.parentElement;
+        panel.scrollTop +=
+          heading.getBoundingClientRect().top - panel.getBoundingClientRect().top - 14;
+      });
+    },
+  },
+  diagrams: {
+    note: "Projects/app-sign-in.md",
+    act: async (page) => {
+      await page.locator(".ProseMirror svg[id]").first().click();
+      await page.getByRole("dialog").getByText("Both", { exact: true }).click();
+      await page.waitForTimeout(1500);
+    },
+  },
+};
+
 const SIZES = {
   wide: { width: 1200, height: 750 },
   phone: { width: 390, height: 620 },
+  home: { width: 1440, height: 1280 },
+  readme: { width: 1040, height: 650 },
+  // The panel lies over the note in anything narrower.
+  panel: { width: 1240, height: 700 },
 };
 
 const asked = process.argv.slice(2);
@@ -364,7 +450,7 @@ const paper = await press.pdf({
 await press.close();
 
 async function shoot(name, theme, size) {
-  const { note, act } = SLIDES[name];
+  const { note, url, act } = (README ? README_SLIDES : SLIDES)[name];
   const context = await browser.newContext({
     viewport: SIZES[size],
     deviceScaleFactor: 2,
@@ -379,6 +465,15 @@ async function shoot(name, theme, size) {
     },
     [theme],
   );
+  const page = await context.newPage();
+  page.setDefaultTimeout(12_000);
+  page.setDefaultNavigationTimeout(30_000);
+  if (url) {
+    await page.goto(`${APP}${url}`);
+    await page.waitForTimeout(4000);
+    return finish(page, name, theme, size);
+  }
+
   await context.route("**/api/**", (route) => {
     if (route.request().url().includes("/api/gh/raw")) {
       return route.fulfill({ body: paper, contentType: "application/pdf" });
@@ -390,9 +485,6 @@ async function shoot(name, theme, size) {
       : route.fulfill({ status: 404, json: { error: { code: "not-found", message: "" } } });
   });
 
-  const page = await context.newPage();
-  page.setDefaultTimeout(12_000);
-  page.setDefaultNavigationTimeout(30_000);
   // The first visit makes the database; the notebook goes in, and the second opens it.
   await page.goto(`${APP}/editor`);
   await page.waitForFunction(async () =>
@@ -419,19 +511,24 @@ async function shoot(name, theme, size) {
   if (process.env.DEBUG) console.log(name, page.url());
   await act(page, size);
   await page.waitForTimeout(3000);
+  return finish(page, name, theme, size);
+}
+
+async function finish(page, name, theme, size) {
   // The dev server's own badge is not part of the app.
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
   const png = await page.screenshot();
   await sharp(png)
     .webp({ quality: 86 })
-    .toFile(path.join(OUT, `${name}-${size}-${theme}.webp`));
-  await context.close();
+    .toFile(path.join(OUT, README ? `${name}-${theme}.webp` : `${name}-${size}-${theme}.webp`));
+  await page.context().close();
 }
 
-const jobs = Object.keys(SLIDES)
+const sizesOf = (name) => (README ? [README_SLIDES[name].size ?? "readme"] : ["wide", "phone"]);
+const jobs = Object.keys(README ? README_SLIDES : SLIDES)
   .filter((name) => asked.length === 0 || asked.includes(name))
   .flatMap((name) =>
-    ["dark", "light"].flatMap((theme) => Object.keys(SIZES).map((size) => [name, theme, size])),
+    ["dark", "light"].flatMap((theme) => sizesOf(name).map((size) => [name, theme, size])),
   )
   .filter(([, theme, size]) => !process.env.ONLY || process.env.ONLY === `${size}-${theme}`);
 

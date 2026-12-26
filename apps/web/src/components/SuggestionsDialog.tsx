@@ -161,7 +161,7 @@ export function SuggestionsDialog({ onClose, repo, onAccepted }: SuggestionsDial
                     {pull.title}
                   </span>
                   {pull.draft && (
-                    <span className="rounded bg-[var(--fl-surface)] px-1.5 py-px text-[11px] uppercase tracking-wide text-[var(--fl-muted)]">
+                    <span className="rounded bg-[var(--fl-surface)] px-1.5 py-px text-[12.5px] text-[var(--fl-muted)]">
                       draft
                     </span>
                   )}

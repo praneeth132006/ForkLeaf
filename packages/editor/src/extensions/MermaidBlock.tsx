@@ -7,7 +7,7 @@ import { DiagramStudio } from "../mermaid/DiagramStudio";
 import { useDiagramSvg } from "../mermaid/useDiagramSvg";
 import { useDiagramPopoutHost, DIAGRAM_POPOUT_PATH } from "../mermaid/popout";
 import { Modal } from "../ui/Modal";
-import { describeDiagram } from "@forkleaf/diagrams";
+import { describeDiagram, isBlankDiagram } from "@forkleaf/diagrams";
 
 /**
  * A Mermaid diagram as a first-class block in the WYSIWYG editor.
@@ -51,6 +51,7 @@ function MermaidNodeView({
 
   // Open straight into the studio for a brand-new, empty diagram.
   const [editing, setEditing] = useState(code.trim() === "");
+  const blank = isBlankDiagram(code);
 
   const { svg, error } = useDiagramSvg(code);
   const told = useMemo(() => describeDiagram(code), [code]);
@@ -83,7 +84,9 @@ function MermaidNodeView({
   });
 
   /**
-   * Closing without drawing anything means no diagram.
+   * Closing without drawing anything means no diagram, and choosing a type is
+   * not drawing: that writes a first line such as `flowchart TD`, which used to
+   * be enough to leave an empty box in the note.
    *
    * Leaving the empty block behind was the other half of the loop: the note
    * kept an "Empty diagram — click to edit" placeholder nobody asked for, and
@@ -93,7 +96,7 @@ function MermaidNodeView({
   const close = useCallback(() => {
     setEditing(false);
 
-    if (code.trim() === "") {
+    if (isBlankDiagram(code)) {
       deleteNode();
       editor.commands.focus();
       return;
@@ -117,28 +120,58 @@ function MermaidNodeView({
 
   return (
     <NodeViewWrapper className="my-6" data-drag-handle>
-      <figure
-        className={`group relative cursor-pointer overflow-hidden rounded-xl border transition ${
-          popout.active
-            ? "border-[var(--fl-accent)] ring-1 ring-[var(--fl-accent)]/40"
-            : selected
-              ? "border-[var(--fl-accent)]"
-              : "border-[var(--fl-border)] hover:border-[var(--fl-border-strong)]"
-        }`}
-        // While a window has the diagram, clicking brings that window forward
-        // rather than opening a second editor behind it.
-        onClick={() => (popout.active ? popout.focus() : setEditing(true))}
-        onKeyDown={(event) => {
-          // Only on the figure itself: the buttons in its corner have their own.
-          if (event.key !== "Enter" || event.target !== event.currentTarget) return;
-          if (popout.active) popout.focus();
-          else setEditing(true);
-        }}
-        tabIndex={0}
-        role="button"
-        aria-label={popout.active ? "Diagram open in another tab" : `${told.summary}. Edit diagram`}
-      >
-        {/* A scrolling block, not a centred flex row. The renderer gives a
+      {blank && !popout.active ? (
+        // Left by an earlier version, or typed in the source. One line, with
+        // the two things there are to do about it, rather than an empty frame.
+        <div
+          className={`flex items-center gap-1 rounded-lg px-3 py-1.5 text-[13.5px] ${
+            selected ? "bg-[var(--fl-accent-soft)]" : "bg-[var(--fl-elevated)]"
+          }`}
+          contentEditable={false}
+        >
+          <span className="mr-auto text-[var(--fl-muted)]">Nothing drawn yet</span>
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="rounded-md px-2 py-1 font-medium text-[var(--fl-accent)] hover:bg-[var(--fl-surface)]"
+          >
+            Draw a diagram
+          </button>
+          {editor.isEditable && (
+            <button
+              type="button"
+              onClick={() => deleteNode()}
+              className="rounded-md px-2 py-1 text-[var(--fl-muted)] hover:bg-[var(--fl-surface)] hover:text-[var(--fl-text)]"
+            >
+              Remove
+            </button>
+          )}
+        </div>
+      ) : (
+        <figure
+          className={`group relative cursor-pointer overflow-hidden rounded-xl border transition ${
+            popout.active
+              ? "border-[var(--fl-accent)] ring-1 ring-[var(--fl-accent)]/40"
+              : selected
+                ? "border-[var(--fl-accent)]"
+                : "border-[var(--fl-border)] hover:border-[var(--fl-border-strong)]"
+          }`}
+          // While a window has the diagram, clicking brings that window forward
+          // rather than opening a second editor behind it.
+          onClick={() => (popout.active ? popout.focus() : setEditing(true))}
+          onKeyDown={(event) => {
+            // Only on the figure itself: the buttons in its corner have their own.
+            if (event.key !== "Enter" || event.target !== event.currentTarget) return;
+            if (popout.active) popout.focus();
+            else setEditing(true);
+          }}
+          tabIndex={0}
+          role="button"
+          aria-label={
+            popout.active ? "Diagram open in another tab" : `${told.summary}. Edit diagram`
+          }
+        >
+          {/* A scrolling block, not a centred flex row. The renderer gives a
             diagram a minimum width so it stays readable, so a diagram wider
             than the note is meant to be scrolled to — and a flex row that
             centres its child spreads that overflow to both sides, where the
@@ -147,96 +180,97 @@ function MermaidNodeView({
             leaves the wide ones starting at the left edge, which is where
             reading starts. The two states that are a line of text, not a
             picture, do their own centring. */}
-        <div className="min-h-[140px] overflow-x-auto bg-[var(--fl-surface)] p-6">
-          {svg ? (
-            <div
-              className="w-full [&_svg]:mx-auto [&_svg]:block"
-              // Sanitised by the diagram renderer.
-              dangerouslySetInnerHTML={{ __html: svg }}
-            />
-          ) : error ? (
-            <div className="flex min-h-[92px] flex-col items-center justify-center text-center">
-              <p className="text-sm text-[var(--fl-danger)]">{error.message}</p>
-              <p className="mt-1 text-xs text-[var(--fl-muted)]">Click to fix it</p>
-            </div>
-          ) : (
-            <p className="flex min-h-[92px] items-center justify-center text-sm italic text-[var(--fl-muted)]">
-              Empty diagram — click to edit
-            </p>
-          )}
-        </div>
+          <div className="min-h-[140px] overflow-x-auto bg-[var(--fl-surface)] p-6">
+            {svg ? (
+              <div
+                className="w-full [&_svg]:mx-auto [&_svg]:block"
+                // Sanitised by the diagram renderer.
+                dangerouslySetInnerHTML={{ __html: svg }}
+              />
+            ) : error ? (
+              <div className="flex min-h-[92px] flex-col items-center justify-center text-center">
+                <p className="text-sm text-[var(--fl-danger)]">{error.message}</p>
+                <p className="mt-1 text-xs text-[var(--fl-muted)]">Click to fix it</p>
+              </div>
+            ) : (
+              <p className="flex min-h-[92px] items-center justify-center text-sm italic text-[var(--fl-muted)]">
+                Empty diagram — click to edit
+              </p>
+            )}
+          </div>
 
-        {popout.active ? (
-          // Not a hover affordance: while another window owns the diagram,
-          // saying so is the most useful thing this block can do, and the way
-          // back has to be visible without hunting for it.
-          <figcaption className="absolute right-2 top-2 flex items-center gap-1.5 rounded-md border border-[var(--fl-accent)] bg-[var(--fl-bg)] px-2 py-1 text-xs font-medium text-[var(--fl-text)] shadow-sm">
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--fl-accent)]" />
-            Editing in another tab
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                popout.bringBack();
-                setEditing(true);
-              }}
-              className="rounded px-1 py-0.5 text-[var(--fl-muted)] underline-offset-2 transition-colors hover:text-[var(--fl-text)] hover:underline"
-            >
-              Edit here
-            </button>
-          </figcaption>
-        ) : (
-          <figcaption className="absolute right-2 top-2 flex items-center gap-1 rounded-md border border-[var(--fl-border)] bg-[var(--fl-bg)] p-1 text-xs font-medium text-[var(--fl-text)] opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 group-focus:opacity-100">
-            <span className="px-1.5 py-0.5 text-[var(--fl-muted)]">Click to edit</span>
-            {told.lines.length > 0 && (
+          {popout.active ? (
+            // Not a hover affordance: while another window owns the diagram,
+            // saying so is the most useful thing this block can do, and the way
+            // back has to be visible without hunting for it.
+            <figcaption className="absolute right-2 top-2 flex items-center gap-1.5 rounded-md border border-[var(--fl-accent)] bg-[var(--fl-bg)] px-2 py-1 text-xs font-medium text-[var(--fl-text)] shadow-sm">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--fl-accent)]" />
+              Editing in another tab
               <button
                 type="button"
-                aria-expanded={asText}
                 onClick={(event) => {
                   event.stopPropagation();
-                  setAsText((shown) => !shown);
+                  popout.bringBack();
+                  setEditing(true);
                 }}
-                className="rounded px-1.5 py-0.5 transition-colors hover:bg-[var(--fl-elevated)]"
+                className="rounded px-1 py-0.5 text-[var(--fl-muted)] underline-offset-2 transition-colors hover:text-[var(--fl-text)] hover:underline"
               >
-                {asText ? "Hide text" : "Show as text"}
+                Edit here
               </button>
-            )}
-            {svg &&
-              savePicture &&
-              (["png", "svg"] as const).map((format) => (
+            </figcaption>
+          ) : (
+            <figcaption className="absolute right-2 top-2 flex items-center gap-1 rounded-md border border-[var(--fl-border)] bg-[var(--fl-bg)] p-1 text-xs font-medium text-[var(--fl-text)] opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 group-focus:opacity-100">
+              <span className="px-1.5 py-0.5 text-[var(--fl-muted)]">Click to edit</span>
+              {told.lines.length > 0 && (
                 <button
-                  key={format}
                   type="button"
-                  aria-label={`Save as ${format.toUpperCase()}`}
-                  title={`Save this diagram as ${format === "png" ? "a PNG picture" : "an SVG drawing"}`}
+                  aria-expanded={asText}
                   onClick={(event) => {
                     event.stopPropagation();
-                    setSaveProblem(false);
-                    savePicture(code, format).catch(() => setSaveProblem(true));
+                    setAsText((shown) => !shown);
                   }}
                   className="rounded px-1.5 py-0.5 transition-colors hover:bg-[var(--fl-elevated)]"
                 >
-                  {format.toUpperCase()} ↓
+                  {asText ? "Hide text" : "Show as text"}
                 </button>
-              ))}
-            {popout.supported && (
-              <button
-                type="button"
-                onClick={(event) => {
-                  // The figure itself opens the modal; this is the other choice.
-                  event.stopPropagation();
-                  popOut();
-                }}
-                title="Open this diagram in its own tab"
-                className="flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors hover:bg-[var(--fl-elevated)]"
-              >
-                <PopoutIcon />
-                Open in tab
-              </button>
-            )}
-          </figcaption>
-        )}
-      </figure>
+              )}
+              {svg &&
+                savePicture &&
+                (["png", "svg"] as const).map((format) => (
+                  <button
+                    key={format}
+                    type="button"
+                    aria-label={`Save as ${format.toUpperCase()}`}
+                    title={`Save this diagram as ${format === "png" ? "a PNG picture" : "an SVG drawing"}`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setSaveProblem(false);
+                      savePicture(code, format).catch(() => setSaveProblem(true));
+                    }}
+                    className="rounded px-1.5 py-0.5 transition-colors hover:bg-[var(--fl-elevated)]"
+                  >
+                    {format.toUpperCase()} ↓
+                  </button>
+                ))}
+              {popout.supported && (
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    // The figure itself opens the modal; this is the other choice.
+                    event.stopPropagation();
+                    popOut();
+                  }}
+                  title="Open this diagram in its own tab"
+                  className="flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors hover:bg-[var(--fl-elevated)]"
+                >
+                  <PopoutIcon />
+                  Open in tab
+                </button>
+              )}
+            </figcaption>
+          )}
+        </figure>
+      )}
       {saveProblem && (
         <p role="alert" className="mt-1 text-[12.5px] text-[var(--fl-danger)]">
           This diagram could not be saved as a picture.
@@ -260,35 +294,41 @@ function MermaidNodeView({
       {editing && !popout.active && (
         <Modal
           title="Diagram"
-          subtitle="Saved into the note as a ```mermaid block, so it also renders on GitHub"
           onClose={close}
           // Windowed rather than the whole viewport — taking over the screen to
           // edit one diagram loses the note you are writing it for — but wide,
           // because a canvas and a preview side by side need the room.
-          widthClassName="max-w-[92rem]"
+          // The question before it needs a page, not a studio.
+          widthClassName={code.trim() === "" ? "max-w-4xl" : "max-w-[92rem]"}
           fillPhone
           actions={
-            <>
-              {popout.supported && (
+            code.trim() === "" ? null : (
+              <>
+                {popout.supported && (
+                  <button
+                    type="button"
+                    onClick={popOut}
+                    title="Move this diagram into its own tab. Edits keep saving into the note."
+                    className="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
+                  >
+                    <PopoutIcon />
+                    Open in tab
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  onClick={popOut}
-                  title="Move this diagram into its own tab. Edits keep saving into the note."
-                  className="flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--fl-border)] px-3 py-1.5 text-[13px] font-medium text-[var(--fl-muted)] transition-colors hover:border-[var(--fl-border-strong)] hover:text-[var(--fl-text)]"
+                  onClick={close}
+                  className={`shrink-0 rounded-full px-4 py-1.5 text-[13px] font-medium transition-colors ${
+                    blank
+                      ? "text-[var(--fl-muted)] hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
+                      : "bg-[var(--fl-accent)] text-[var(--fl-accent-contrast)] hover:bg-[var(--fl-accent-hover)]"
+                  }`}
                 >
-                  <PopoutIcon />
-                  Open in tab
+                  {blank ? "Cancel" : "Done"}
                 </button>
-              )}
-
-              <button
-                type="button"
-                onClick={close}
-                className="shrink-0 rounded-lg bg-[var(--fl-accent)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--fl-accent-contrast)] transition-colors hover:bg-[var(--fl-accent-hover)]"
-              >
-                Done
-              </button>
-            </>
+              </>
+            )
           }
         >
           <DiagramStudio code={code} onChange={applyCode} />

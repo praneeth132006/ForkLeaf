@@ -401,7 +401,7 @@ function CommitRow({
             {commit.byForkLeaf && !commit.message ? "Autosaved" : commit.message || "(no message)"}
           </span>
           {isNewest && (
-            <span className="shrink-0 rounded bg-[var(--fl-accent)]/15 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--fl-accent)]">
+            <span className="shrink-0 rounded bg-[var(--fl-accent)]/15 px-1.5 py-0.5 text-[12.5px] font-medium text-[var(--fl-accent)]">
               Latest
             </span>
           )}

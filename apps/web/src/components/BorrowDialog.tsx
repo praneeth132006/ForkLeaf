@@ -124,9 +124,7 @@ export function BorrowDialog({ onClose, loadTree, onBorrow }: BorrowDialogProps)
 
         <div className="mt-3 flex flex-wrap items-end gap-2">
           <label className="flex min-w-[16rem] flex-1 flex-col gap-1">
-            <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--fl-muted)]">
-              Whose notebook
-            </span>
+            <span className="text-[12.5px] font-medium text-[var(--fl-muted)]">Whose notebook</span>
             <input
               value={name}
               onChange={(event) => setName(event.target.value)}

@@ -177,9 +177,9 @@ export function Modal({
               : `max-h-[90vh] rounded-2xl ${widthClassName}`
         }`}
       >
-        <header className="flex shrink-0 items-center gap-3 border-b border-[var(--fl-border)] px-5 py-3.5">
+        <header className="flex shrink-0 items-center gap-3 px-5 py-3 sm:pl-7">
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[15px] font-semibold text-[var(--fl-text)]">{title}</h2>
+            <h2 className="truncate text-[15px] font-medium text-[var(--fl-text)]">{title}</h2>
             {subtitle && (
               <p className="truncate text-[12.5px] text-[var(--fl-muted)]">{subtitle}</p>
             )}
@@ -192,7 +192,7 @@ export function Modal({
             onClick={onClose}
             aria-label="Close"
             title="Close (Esc)"
-            className="shrink-0 rounded-lg p-1.5 text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
+            className="shrink-0 rounded-full p-2 text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
           >
             <svg
               viewBox="0 0 16 16"

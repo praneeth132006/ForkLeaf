@@ -3,6 +3,7 @@ import { SiteShell } from "@/components/SiteShell";
 import { JsonLd, breadcrumbLd } from "@/components/JsonLd";
 import { ComparisonBlock } from "@/components/landing/Comparison";
 import { AudienceBlock } from "@/components/landing/Positioning";
+import { Branch, PageHeader } from "@/components/page-parts";
 import { COMPETITORS } from "@/lib/comparisons";
 
 export const metadata = {
@@ -27,33 +28,30 @@ export default function CompareIndex() {
         ])}
       />
       <div className="mx-auto w-full max-w-6xl px-6 pb-24">
-        <header className="pb-10 pt-16 sm:pt-20">
-          <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-[var(--fl-accent)]">
-            Compare
-          </p>
-          <h1 className="mt-3 max-w-3xl font-display text-[2.1rem] font-medium leading-[1.08] tracking-[-0.03em] text-[var(--fl-text)] sm:text-[2.75rem]">
-            ForkLeaf and the apps you already know
-          </h1>
-          <p className="mt-5 max-w-2xl text-[17px] leading-relaxed text-[var(--fl-muted)]">
-            Every app here can hold your notes. The difference is where they end up: in ForkLeaf, a
-            Markdown file in a GitHub repository with your name on it.
-          </p>
-        </header>
+        <PageHeader
+          title="ForkLeaf and the apps you already know"
+          lead="Every app here can hold your notes. The difference is where they end up: in ForkLeaf, a Markdown file in a GitHub repository with your name on it."
+        />
 
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {COMPETITORS.map((competitor) => (
+        <ul className="grid gap-x-12 gap-y-12 md:grid-cols-2">
+          {COMPETITORS.map((competitor, index) => (
             <li key={competitor.slug}>
-              <Link
-                href={`/compare/${competitor.slug}`}
-                className="fl-card group block h-full p-5 transition-colors hover:border-[var(--fl-accent)]"
-              >
-                <span className="text-[16px] font-semibold text-[var(--fl-text)] group-hover:text-[var(--fl-accent)]">
-                  ForkLeaf vs {competitor.name}
-                </span>
-                <span className="mt-2 block text-[14px] leading-relaxed text-[var(--fl-muted)]">
-                  {competitor.pickForkLeafIf[0]}
-                </span>
-              </Link>
+              <Branch
+                level="h2"
+                line={index}
+                title={
+                  <Link
+                    href={`/compare/${competitor.slug}`}
+                    className="group underline-offset-4 hover:underline"
+                  >
+                    ForkLeaf vs {competitor.name}
+                    <span aria-hidden="true" className="ml-2 text-[var(--fl-muted)]">
+                      →
+                    </span>
+                  </Link>
+                }
+                items={competitor.pickForkLeafIf.slice(0, 2)}
+              />
             </li>
           ))}
         </ul>

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { ForkLeafLogo } from "@/components/Brand";
 import { SaveFromWeb } from "@/components/SaveFromWeb";
 
 export const metadata: Metadata = {
@@ -15,7 +16,8 @@ export const metadata: Metadata = {
  */
 export default function SavePage() {
   return (
-    <main className="flex min-h-screen items-start justify-center bg-[var(--fl-bg)] px-4 py-10 sm:py-16">
+    <main className="flex min-h-screen flex-col items-center gap-8 bg-[var(--fl-bg)] px-4 py-10 sm:py-16">
+      <ForkLeafLogo markClassName="h-6 w-6" textClassName="text-[17px]" />
       <Suspense fallback={null}>
         <SaveFromWeb />
       </Suspense>

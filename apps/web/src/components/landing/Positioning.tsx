@@ -1,4 +1,5 @@
 import React from "react";
+import { Commits, SectionTitle } from "@/components/page-parts";
 
 /**
  * Where ForkLeaf sits.
@@ -97,23 +98,14 @@ export function PositioningBlock() {
 /** Who the answer is aimed at. On `/compare`, with the full table. */
 export function AudienceBlock() {
   return (
-    <div className="mt-20 border-t border-[var(--fl-border)] pt-12">
-      <h2 className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--fl-text)]">
-        It is probably for you if…
-      </h2>
-
-      <dl className="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2">
-        {AUDIENCES.map((audience) => (
-          <div key={audience.who}>
-            <dt className="text-[15.5px] font-semibold tracking-tight text-[var(--fl-text)]">
-              {audience.who}
-            </dt>
-            <dd className="mt-1.5 max-w-md text-[14.5px] leading-relaxed text-[var(--fl-muted)]">
-              {audience.why}
-            </dd>
-          </div>
-        ))}
-      </dl>
+    <div className="mt-28">
+      <SectionTitle>It is probably for you if…</SectionTitle>
+      <div className="mt-10">
+        <Commits
+          line={1}
+          items={AUDIENCES.map((audience) => ({ title: audience.who, body: audience.why }))}
+        />
+      </div>
     </div>
   );
 }

@@ -167,8 +167,7 @@ export function ArgumentOutline({
     </p>
   );
 
-  const heading =
-    "mb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--fl-muted)]";
+  const heading = "mb-2 text-[12.5px] font-medium text-[var(--fl-muted)]";
 
   return (
     <div

@@ -90,7 +90,7 @@ const SOURCES: { value: ImportSource; label: string; hint: string; folder: strin
 const field =
   "w-full rounded-lg border border-[var(--fl-border-strong)] bg-[var(--fl-surface)] px-2.5 py-1.5 text-[13px] text-[var(--fl-text)] outline-none focus:border-[var(--fl-accent)]";
 
-const label = "text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--fl-muted)]";
+const label = "text-[12.5px] font-medium text-[var(--fl-muted)]";
 
 /** Everything a plan depends on. A new one of these means a new plan. */
 interface PlanRequest {

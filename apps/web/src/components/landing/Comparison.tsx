@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 
+import { Commits, SectionTitle } from "@/components/page-parts";
 import { COMPARISON_APPS as APPS, COMPARISON_ROWS as ROWS, COMPETITORS } from "@/lib/comparisons";
 
 /**
@@ -59,21 +60,21 @@ function ComparisonTable({ rows }: { rows: typeof ROWS }) {
   return (
     // Wide tables scroll inside themselves; the page must never scroll
     // sideways because of one.
-    <div className="mt-8 overflow-x-auto rounded-2xl border border-[var(--fl-border)]">
-      <table className="fl-stack-table w-full border-collapse sm:min-w-[56rem] text-left text-[13.5px]">
+    <div className="mt-10 overflow-x-auto">
+      <table className="fl-stack-table w-full border-collapse sm:min-w-[56rem] text-left text-[14.5px]">
         <caption className="sr-only">
           How ForkLeaf compares with Notion, OneNote, Obsidian and Evernote
         </caption>
         <thead>
-          <tr className="border-b border-[var(--fl-border)] bg-[var(--fl-elevated)]">
-            <th scope="col" className="w-48 px-4 py-3 font-semibold text-[var(--fl-muted)]">
-              <span className="text-[11px] uppercase tracking-[0.14em]">Question</span>
+          <tr>
+            <th scope="col" className="w-48 pb-4 pr-6">
+              <span className="sr-only">Question</span>
             </th>
             {APPS.map((app) => (
               <th
                 key={app}
                 scope="col"
-                className={`px-4 py-3 font-semibold ${
+                className={`pb-4 pr-6 text-[16px] font-medium ${
                   app === "ForkLeaf" ? "text-[var(--fl-accent)]" : "text-[var(--fl-text)]"
                 }`}
               >
@@ -84,11 +85,11 @@ function ComparisonTable({ rows }: { rows: typeof ROWS }) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.criterion} className="border-b border-[var(--fl-border)] last:border-0">
-              <th scope="row" className="px-4 py-4 align-top font-medium text-[var(--fl-text)]">
+            <tr key={row.criterion} className="border-t border-[var(--fl-border)]">
+              <th scope="row" className="py-5 pr-6 align-top font-medium text-[var(--fl-text)]">
                 {row.criterion}
                 {row.note && (
-                  <span className="mt-1 block text-[12px] font-normal leading-snug text-[var(--fl-muted)]">
+                  <span className="mt-1 block text-[13px] font-normal leading-snug text-[var(--fl-muted)]">
                     {row.note}
                   </span>
                 )}
@@ -97,9 +98,9 @@ function ComparisonTable({ rows }: { rows: typeof ROWS }) {
                 <td
                   key={app}
                   data-label={app}
-                  className={`px-4 py-4 align-top leading-relaxed ${
+                  className={`py-5 pr-6 align-top leading-relaxed ${
                     app === "ForkLeaf"
-                      ? "bg-[var(--fl-accent-soft)] text-[var(--fl-text)]"
+                      ? "font-medium text-[var(--fl-text)]"
                       : "text-[var(--fl-muted)]"
                   }`}
                 >
@@ -155,41 +156,27 @@ export function ComparisonSummary() {
 export function ComparisonBlock() {
   return (
     <>
-      <div className="mt-20 border-t border-[var(--fl-border)] pt-12">
-        <h3 className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--fl-text)]">
-          And by name
-        </h3>
-        <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-[var(--fl-muted)]">
+      <div className="mt-28">
+        <SectionTitle>Side by side</SectionTitle>
+        <p className="mt-4 max-w-2xl text-[17px] leading-relaxed text-[var(--fl-muted)]">
           Nine questions to ask before you put a decade of thinking somewhere. Notion, OneNote,
-          Obsidian and Evernote answer them too — these are their answers, not ours about them.
+          Obsidian and Evernote answer them too. These are their answers, not ours about them.
         </p>
       </div>
 
       <ComparisonTable rows={ROWS} />
 
       {/* ── The argument the table is making ───────────────────────────── */}
-      <div className="mt-16 grid gap-x-10 gap-y-8 sm:grid-cols-2">
-        {ARGUMENTS.map((point) => (
-          <div key={point.title} className="flex gap-3.5">
-            <span
-              aria-hidden="true"
-              className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--fl-accent)]"
-            />
-            <div>
-              <p className="text-[15.5px] font-semibold tracking-tight text-[var(--fl-text)]">
-                {point.title}
-              </p>
-              <p className="mt-1.5 max-w-md text-[14.5px] leading-relaxed text-[var(--fl-muted)]">
-                {point.body}
-              </p>
-            </div>
-          </div>
-        ))}
+      <div className="mt-28">
+        <SectionTitle>What the answers add up to</SectionTitle>
+        <div className="mt-10">
+          <Commits line={0} items={ARGUMENTS} />
+        </div>
       </div>
 
-      <p className="mt-14 max-w-3xl text-[16px] leading-relaxed text-[var(--fl-text)]">
+      <p className="mt-16 max-w-3xl text-[1.375rem] leading-[1.45] tracking-[-0.015em] text-[var(--fl-text)]">
         Every app in that table can hold your notes today. One of them still can in ten years
-        without your permission, your payment or your password — because it is not an app holding
+        without your permission, your payment or your password, because it is not an app holding
         them at all. It is a folder of Markdown in a repository with your name on it, and ForkLeaf
         is the window you happen to be reading it through.
       </p>

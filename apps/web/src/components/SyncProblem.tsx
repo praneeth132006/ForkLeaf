@@ -210,9 +210,7 @@ export function SyncProblem({
 
           {!conflicted && (
             <div className="border-b border-[var(--fl-border)] px-3 py-2.5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
-                Why
-              </p>
+              <p className="text-[12.5px] font-medium text-[var(--fl-muted)]">Why</p>
               <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--fl-text)]">
                 {remedy.reason}
               </p>
@@ -220,9 +218,7 @@ export function SyncProblem({
           )}
 
           <div className="border-b border-[var(--fl-border)] px-3 py-2.5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
-              What to do
-            </p>
+            <p className="text-[12.5px] font-medium text-[var(--fl-muted)]">What to do</p>
             <ol className="mt-1.5 list-decimal space-y-1.5 pl-4 text-[11.5px] leading-relaxed text-[var(--fl-text)] marker:text-[var(--fl-muted)]">
               {(conflicted ? remedyFor("conflict").steps : remedy.steps).map((step) => (
                 <li key={step}>{step}</li>
@@ -296,7 +292,7 @@ export function SyncProblem({
               go before anything else moves. */}
           {sync.unpushed.length > 0 && (
             <div className="border-b border-[var(--fl-border)] px-3 py-2.5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
+              <p className="text-[12.5px] font-medium text-[var(--fl-muted)]">
                 Not synced ({sync.unpushed.length})
               </p>
               <ul className="mt-1.5 space-y-2">
@@ -313,7 +309,7 @@ export function SyncProblem({
                           <span className="mt-0.5 block text-[11px] text-[var(--fl-muted)]">
                             {size(change.bytes)}
                             {change.tooLarge && (
-                              <span className="ml-1.5 rounded bg-[var(--fl-danger-soft,var(--fl-elevated))] px-1 py-px font-semibold uppercase tracking-wide text-[11px] text-[var(--fl-danger)]">
+                              <span className="ml-1.5 rounded bg-[var(--fl-danger-soft,var(--fl-elevated))] px-1 py-px font-medium text-[12.5px] text-[var(--fl-danger)]">
                                 Too big to send — over {size(MAX_REQUEST_BYTES)}
                               </span>
                             )}
@@ -452,9 +448,7 @@ export function SyncProblem({
               is no use to somebody writing notes and every use to whoever ends
               up reading the bug report. */}
           <div className="px-3 py-2.5">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)]">
-              Details
-            </p>
+            <p className="text-[12.5px] font-medium text-[var(--fl-muted)]">Details</p>
             <dl className="mt-1.5 space-y-1 text-[11px] leading-relaxed">
               <Detail term="Kind">{code ?? "unknown"}</Detail>
               {sync.lastErrorDetail && !quoted && (

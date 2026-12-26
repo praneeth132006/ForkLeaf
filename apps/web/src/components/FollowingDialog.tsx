@@ -340,7 +340,7 @@ export function FollowingDialog(props: FollowingDialogProps) {
                                       : ""
                                   }`}
                                 >
-                                  <span className="shrink-0 rounded bg-[var(--fl-accent-soft)] px-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--fl-accent)]">
+                                  <span className="shrink-0 rounded bg-[var(--fl-accent-soft)] px-1.5 text-[12.5px] font-medium text-[var(--fl-accent)]">
                                     {STATUS[file.status] ?? "Updated"}
                                   </span>
                                   <span className="min-w-0 truncate text-[var(--fl-text)]">

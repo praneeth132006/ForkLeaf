@@ -864,14 +864,10 @@ function Feature({
       <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--fl-muted)]">{what}</p>
 
       <dl className="mt-2 grid grid-cols-[3.75rem_1fr] gap-x-3 gap-y-1">
-        <dt className="pt-[3px] text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--fl-muted)]">
-          Do
-        </dt>
+        <dt className="pt-[3px] text-[12.5px] font-medium text-[var(--fl-muted)]">Do</dt>
         <dd className="text-[13px] leading-relaxed text-[var(--fl-text)]">{doThis}</dd>
 
-        <dt className="pt-[3px] text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--fl-muted)]">
-          You get
-        </dt>
+        <dt className="pt-[3px] text-[12.5px] font-medium text-[var(--fl-muted)]">You get</dt>
         <dd className="text-[13px] leading-relaxed text-[var(--fl-muted)]">{then}</dd>
       </dl>
     </div>

@@ -178,7 +178,7 @@ export function ConversationPanel({
       <div ref={list} className="min-h-0 flex-1 overflow-y-auto px-3 py-3 text-[13px]">
         {!unavailable && repo?.enabled && passages.length > 0 && (
           <section aria-label="Passages" className="mb-4">
-            <h3 className="mb-1.5 text-[11px] font-semibold tracking-wide text-[var(--fl-muted)] uppercase">
+            <h3 className="mb-1.5 text-[12.5px] font-medium text-[var(--fl-muted)]">
               Passages · {passages.length}
             </h3>
             <ul className="space-y-1.5">

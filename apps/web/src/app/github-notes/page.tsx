@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SiteShell } from "@/components/SiteShell";
 import { JsonLd, breadcrumbLd, faqLd, softwareApplicationLd } from "@/components/JsonLd";
+import { Commits, PageHeader, Questions, SectionTitle } from "@/components/page-parts";
 import type { PlainFaq } from "@/lib/comparisons";
 
 const TITLE = "Markdown notes stored in GitHub — a notes app for your own repository";
@@ -112,94 +113,48 @@ export default function GithubNotesPage() {
       />
 
       <div className="mx-auto w-full max-w-5xl px-6 pb-24">
-        <header className="pb-12 pt-16 sm:pt-20">
-          <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-[var(--fl-accent)]">
-            Notes in GitHub
-          </p>
-          <h1 className="mt-3 max-w-3xl text-4xl font-semibold leading-[1.08] tracking-[-0.03em] text-[var(--fl-text)] sm:text-[3.25rem]">
-            Keep your notes as Markdown in your own GitHub repository
-          </h1>
-          <p className="mt-5 max-w-2xl text-[17px] leading-relaxed text-[var(--fl-muted)]">
-            You already trust GitHub with your code. ForkLeaf is a notes app that writes plain{" "}
-            <code className="fl-code">.md</code> files to a repository you own — with linking,
-            search, diagrams and offline editing — and commits them for you.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/editor" className="fl-btn fl-btn-primary">
-              Open the editor
-            </Link>
-            <Link href="/docs/getting-started" className="fl-btn fl-btn-ghost">
-              Getting started
-            </Link>
-          </div>
-        </header>
+        <PageHeader
+          title="Keep your notes as Markdown in your own GitHub repository"
+          lead={
+            <>
+              You already trust GitHub with your code. ForkLeaf is a notes app that writes plain{" "}
+              <code className="fl-code">.md</code> files to a repository you own, with linking,
+              search, diagrams and offline editing, and commits them for you.
+            </>
+          }
+        >
+          <Link href="/editor" className="fl-btn fl-btn-primary">
+            Open the editor
+          </Link>
+          <Link href="/docs/getting-started" className="fl-btn fl-btn-ghost">
+            Getting started
+          </Link>
+        </PageHeader>
 
-        <section aria-labelledby="how" className="mt-4">
-          <h2
-            id="how"
-            className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--fl-text)]"
-          >
-            How it works
-          </h2>
-          <ol className="mt-6 grid gap-3 md:grid-cols-3">
-            {STEPS.map((step, index) => (
-              <li key={step.title} className="fl-card p-5">
-                <span className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-accent)]">
-                  Step {index + 1}
-                </span>
-                <h3 className="mt-2 text-[16px] font-semibold text-[var(--fl-text)]">
-                  {step.title}
-                </h3>
-                <p className="mt-2 text-[14.5px] leading-relaxed text-[var(--fl-muted)]">
-                  {step.body}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section aria-labelledby="git" className="mt-16">
-          <h2
-            id="git"
-            className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--fl-text)]"
-          >
-            What git gives a notebook
-          </h2>
-          <div className="mt-6 grid gap-x-10 gap-y-8 sm:grid-cols-2">
-            {FROM_GIT.map((point) => (
-              <div key={point.title} className="flex gap-3.5">
-                <span
-                  aria-hidden="true"
-                  className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--fl-accent)]"
-                />
-                <div>
-                  <h3 className="text-[15.5px] font-semibold tracking-tight text-[var(--fl-text)]">
-                    {point.title}
-                  </h3>
-                  <p className="mt-1.5 max-w-md text-[14.5px] leading-relaxed text-[var(--fl-muted)]">
-                    {point.body}
-                  </p>
-                </div>
-              </div>
-            ))}
+        <section aria-labelledby="how">
+          <SectionTitle id="how">How it works</SectionTitle>
+          <div className="mt-10">
+            <Commits ordered line={0} items={STEPS} />
           </div>
         </section>
 
-        <section aria-labelledby="alternatives" className="mt-16">
-          <h2
-            id="alternatives"
-            className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--fl-text)]"
-          >
-            Why not just edit on github.com?
-          </h2>
-          <p className="mt-4 max-w-2xl text-[15.5px] leading-relaxed text-[var(--fl-text)]">
+        <section aria-labelledby="git" className="mt-28">
+          <SectionTitle id="git">What git gives a notebook</SectionTitle>
+          <div className="mt-10">
+            <Commits line={1} items={FROM_GIT} />
+          </div>
+        </section>
+
+        <section aria-labelledby="alternatives" className="mt-28">
+          <SectionTitle id="alternatives">Why not just edit on github.com?</SectionTitle>
+          <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-[var(--fl-text)]">
             You can, and for one file it is fine. For a notebook, github.com has no [[wikilinks]] or
             backlinks, no search across what you wrote, no offline editing, and a commit for every
             save made by hand. A folder with <code className="fl-code">git</code> on the command
             line works too — until you want your notes on a machine without it. ForkLeaf keeps the
             repository and removes the chores.
           </p>
-          <p className="mt-4 max-w-2xl text-[15.5px] leading-relaxed text-[var(--fl-muted)]">
+          <p className="mt-4 max-w-2xl text-[16px] leading-relaxed text-[var(--fl-muted)]">
             Coming from another app? See{" "}
             <Link href="/compare/obsidian" className="fl-link">
               ForkLeaf vs Obsidian
@@ -216,27 +171,10 @@ export default function GithubNotesPage() {
           </p>
         </section>
 
-        <section aria-labelledby="questions" className="mt-16">
-          <h2
-            id="questions"
-            className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--fl-text)]"
-          >
-            Questions
-          </h2>
-          <div className="mt-6 grid items-start gap-3 lg:grid-cols-2">
-            {FAQ.map((item) => (
-              <details
-                key={item.q}
-                className="fl-card group p-5 transition-colors hover:border-[var(--fl-border-strong)] [&[open]]:border-[var(--fl-border-strong)]"
-              >
-                <summary className="cursor-pointer list-none text-[15px] font-medium text-[var(--fl-text)]">
-                  {item.q}
-                </summary>
-                <p className="mt-3 text-[14.5px] leading-relaxed text-[var(--fl-muted)]">
-                  {item.a}
-                </p>
-              </details>
-            ))}
+        <section aria-labelledby="questions" className="mt-28">
+          <SectionTitle id="questions">Questions</SectionTitle>
+          <div className="mt-8">
+            <Questions items={FAQ} />
           </div>
         </section>
       </div>

@@ -416,7 +416,7 @@ function Sitting({
         <span data-testid="exam-progress">
           Question {index + 1} of {total}
         </span>
-        <span className="rounded-md bg-[var(--fl-elevated)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider">
+        <span className="rounded-md bg-[var(--fl-elevated)] px-2 py-0.5 text-[12.5px] font-medium">
           {KIND[question.kind]}
         </span>
         {remaining !== null && (

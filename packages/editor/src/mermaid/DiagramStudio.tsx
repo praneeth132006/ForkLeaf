@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  DIAGRAM_TYPES,
   blankDiagram,
   detectKind,
   graphToMermaid,
@@ -307,7 +308,7 @@ export function DiagramStudio({
             switches allowed a fourth state — both off — that had to be
             refused, and a refused click reads as a broken button. */}
         <div
-          className="flex rounded-lg border border-[var(--fl-border-strong)] bg-[var(--fl-bg)] p-0.5"
+          className="flex rounded-full bg-[var(--fl-elevated)] p-0.5"
           role="radiogroup"
           aria-label="What to show"
         >
@@ -338,8 +339,8 @@ export function DiagramStudio({
         </div>
 
         {kind && (
-          <span className="rounded-md bg-[var(--fl-elevated)] px-2 py-1 font-mono text-[11px] text-[var(--fl-muted)]">
-            {kind}
+          <span className="px-1 text-[13px] text-[var(--fl-muted)]">
+            {DIAGRAM_TYPES.find((type) => type.kind === kind)?.title ?? kind}
           </span>
         )}
 
@@ -348,7 +349,7 @@ export function DiagramStudio({
             type="button"
             onClick={() => setChoosingType(true)}
             title="Draw a sequence chart, ERD, class diagram, mindmap and more"
-            className="rounded-lg px-2.5 py-1.5 text-[13px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
+            className="rounded-full px-3 py-1.5 text-[13px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
           >
             Change type
           </button>
@@ -357,7 +358,7 @@ export function DiagramStudio({
               type="button"
               onClick={() => setShowCheatsheet((value) => !value)}
               aria-pressed={showCheatsheet}
-              className={`rounded-lg px-2.5 py-1.5 text-[13px] transition-colors ${
+              className={`rounded-full px-3 py-1.5 text-[13px] transition-colors ${
                 showCheatsheet
                   ? "bg-[var(--fl-elevated)] text-[var(--fl-text)]"
                   : "text-[var(--fl-muted)] hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]"
@@ -475,12 +476,12 @@ export function DiagramStudio({
           >
             <div className="flex shrink-0 items-center gap-2 px-4 pb-1 pt-2.5">
               <PaneHeading bare>
-                {effectiveView === "canvas" ? "Canvas — drag to edit" : "Preview"}
+                {effectiveView === "canvas" ? "Drag to edit" : "Preview"}
               </PaneHeading>
 
               {canvasAvailable && (
                 <div
-                  className="ml-auto flex rounded-lg border border-[var(--fl-border-strong)] bg-[var(--fl-bg)] p-0.5"
+                  className="ml-auto flex rounded-full bg-[var(--fl-elevated)] p-0.5"
                   role="radiogroup"
                   aria-label="Diagram view"
                 >
@@ -560,7 +561,7 @@ export function DiagramStudio({
 function PaneHeading({ children, bare = false }: { children: React.ReactNode; bare?: boolean }) {
   return (
     <p
-      className={`shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-muted)] ${
+      className={`shrink-0 text-[13px] font-medium text-[var(--fl-muted)] ${
         bare ? "" : "px-4 pb-1 pt-2.5"
       }`}
     >
@@ -587,9 +588,9 @@ function PaneToggle({
       aria-checked={active}
       onClick={onClick}
       title={title}
-      className={`flex items-center gap-1.5 rounded-[6px] px-3 py-1 text-[13px] font-medium transition-colors ${
+      className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-medium transition-colors ${
         active
-          ? "bg-[var(--fl-accent)] text-[var(--fl-accent-contrast)]"
+          ? "bg-[var(--fl-surface)] text-[var(--fl-text)] shadow-[var(--fl-shadow)]"
           : "text-[var(--fl-muted)] hover:text-[var(--fl-text)]"
       }`}
     >

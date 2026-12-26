@@ -172,10 +172,8 @@ export function McpConsent({
   };
 
   return (
-    <div className="fl-card w-full max-w-lg p-6">
-      <p className="text-[13px] font-semibold uppercase tracking-[0.14em] text-[var(--fl-accent)]">
-        Connect an AI assistant
-      </p>
+    <div className="fl-card w-full max-w-lg p-6 sm:p-8">
+      <p className="text-[13px] font-medium text-[var(--fl-accent)]">Connect an AI assistant</p>
       <h1 className="mt-2 text-xl font-semibold text-[var(--fl-text)]">
         Let {clientName ? `“${clientName}”` : "this assistant"} use your notebook?
       </h1>
@@ -223,7 +221,7 @@ export function McpConsent({
       ) : (
         <div className="mt-5 flex flex-col gap-3">
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[var(--fl-muted)]">
+            <span className="text-[12.5px] font-medium text-[var(--fl-muted)]">
               Default repository
             </span>
             <input

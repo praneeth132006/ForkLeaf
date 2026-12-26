@@ -28,7 +28,7 @@ export function Cheatsheet({ kind, onInsert }: CheatsheetProps) {
 
       {sections.map((section) => (
         <section key={section.section} className="mb-4">
-          <h4 className="mb-1.5 text-[0.7rem] font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
+          <h4 className="mb-1.5 text-[0.7rem] font-medium text-[var(--fl-muted)]">
             {section.section}
           </h4>
 

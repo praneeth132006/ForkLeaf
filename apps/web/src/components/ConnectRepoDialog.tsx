@@ -155,7 +155,7 @@ function NewRepo({ onConnect }: { onConnect: (workspace: Workspace) => void }) {
       {error != null && <ErrorNotice error={error} />}
 
       <label className="mb-4 block">
-        <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
+        <span className="mb-1 block text-xs font-medium text-[var(--fl-muted)]">
           Repository name
         </span>
         <input
@@ -319,7 +319,7 @@ function ExistingRepo({ onConnect }: { onConnect: (workspace: Workspace) => void
           </ul>
 
           <label className="mb-4 block">
-            <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--fl-muted)]">
+            <span className="mb-1 block text-xs font-medium text-[var(--fl-muted)]">
               Folder (optional)
             </span>
             <input

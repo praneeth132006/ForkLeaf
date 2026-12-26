@@ -299,6 +299,11 @@ svg {
   outline-offset: 2px;
 }
 
+/* A block that lights its own border when selected needs no second box. */
+.react-renderer.ProseMirror-selectednode {
+  outline: none;
+}
+
 /* ── Floating panels ───────────────────────────────────────────────────────
    The editor's three columns — file tree, document, properties — used to run
    edge to edge, separated by hairlines, so the window read as one dense slab
@@ -704,6 +709,29 @@ select:not([multiple]):not([size]) {
 .fl-doc-section .fl-twigs:has(a:is(:hover, :focus-visible))::before {
   z-index: 1;
   border-color: var(--branch);
+}
+
+/* A window takes focus when it opens so that the keyboard works in it. That is
+   not something to draw a box around: it is already the only thing in view. */
+[role="dialog"][tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+/* The kinds of diagram to start: rows tall enough that the line meets the
+   middle of the picture, and lights up to the one pointed at. */
+.fl-pick .fl-twigs > li::before {
+  height: 1.75rem;
+}
+
+.fl-pick .fl-twigs > li:has(button:is(:hover, :focus-visible))::before,
+.fl-pick .fl-twigs > li:has(~ li button:is(:hover, :focus-visible))::after,
+.fl-pick .fl-twigs:has(button:is(:hover, :focus-visible))::before {
+  z-index: 1;
+  border-color: var(--branch);
+}
+
+.fl-pick-art :is(rect, circle):not([fill]) {
+  fill: color-mix(in srgb, var(--fl-accent) 20%, transparent);
 }
 
 /* The pages either side of an article, on one line. */
