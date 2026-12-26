@@ -787,8 +787,12 @@ const TreeRow = memo(function TreeRow({
   // inferred from the chevrons rather than seen.
   const indent = INDENT + depth * STEP;
 
+  // Positioned either way: the lines are placed within their row. Without it an
+  // "Empty" row's line was drawn at the top of the tree, over the first folder.
   const place: React.CSSProperties =
-    top === null ? { height: ROW } : { height: ROW, position: "absolute", insetInline: 0, top };
+    top === null
+      ? { height: ROW, position: "relative" }
+      : { height: ROW, position: "absolute", insetInline: 0, top };
 
   if (empty) {
     return (

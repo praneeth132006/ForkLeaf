@@ -9,6 +9,14 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Add a folder anywhere from the New Note menu
+
+The arrow beside **New Note** now has **New folder…**, which starts at the top of the notebook and lets you choose where the folder goes. Adding one inside the folder you are in is still there below it.
+
+### No stray line beside the first folder
+
+Opening an empty folder drew its line at the top of the list, over whichever folder came first. It now stays beside the word Empty.
+
 ### No more false "(other tab)" copies
 
 Coming back to ForkLeaf and pasting or typing straight away could save an old copy of the note as "(other tab)", with only one tab open. A note is no longer mistaken for somebody else's when it is checked against GitHub. If it really was changed on GitHub at that moment, you are asked which version to keep.

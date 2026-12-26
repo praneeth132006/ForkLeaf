@@ -436,6 +436,16 @@ describe("the branches beside the tree", () => {
     for (const label of ["Fieldwork", "notes"]) expect(lit(label)).toBe(false);
   });
 
+  it("keeps an empty folder's line in its own row, not at the top of the tree", () => {
+    draw({
+      nodes: [{ kind: "folder", name: "Blogs", path: "Blogs", children: [] }],
+      openFolders: ["Blogs"],
+    });
+    const empty = screen.getByText("Empty").closest("li")!;
+    expect(empty.querySelector("svg[data-branches]")).not.toBeNull();
+    expect(empty.style.position).toBe("relative");
+  });
+
   it("marks a note in no folder with a dot and no line", () => {
     draw({ nodes: [{ kind: "file", name: "loose.md", path: "loose.md" }], openFolders: [] });
     expect(lines("loose")?.querySelectorAll("circle")).toHaveLength(1);
