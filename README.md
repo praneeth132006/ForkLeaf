@@ -28,7 +28,7 @@ with nothing stored on our servers and nothing to be locked out of.
 
 <br>
 
-<a href="https://www.forkleaf.in"><img src="docs/assets/hero.png" alt="The ForkLeaf home page" width="900"></a>
+<a href="https://www.forkleaf.in"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/home-dark.webp"><img src="docs/assets/home-light.webp" alt="The ForkLeaf home page" width="900"></picture></a>
 
 </div>
 
@@ -64,16 +64,16 @@ Slash commands, a `⌘K` command palette, a properties panel that edits YAML
 frontmatter, and live stats and outline for every note.
 
 </td>
-<td width="50%"><img src="docs/assets/editor.png" alt="Split view: Markdown source beside the rendered preview"></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/editor-dark.webp"><img src="docs/assets/editor-light.webp" alt="Split view: Markdown source beside the rendered preview"></picture></td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/assets/links.png" alt="Hovering a wikilink shows a preview card; backlinks in the side panel"></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/links-dark.webp"><img src="docs/assets/links-light.webp" alt="A note with wikilinks, and the notes that link to it in the side panel"></picture></td>
 <td width="50%" valign="top">
 
 ### 🔗 Notes that link to each other
 
-`[[Wikilinks]]` in the Obsidian dialect, with hover previews, backlinks quoted at
-the line they were written on, and links to notes you haven't written yet.
+`[[Wikilinks]]` in the Obsidian dialect, with backlinks quoted at the line
+they were written on, and links to notes you haven't written yet.
 Full-text search ranks every word of every note, offline.
 
 </td>
@@ -88,7 +88,7 @@ Mermaid diagrams drawn on a canvas or typed with autocomplete. A gallery of
 visual builder and the source.
 
 </td>
-<td width="50%"><img src="docs/assets/diagrams.png" alt="Mermaid flowchart source beside its rendered diagram"></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagrams-dark.webp"><img src="docs/assets/diagrams-light.webp" alt="Mermaid source beside the same flowchart on a canvas"></picture></td>
 </tr>
 </table>
 
