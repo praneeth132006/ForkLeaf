@@ -13,6 +13,9 @@ export type IndexView = "list" | "tree" | "grid";
 
 const STORAGE_KEY = "forkleaf-dashboard-view";
 
+/** The notebook as it is laid out, until somebody asks for another view. */
+const DEFAULT_VIEW: IndexView = "tree";
+
 const listeners = new Set<() => void>();
 
 function subscribe(onChange: () => void): () => void {
@@ -28,16 +31,16 @@ function subscribe(onChange: () => void): () => void {
 function getSnapshot(): IndexView {
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
-    return stored === "tree" || stored === "grid" ? stored : "list";
+    return stored === "list" || stored === "grid" ? stored : DEFAULT_VIEW;
   } catch {
     // Private browsing or a blocked storage partition.
-    return "list";
+    return DEFAULT_VIEW;
   }
 }
 
 /** The server cannot know the preference; the client corrects it on mount. */
 function getServerSnapshot(): IndexView {
-  return "list";
+  return DEFAULT_VIEW;
 }
 
 /**

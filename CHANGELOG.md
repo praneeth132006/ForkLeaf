@@ -13,6 +13,14 @@ description, and the heading becomes the day's date when they ship.
 
 Notebooks and their folders are branches down the left, and search comes first. The notes you last worked on are commits on a line, and the counts are one line under your name. Choosing a folder or a tag, or searching, brings the matching notes straight to the top.
 
+### Sign-in and footer, drawn as branches
+
+The sign-in page shows what happens after you press the button, as a branch that leaves main and is merged back. The footer is four branches off one line, with each link listed once.
+
+### The dashboard opens as a tree
+
+Your notes appear in their folders first. List and Cards are one press away, and a view you have already chosen is kept.
+
 ### A calmer editor
 
 The note is one page, with the notes list resting on the background beside it and drawn as branches. The formatting bar floats at the top with Rich, Split and Source in it, and what is used less often is under its **+**. The document panel starts closed.

@@ -11,6 +11,9 @@ import {
 } from "@/lib/library";
 import { formatWhen } from "./NoteList";
 
+/** The most notes that are shown without being asked for. */
+const SMALL = 30;
+
 /**
  * The note index as the repository is actually laid out.
  *
@@ -36,8 +39,8 @@ export function NoteTree({
 }) {
   const root = useMemo(() => buildNoteTree(entries), [entries]);
 
-  // Top-level folders start open, deeper ones closed: enough to show the shape
-  // of the repository without unrolling a hundred rows on arrival.
+  // A small notebook starts with its top folders open. A large one starts shut:
+  // its shape is the list of folders, and that has to fit on a screen.
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
 
   const toggle = useCallback((path: string) => {
@@ -52,10 +55,10 @@ export function NoteTree({
   const openByDefault = useMemo(() => {
     if (expandAll) return new Set(allFolderPaths(root));
     return new Set([
-      ...root.folders.map((folder) => folder.path),
+      ...(entries.length <= SMALL ? root.folders.map((folder) => folder.path) : []),
       ...folderTrail(within).map((step) => step.path),
     ]);
-  }, [root, expandAll, within]);
+  }, [root, entries.length, expandAll, within]);
 
   if (entries.length === 0) {
     return (

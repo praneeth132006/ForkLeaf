@@ -27,19 +27,21 @@ import { SectionLink } from "./SectionLink";
 const COLUMNS = [
   {
     heading: "Product",
+    line: "var(--fl-line-a)",
     links: [
       { label: "Tour", href: "#tour" },
       { label: "Features", href: "/features" },
-      { label: "Changelog", href: "/changelog" },
       { label: "Where it fits", href: "#why" },
       { label: "Compare", href: "/compare" },
       { label: "Notes in GitHub", href: "/github-notes" },
       { label: "Pricing", href: "#pricing" },
+      { label: "Changelog", href: "/changelog" },
       { label: "Open the editor", href: "/editor" },
     ],
   },
   {
     heading: "Documentation",
+    line: "var(--fl-line-b)",
     links: [
       { label: "All documentation", href: "/docs" },
       { label: "Getting started", href: "/docs/getting-started" },
@@ -47,88 +49,88 @@ const COLUMNS = [
       { label: "Diagrams", href: "/docs/diagrams" },
       { label: "Keyboard shortcuts", href: "/docs/shortcuts" },
       { label: "Exporting", href: "/docs/export" },
-      { label: "Connect an AI assistant (MCP)", href: "/docs/mcp" },
+      { label: "AI assistants (MCP)", href: "/docs/mcp" },
+      { label: "What it costs", href: "/docs/plans" },
     ],
   },
   {
-    heading: "GitHub & sync",
+    heading: "GitHub & your data",
+    line: "var(--fl-line-c)",
     links: [
       { label: "Signing in", href: "/docs/signing-in" },
       { label: "Repositories", href: "/docs/repositories" },
       { label: "Syncing & commits", href: "/docs/sync" },
       { label: "Conflicts", href: "/docs/conflicts" },
-      { label: "FAQ", href: "/docs/faq" },
-    ],
-  },
-  {
-    heading: "Project",
-    links: [
-      { label: "Source", href: REPO_URL },
-      { label: "Issues", href: ISSUES_URL },
-      { label: "Contributing", href: CONTRIBUTING_URL },
-      { label: "Architecture", href: "/docs/how-it-works" },
-      { label: "Licence (Apache-2.0)", href: LICENSE_URL },
-    ],
-  },
-  {
-    heading: "Support",
-    links: [
-      { label: "Getting help", href: "/support" },
-      { label: "Email support", href: SUPPORT_MAILTO },
-      { label: "Troubleshooting", href: "/docs/troubleshooting" },
-      { label: "Report a bug", href: ISSUES_URL },
-      { label: "FAQ", href: "/docs/faq" },
-    ],
-  },
-  {
-    heading: "Legal & data",
-    links: [
-      { label: "Privacy Policy", href: "/privacy" },
-      { label: "Terms & Conditions", href: "/terms" },
       { label: "Security model", href: "/docs/security" },
       { label: "Your data", href: "/docs/privacy-and-data" },
-      { label: "What it costs", href: "/docs/plans" },
+      { label: "How it works", href: "/docs/how-it-works" },
+    ],
+  },
+  {
+    heading: "Help & source",
+    line: "var(--fl-line-d)",
+    links: [
+      { label: "Getting help", href: "/support" },
+      { label: "Troubleshooting", href: "/docs/troubleshooting" },
+      { label: "FAQ", href: "/docs/faq" },
+      { label: "Email support", href: SUPPORT_MAILTO },
+      { label: "Report a bug", href: ISSUES_URL },
+      { label: "Source", href: REPO_URL },
+      { label: "Contributing", href: CONTRIBUTING_URL },
     ],
   },
 ] as const;
 
+/**
+ * Drawn as the rest of the app is: one line across, a branch down from it for
+ * each group, and every link a commit on its branch.
+ */
 export function Footer() {
   return (
-    <footer className="border-t border-[var(--fl-border)] bg-[var(--fl-bg)]">
-      <div className="mx-auto w-full max-w-6xl px-6 py-16">
-        <div className="grid grid-cols-2 gap-x-8 gap-y-10 lg:grid-cols-[1.5fr_repeat(6,minmax(0,1fr))]">
-          <div className="col-span-2 lg:col-span-1">
+    <footer className="border-t border-[var(--fl-border)] bg-[var(--fl-bg)] text-[var(--fl-text)]">
+      <div className="mx-auto w-full max-w-6xl px-6 pb-8 pt-16 sm:pt-20">
+        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
+          <div>
             <ForkLeafLogo textClassName="text-[1.0625rem]" />
-            <p className="mt-4 max-w-xs text-[14px] leading-relaxed text-[var(--fl-muted)]">
-              A Markdown editor that keeps your notes as plain files in your own GitHub repository.
-              Local-first, open source, no lock-in.
+            <p className="mt-5 max-w-xl text-balance text-[1.75rem] font-medium leading-[1.15] tracking-[-0.03em] sm:text-[2.25rem]">
+              Your notes are in your repository, not ours.
             </p>
           </div>
+          <p className="max-w-xs text-[14px] leading-relaxed text-[var(--fl-muted)]">
+            A Markdown editor that keeps your notes as plain files in your own GitHub repository.
+            Local-first, open source, no lock-in.
+          </p>
+        </div>
 
+        <div className="fl-footer-tree mt-14 grid grid-cols-1 gap-x-4 gap-y-10 min-[360px]:grid-cols-2 sm:gap-x-8 lg:grid-cols-4 lg:gap-x-0">
           {COLUMNS.map((column) => (
-            <nav key={column.heading} aria-label={column.heading}>
-              <h2 className="mb-3.5 text-[13px] font-semibold text-[var(--fl-text)]">
-                {column.heading}
-              </h2>
-              <ul className="-my-1">
-                {column.links.map((link) => (
-                  <li key={link.label}>
-                    <FooterLink href={link.href}>{link.label}</FooterLink>
-                  </li>
-                ))}
-              </ul>
+            <nav
+              key={column.heading}
+              aria-label={column.heading}
+              style={{ "--branch": column.line } as React.CSSProperties}
+            >
+              <span aria-hidden="true" className="fl-footer-dot" />
+              <h2 className="pl-7 text-[15px] font-semibold">{column.heading}</h2>
+              <div className="pl-[7px] pt-2">
+                <ul className="fl-twigs">
+                  {column.links.map((link) => (
+                    <li key={link.label}>
+                      <FooterLink href={link.href}>{link.label}</FooterLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </nav>
           ))}
         </div>
 
-        <div className="mt-14 flex flex-col gap-3 border-t border-[var(--fl-border)] pt-6 text-[13px] text-[var(--fl-muted)] sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} ForkLeaf · Apache-2.0</p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <FooterLink href="/privacy">Privacy</FooterLink>
-            <FooterLink href="/terms">Terms</FooterLink>
-            <FooterLink href="/changelog">Changelog</FooterLink>
+        <div className="mt-16 flex flex-col gap-x-6 gap-y-2 text-[13px] text-[var(--fl-muted)] sm:flex-row sm:items-center sm:justify-between">
+          <p>© {new Date().getFullYear()} ForkLeaf</p>
+          <div className="-mx-1.5 flex flex-wrap items-center gap-x-4">
+            <FooterLink href="/privacy">Privacy Policy</FooterLink>
+            <FooterLink href="/terms">Terms & Conditions</FooterLink>
+            <FooterLink href={LICENSE_URL}>Licence (Apache-2.0)</FooterLink>
             <FooterLink href={SUPPORT_MAILTO}>{SUPPORT_EMAIL}</FooterLink>
-            <span>Your notes are in your repository, not ours.</span>
           </div>
         </div>
       </div>
@@ -137,13 +139,9 @@ export function Footer() {
 }
 
 function FooterLink({ href, children }: { href: string; children: React.ReactNode }) {
-  // Block, with vertical padding: a 14px line of text is a 19px target, and a
-  // column of them 10px apart is a column of near-misses. This makes each row
-  // ~30px tall and touchable, and gives the hover state something to happen to
-  // — the old one changed the text colour by a shade and nothing else, which on
-  // a muted palette is close to no feedback at all.
+  // Two rem tall, which is a row of the branch it hangs from and enough to press.
   const className =
-    "-mx-2 block rounded-md px-2 py-1.5 text-[14px] text-[var(--fl-muted)] transition-colors hover:bg-[var(--fl-elevated)] hover:text-[var(--fl-text)]";
+    "block w-fit rounded-md py-[5px] pl-1.5 pr-2 text-[14px] leading-[22px] text-[var(--fl-muted)] transition-colors hover:text-[var(--fl-text)]";
 
   // A section of the home page, which may not be the page we are on.
   if (href.startsWith("#")) {

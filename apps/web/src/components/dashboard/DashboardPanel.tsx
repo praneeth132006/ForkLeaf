@@ -52,8 +52,8 @@ import { track } from "@/lib/firebase/analytics";
 const PAGE_SIZE = 40;
 
 const VIEWS: { value: IndexView; label: string; hint: string }[] = [
-  { value: "list", label: "List", hint: "One row per note, newest first" },
   { value: "tree", label: "Tree", hint: "Folders, as they are in the repository" },
+  { value: "list", label: "List", hint: "One row per note, newest first" },
   { value: "grid", label: "Cards", hint: "Larger cards showing the opening lines" },
 ];
 

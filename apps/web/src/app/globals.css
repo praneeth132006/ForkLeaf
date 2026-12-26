@@ -643,6 +643,67 @@ select:not([multiple]):not([size]) {
   border-color: var(--fl-accent);
 }
 
+/* The footer: a branch for each group, off one line that runs across. The way
+   to a link is lit while it is pointed at. */
+.fl-footer-tree > nav {
+  position: relative;
+}
+
+.fl-footer-dot {
+  position: absolute;
+  left: 0;
+  top: 0.25rem;
+  height: 0.875rem;
+  width: 0.875rem;
+  border: 2px solid var(--branch);
+  border-radius: 9999px;
+  background: var(--fl-bg);
+  z-index: 1;
+  transition: background-color 140ms ease;
+}
+
+.fl-footer-tree > nav:is(:hover, :focus-within) .fl-footer-dot {
+  background: var(--branch);
+}
+
+.fl-footer-tree .fl-twigs > li:has(a:is(:hover, :focus-visible))::before,
+.fl-footer-tree .fl-twigs > li:has(~ li a:is(:hover, :focus-visible))::after,
+.fl-footer-tree .fl-twigs:has(a:is(:hover, :focus-visible))::before {
+  z-index: 1;
+  border-color: var(--branch);
+}
+
+.fl-footer-tree .fl-twigs {
+  --fl-stem: 1.3125rem;
+}
+
+@media (min-width: 1024px) {
+  .fl-footer-tree > nav {
+    padding-top: 2rem;
+  }
+
+  .fl-footer-tree .fl-twigs {
+    --fl-stem: 3.3125rem;
+  }
+
+  .fl-footer-tree > nav:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 0.4375rem;
+    right: -0.4375rem;
+    top: 0.625rem;
+    height: 2px;
+    background: var(--fl-border-strong);
+  }
+}
+
+/* What signing in does, as a branch that leaves main and is merged back. */
+.fl-steps {
+  position: relative;
+  display: grid;
+  grid-template-rows: repeat(3, 7.25rem) auto;
+}
+
 /* The last notes worked on, as commits on a line. */
 .fl-recent {
   display: grid;
