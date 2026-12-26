@@ -168,6 +168,12 @@ export class NoteRepository {
   private readonly trees = new Map<string, TreeRecord>();
   /** The last text this tab wrote for each note, to tell its own writes apart. */
   private readonly written = new Map<string, string>();
+  /**
+   * The version of a file that GitHub's newer one last took the place of here.
+   *
+   * What is typed as the newer one arrives was still based on the older.
+   */
+  private readonly replaced = new Map<string, { from: string | null; to: string }>();
   /** Saves under way, by note, so two of the same note never overlap. */
   private readonly saving = new Map<string, Promise<unknown>>();
 
@@ -466,12 +472,19 @@ export class NoteRepository {
         // The note is usually on screen while this is in flight, so it may have
         // been edited, or edited and pushed, since the question was asked. That
         // copy is newer than this answer and must not be written over.
-        const current = await this.db.getNote(id);
-        if (current && (current.dirty || current.baseSha !== local?.baseSha)) return current;
+        return await this.inTurn(id, async () => {
+          const current = await this.db.getNote(id);
+          if (current && (current.dirty || current.baseSha !== local?.baseSha)) return current;
+          // The same file as the one held here. Read back, it has the blank line
+          // that follows its front matter, and storing that made a note look
+          // rewritten by somebody else each time it was checked.
+          if (current && current.baseSha === remote.sha) return current;
 
-        const note = noteFromFile(workspaceId, path, remote, local);
-        await this.db.putNote(note);
-        return note;
+          const note = noteFromFile(workspaceId, path, remote, local);
+          await this.db.putNote(note);
+          if (current) this.replaced.set(id, { from: current.baseSha, to: remote.sha });
+          return note;
+        });
       }
     } catch {
       // Offline: fall through to whatever we have cached.
@@ -505,7 +518,7 @@ export class NoteRepository {
     // store first.
     const id = noteId(note.workspaceId, note.path);
     const current = await this.db.getNote(id);
-    const baseSha = current?.baseSha ?? note.baseSha;
+    let baseSha = current?.baseSha ?? note.baseSha;
 
     if (
       current &&
@@ -516,7 +529,14 @@ export class NoteRepository {
       current.content !== this.written.get(id) &&
       current.content !== content
     ) {
-      await this.keepOtherVersion(current);
+      const replaced = this.replaced.get(id);
+      if (replaced && !current.dirty && current.baseSha === replaced.to) {
+        // GitHub's, not a tab's, so it is safe there. Saved as based on the
+        // version it really was based on, the sync asks which one to keep.
+        baseSha = replaced.from;
+      } else {
+        await this.keepOtherVersion(current);
+      }
     }
     // What storage holds if the write below fails, so the next try does not
     // take this tab's own starting text for somebody else's.

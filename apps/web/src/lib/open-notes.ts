@@ -37,10 +37,21 @@ export function withFreshCopy(open: Note[], shown: Note, latest: Note): Note[] {
  * Unsaved-to-GitHub text is fair game here, unlike above: both tabs write to
  * the same storage, so what is stored *is* the latest version. Anything typed
  * here since `shown` was read is newer still, and stays.
+ *
+ * `arrived` is the text the other tab's previous save brought. Two saves in
+ * quick succession are both answered before the first is on screen, and the
+ * second was dropped for finding the first one there instead of `shown`.
  */
-export function withOtherTabCopy(open: Note[], shown: Note, stored: Note): Note[] {
+export function withOtherTabCopy(
+  open: Note[],
+  shown: Note,
+  stored: Note,
+  arrived?: string,
+): Note[] {
   return open.map((note) =>
-    note.id === shown.id && note.content === shown.content ? stored : note,
+    note.id === shown.id && (note.content === shown.content || note.content === arrived)
+      ? stored
+      : note,
   );
 }
 

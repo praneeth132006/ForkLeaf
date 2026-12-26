@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### No more false "(other tab)" copies
+
+Coming back to ForkLeaf and pasting or typing straight away could save an old copy of the note as "(other tab)", with only one tab open. A note is no longer mistaken for somebody else's when it is checked against GitHub. If it really was changed on GitHub at that moment, you are asked which version to keep.
+
 ### Dashboard clicks take you there
 
 Choosing a notebook, folder or tag closes the repository list and brings its notes into view, wherever you were on the page. Choosing a repository to connect opens it straight away, without a second button.
