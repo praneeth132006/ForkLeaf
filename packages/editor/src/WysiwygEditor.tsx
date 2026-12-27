@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useEditor, useEditorState, EditorContent } from "@tiptap/react";
 import type { EditorView } from "@tiptap/pm/view";
 import { BubbleMenu } from "@tiptap/react/menus";
-import StarterKit from "@tiptap/starter-kit";
+import { Formatting } from "./extensions/Formatting";
 import Placeholder from "@tiptap/extension-placeholder";
 import Typography from "@tiptap/extension-typography";
 import TaskList from "@tiptap/extension-task-list";
@@ -310,7 +310,7 @@ export function WysiwygEditor({
 
   const extensions = useMemo(
     () => [
-      StarterKit.configure({
+      Formatting.configure({
         heading: { levels: [1, 2, 3, 4, 5, 6] },
         // Replaced below by the highlighting one, which also carries the
         // language picker. Two extensions cannot both own the `codeBlock` node.

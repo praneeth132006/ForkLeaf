@@ -1,7 +1,7 @@
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
-import { Fragment, Slice, type Node } from "@tiptap/pm/model";
+import { DOMParser as SchemaParser, Fragment, Slice, type Node } from "@tiptap/pm/model";
 import { canonicalLanguage, detectLanguage } from "../languages";
 import type { NoteFrontmatter } from "@forkleaf/types";
 import { pastedProperties } from "../paste-properties";
@@ -12,6 +12,8 @@ import {
   isLoneStatement,
   isStructuredDocument,
   looksLikeCode,
+  tablesInText,
+  type TextBlock,
 } from "../paste";
 
 /**
@@ -105,6 +107,13 @@ export const SmartPaste = Extension.create<{
             // exactly what code looks like.
             if (html !== "" && isStructuredDocument(html, parseHtml)) return false;
 
+            // The same table with only its text to go by.
+            const blocks = /<pre[\s>]/i.test(html) ? null : tablesInText(raw);
+            if (blocks) {
+              event.preventDefault();
+              return insertBlocks(view, blocks);
+            }
+
             const { $from, empty } = view.state.selection;
             const ownLine =
               empty && $from.parent.type.name === "paragraph" && $from.parent.content.size === 0;
@@ -122,7 +131,7 @@ export const SmartPaste = Extension.create<{
             return false;
           },
 
-          transformPastedHTML: (html) => withoutColumnWidths(html),
+          transformPastedHTML: (html) => withRealHeadings(withoutColumnWidths(html)),
 
           // Code that arrives as part of something larger — an article, a chat
           // reply, markdown with a bare ``` fence — in a block with no label.
@@ -155,6 +164,20 @@ function withoutColumnWidths(html: string): string {
   const doc = parseHtml(html);
   doc.querySelectorAll("colgroup, col").forEach((column) => column.remove());
   doc.querySelectorAll("[colwidth]").forEach((cell) => cell.removeAttribute("colwidth"));
+  return doc.body.innerHTML;
+}
+
+/** Headings a page made out of a `<div>`, as the headings they are. */
+function withRealHeadings(html: string): string {
+  if (!/role=["']?heading/i.test(html)) return html;
+  const doc = parseHtml(html);
+  doc.querySelectorAll("[role='heading']").forEach((made) => {
+    if (/^H[1-6]$/.test(made.tagName) || made.closest("h1,h2,h3,h4,h5,h6")) return;
+    const level = Math.min(6, Math.max(1, Number(made.getAttribute("aria-level")) || 2));
+    const heading = doc.createElement(`h${level}`);
+    heading.append(...made.childNodes);
+    made.replaceWith(heading);
+  });
   return doc.body.innerHTML;
 }
 
@@ -243,6 +266,39 @@ function insertCodeBlock(view: EditorView, text: string, language: string): bool
   }
 
   view.dispatch(tr.scrollIntoView());
+  return true;
+}
+
+/**
+ * Tables found in plain text, and the lines around them.
+ *
+ * Built from text nodes rather than written out as markdown, since a cell
+ * reading `<script>` has to stay those characters.
+ */
+function insertBlocks(view: EditorView, blocks: TextBlock[]): boolean {
+  const body = document.implementation.createHTMLDocument("").body;
+  const add = (parent: Element, tag: string) =>
+    parent.appendChild(body.ownerDocument.createElement(tag));
+  const write = (parent: Element, lines: string[]) =>
+    lines.forEach((line, index) => {
+      if (index > 0) add(parent, "br");
+      parent.append(line);
+    });
+
+  for (const block of blocks) {
+    if ("lines" in block) {
+      write(add(body, "p"), block.lines);
+      continue;
+    }
+    const table = add(add(body, "table"), "tbody");
+    block.table.forEach((cells, index) => {
+      const row = add(table, "tr");
+      for (const cell of cells) write(add(row, index === 0 ? "th" : "td"), cell.split("\n"));
+    });
+  }
+
+  const slice = SchemaParser.fromSchema(view.state.schema).parseSlice(body);
+  view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView());
   return true;
 }
 

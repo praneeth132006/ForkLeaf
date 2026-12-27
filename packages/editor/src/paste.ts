@@ -221,19 +221,87 @@ export function codeText(text: string): string {
  * writing with structure, and ProseMirror rebuilds that structure faithfully.
  * Its plain-text flavour is the worst reading of the same paste — bullets
  * become indented lines, which is what code looks like — so when the HTML says
- * this much, the plain text is not consulted at all. A `<pre>` anywhere means
- * the source did have code in it, and the HTML is left to say so itself.
+ * this much, the plain text is not consulted at all. The same goes for a table,
+ * whose cells may well be full of code. A `<pre>` means the source did have code
+ * in it, so there it takes a heading as well to call the whole thing a document.
  */
 export function isStructuredDocument(html: string, parse: (html: string) => Document): boolean {
   const body = parse(html).body;
   if (!body) return false;
+  if (Array.from(body.querySelectorAll("table")).some(isDataTable)) return true;
+  if (body.querySelector(HEADINGS)) return true;
   if (body.querySelector("pre")) return false;
-  if (body.querySelector("h1,h2,h3,h4,h5,h6,ul,ol,li,blockquote")) return true;
+  if (body.querySelector("ul,ol,li,blockquote")) return true;
 
   // Paragraphs of prose, one `<p>` each: an article, not a script.
   return Array.from(body.querySelectorAll("p")).some((block) =>
     isProseLine(block.textContent ?? ""),
   );
+}
+
+/** A heading, including one a page built out of a `<div>`. */
+const HEADINGS = "h1,h2,h3,h4,h5,h6,[role='heading']";
+
+/**
+ * Whether a table holds columns of something, rather than lines of code.
+ *
+ * Code viewers lay a file out as a table too: a line number, then the line.
+ */
+function isDataTable(table: Element): boolean {
+  if (table.querySelector("th")) return true;
+  const rows = Array.from(table.querySelectorAll("tr")).filter((row) => {
+    const cells = Array.from(row.querySelectorAll("td"))
+      .map((cell) => (cell.textContent ?? "").trim())
+      .filter((text) => text !== "" && !/^[\d+-]+$/.test(text));
+    return cells.length >= 2;
+  });
+  return rows.length >= 2;
+}
+
+/** A stretch of pasted plain text: a table's rows of cells, or lines. */
+export type TextBlock = { table: string[][] } | { lines: string[] };
+
+/**
+ * The tables in plain text, where a page's columns arrive as tabs.
+ *
+ * All that is left of a table when only its text is pasted. A row starts on a
+ * line with every one of its tabs; a line with none carries on the last cell,
+ * which is how a line break inside a cell is written. Three columns at least,
+ * as two are also how code lines up its comments. Null when there is no table.
+ */
+export function tablesInText(text: string): TextBlock[] | null {
+  const blocks: TextBlock[] = [];
+  let found = false;
+
+  for (const chunk of text.replace(/\r\n?/g, "\n").split(/\n[ \t]*\n/)) {
+    const lines = chunk.split("\n").filter((line) => line.trim() !== "");
+    if (lines.length === 0) continue;
+    const table = tableFrom(lines);
+    if (table) found = true;
+    blocks.push(table ? { table } : { lines });
+  }
+  return found ? blocks : null;
+}
+
+function tableFrom(lines: string[]): string[][] | null {
+  const width = lines[0]!.split("\t").length;
+  if (width < 3) return null;
+
+  const rows: string[][] = [];
+  for (const line of lines) {
+    const cells = line.split("\t").map((cell) => cell.trim());
+    if (cells.length === width) {
+      // Nothing before the first tab is indentation, not a column.
+      if (cells[0] === "") return null;
+      rows.push(cells);
+    } else if (cells.length === 1) {
+      const last = rows.at(-1)!;
+      last[width - 1] = [last[width - 1], cells[0]].filter(Boolean).join("\n");
+    } else {
+      return null;
+    }
+  }
+  return rows.length >= 2 ? rows : null;
 }
 
 /** Elements that carry structure worth keeping exactly as the source had it. */
