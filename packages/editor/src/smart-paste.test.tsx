@@ -343,3 +343,67 @@ describe("pasting a table", () => {
     expect(markdownOf(editor)).toContain("| Timing | `bcrypt` |");
   });
 });
+
+describe("pasting a table of code examples", () => {
+  const TEXT = [
+    '2. Master "Context" First',
+    "",
+    "They paste <script>alert(1)</script> everywhere:",
+    "",
+    "Where\tExample\tHow",
+    "1. Between Tags\t<div>USER_INPUT</div>\tInject a tag:",
+    "<img src=x onerror=alert(1)> or <svg onload=alert(1)>",
+    '2. Attribute\t<input value="USER_INPUT">\tClose the quote:',
+    '" autofocus onfocus=alert(1) x="',
+    "4. Script\t<script>var x = 'USER_INPUT';</script>\tClose the string:",
+    "';alert(1);//",
+    "5. Template\t<script>var x = `USER_INPUT`;</script>\tInject an expression:",
+    "${alert(1)}",
+  ].join("\n");
+
+  const shape = (editor: Editor) => editor.state.doc.content.content.map((node) => node.type.name);
+
+  it("leaves it to its HTML, which has the table", async () => {
+    const editor = await mount();
+    const html =
+      "<div>They paste</div><table><tr><th>Where</th><th>Example</th></tr><tr><td>Tags</td><td><code>&lt;script&gt;</code></td></tr></table>";
+    expect(paste(editor, TEXT, html)).toBe(false);
+  });
+
+  it("keeps a heading the page made out of a div", async () => {
+    const editor = await mount();
+    editor.view.pasteHTML('<div role="heading" aria-level="3">Master context</div><p>Then</p>', {
+      clipboardData: null,
+      preventDefault: () => {},
+    } as unknown as ClipboardEvent);
+    expect(markdownOf(editor)).toContain("### Master context");
+  });
+
+  it("keeps the backticks that are part of the code", async () => {
+    const editor = await mount();
+    editor.view.pasteHTML("<p><code>var x = `USER_INPUT`;</code> and `typed`</p>", {
+      clipboardData: null,
+      preventDefault: () => {},
+    } as unknown as ClipboardEvent);
+    // The rule runs on what was pasted a moment after it lands.
+    await waitFor(() => expect(editor.getText()).not.toContain("`typed`"));
+    expect(editor.getText()).toBe("var x = `USER_INPUT`; and typed");
+  });
+
+  it("rebuilds it when only the plain text arrives, and saves it whole", async () => {
+    const editor = await mount();
+    expect(paste(editor, TEXT)).toBe(true);
+    expect(shape(editor)).toContain("table");
+    expect(shape(editor)).not.toContain("codeBlock");
+
+    const markdown = markdownOf(editor);
+    cleanup();
+    const reopened = await mount(markdown);
+    const text = (from: Editor) =>
+      from.state.doc.textBetween(0, from.state.doc.content.size, "|", "/");
+    expect(shape(reopened)).toContain("table");
+    // The blank line after it is somewhere to carry on writing, and is not saved.
+    expect(text(reopened)).toBe(text(editor).replace(/\|$/, ""));
+    expect(text(reopened)).toContain("<script>var x = `USER_INPUT`;</script>");
+  });
+});

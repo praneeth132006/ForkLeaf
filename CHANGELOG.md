@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Tables full of code paste as tables
+
+Copying an answer or a page whose table holds code samples turned the whole paste into one code block. It now arrives as it looked: headings, writing and table. A table pasted as plain text is rebuilt too, and backticks inside pasted code are kept.
+
 ### Big pictures resize themselves
 
 A PNG, JPEG or WebP too big for GitHub is now made to fit and sent, instead of waiting for you to press Resize. That includes pictures already stuck, and ones over 3 MB that used to be refused when pasted. The smaller copy replaces the original; to choose for yourself, turn it off in **Settings**, under Pictures. Animated pictures are left alone, since resizing would keep only one frame.

@@ -6,6 +6,7 @@ import {
   isProseLine,
   isStructuredDocument,
   looksLikeCode,
+  tablesInText,
 } from "./paste";
 import { detectLanguage } from "./languages";
 
@@ -252,5 +253,41 @@ describe("HTML that is already a document", () => {
     expect(isStructuredDocument("<div><span>const a = 1;</span></div>", parse)).toBe(false);
     const script = "<p># Use the first argument as the domain name</p><p>domain=$1</p>";
     expect(isStructuredDocument(script, parse)).toBe(false);
+  });
+
+  it("recognises a table of examples, but not a code viewer's table of lines", () => {
+    const row = "<tr><td>Between tags</td><td><code>&lt;div&gt;x&lt;/div&gt;</code></td></tr>";
+    expect(isStructuredDocument(`<table>${row}${row}</table>`, parse)).toBe(true);
+    expect(isStructuredDocument(`<table><tr><th>Where</th></tr></table>`, parse)).toBe(true);
+    const line = "<tr><td>12</td><td>const a = 1;</td></tr>";
+    expect(isStructuredDocument(`<table>${line}${line}</table>`, parse)).toBe(false);
+  });
+
+  it("recognises an answer with a heading and a code sample in it", () => {
+    const html = "<h3>Setup</h3><pre><code>const a = 1;</code></pre>";
+    expect(isStructuredDocument(html, parse)).toBe(true);
+    expect(isStructuredDocument('<div role="heading">Setup</div>', parse)).toBe(true);
+  });
+});
+
+describe("a table with only its text left", () => {
+  it("rebuilds the rows, and keeps a cell's second line in the cell", () => {
+    expect(tablesInText("Intro\n\nA\tB\tC\n1\tx\ty\nmore\n2\tz\t\n\nEnd")).toEqual([
+      { lines: ["Intro"] },
+      {
+        table: [
+          ["A", "B", "C"],
+          ["1", "x", "y\nmore"],
+          ["2", "z", ""],
+        ],
+      },
+      { lines: ["End"] },
+    ]);
+  });
+
+  it("does not take indented or lined-up code for one", () => {
+    expect(tablesInText("\t\tif x:\n\t\ty = 1")).toBeNull();
+    expect(tablesInText("a = 1\t# one\nb = 2\t# two")).toBeNull();
+    expect(tablesInText("just\nlines")).toBeNull();
   });
 });
