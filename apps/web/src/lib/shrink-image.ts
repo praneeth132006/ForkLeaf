@@ -79,6 +79,10 @@ export async function shrinkImage(
   const mediaType = SHRINKABLE.has(source.type) ? source.type : "image/png";
   const lossy = mediaType !== "image/png";
 
+  if (await isAnimated(source)) {
+    throw new ShrinkError("That picture is animated, and resizing it would keep only one frame.");
+  }
+
   let bitmap: ImageBitmap;
   try {
     bitmap = await decode(source);
@@ -117,6 +121,33 @@ export async function shrinkImage(
     // shrinks four screenshots should not be carrying all four.
     bitmap.close();
   }
+}
+
+/**
+ * Whether a PNG or WebP holds more than one frame.
+ *
+ * The same reason GIF is left out above, for the two formats whose name does
+ * not say. A PNG announces it in an `acTL` chunk ahead of the picture, a WebP
+ * in a flag in its first header.
+ */
+async function isAnimated(source: Blob): Promise<boolean> {
+  const bytes = new DataView(await source.arrayBuffer());
+  const word = (at: number) =>
+    at + 4 <= bytes.byteLength
+      ? String.fromCharCode(...[0, 1, 2, 3].map((offset) => bytes.getUint8(at + offset)))
+      : "";
+
+  if (word(0) === "RIFF" && word(8) === "WEBP") {
+    return word(12) === "VP8X" && bytes.byteLength > 20 && (bytes.getUint8(20) & 0x02) !== 0;
+  }
+
+  if (word(0) !== "\x89PNG") return false;
+  for (let at = 8; at + 8 <= bytes.byteLength; at += bytes.getUint32(at) + 12) {
+    const chunk = word(at + 4);
+    if (chunk === "acTL") return true;
+    if (chunk === "IDAT") return false;
+  }
+  return false;
 }
 
 /** Draws the bitmap at a size and encodes it, once. */

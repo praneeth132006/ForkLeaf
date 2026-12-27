@@ -123,4 +123,36 @@ describe("shrinkImage", () => {
       }),
     ).rejects.toThrow(/could not be read/i);
   });
+
+  it("leaves an animated PNG or WebP alone, since a canvas keeps one frame", async () => {
+    const chunk = (name: string) => [0, 0, 0, 0, ...Buffer.from(name), 0, 0, 0, 0];
+    const png = (...names: string[]) =>
+      new Blob(
+        [
+          new Uint8Array([
+            137,
+            80,
+            78,
+            71,
+            13,
+            10,
+            26,
+            10,
+            ...names.flatMap((name) => chunk(name)),
+          ]),
+        ],
+        { type: "image/png" },
+      );
+    const webp = (flags: number) =>
+      new Blob([new Uint8Array([...Buffer.from("RIFF0000WEBPVP8X0000"), flags, 0, 0, 0])], {
+        type: "image/webp",
+      });
+    fakeCanvas(() => 1);
+    const shrink = (blob: Blob) => shrinkImage(blob, 100, async () => bitmap(10, 10));
+
+    await expect(shrink(png("IHDR", "acTL", "IDAT"))).rejects.toThrow(/animated/);
+    await expect(shrink(webp(0x02))).rejects.toThrow(/animated/);
+    await expect(shrink(png("IHDR", "IDAT"))).resolves.toBeTruthy();
+    await expect(shrink(webp(0x10))).resolves.toBeTruthy();
+  });
 });

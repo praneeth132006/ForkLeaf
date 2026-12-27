@@ -30,6 +30,7 @@ import {
   writeRemoteChoice,
 } from "@/lib/remote-pictures";
 import { keepsNotebook, onKeepsNotebook, setKeepsNotebook } from "@/lib/keep-notebook";
+import { onResizesPictures, resizesPictures, setResizesPictures } from "@/lib/resize-pictures";
 import { onPrivateMode, privateMode, setPrivateMode } from "@/lib/private-mode";
 import { onSimpleMode, setSimpleMode, simpleMode } from "@/lib/simple-mode";
 import { journalFolder, setNoteFolder, templateFolder } from "@/lib/templates";
@@ -86,6 +87,7 @@ export function SettingsDialog({
   );
   const hushed = useSyncExternalStore(onPrivateMode, privateMode, () => false);
   const keeping = useSyncExternalStore(onKeepsNotebook, keepsNotebook, () => true);
+  const resizing = useSyncExternalStore(onResizesPictures, resizesPictures, () => true);
   const simple = useSyncExternalStore(onSimpleMode, simpleMode, () => false);
   const [scheduler, setScheduler] = useState<Scheduler>(readScheduler);
   const [bullet, setBullet] = useState(readListMarker);
@@ -184,6 +186,14 @@ export function SettingsDialog({
             value={places.journal}
             folders={folders}
             onChange={(folder) => choosePlace("journal", folder)}
+          />
+        </Section>
+
+        <Section title="Pictures">
+          <Toggle
+            label="Resize pictures that are too big for GitHub, so they are sent without asking. The smaller copy replaces the original"
+            on={resizing}
+            onChange={() => setResizesPictures(!resizing)}
           />
         </Section>
 

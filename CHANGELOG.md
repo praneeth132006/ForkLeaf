@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Big pictures resize themselves
+
+A PNG, JPEG or WebP too big for GitHub is now made to fit and sent, instead of waiting for you to press Resize. That includes pictures already stuck, and ones over 3 MB that used to be refused when pasted. The smaller copy replaces the original; to choose for yourself, turn it off in **Settings**, under Pictures. Animated pictures are left alone, since resizing would keep only one frame.
+
 ### Add a folder anywhere from the New Note menu
 
 The arrow beside **New Note** now has **New folder…**, which starts at the top of the notebook and lets you choose where the folder goes. Adding one inside the folder you are in is still there below it.

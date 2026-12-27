@@ -61,7 +61,9 @@ import {
 import { forgetLock, isPathLocked, lockedKey, renameLock, toggleLock } from "@/lib/locks";
 import { assetBlob, assetFrom, assetObjectUrl, blobAsBase64, isImagePath } from "@/lib/assets";
 import { entryFrom, pdfTextId } from "@/lib/pdf-index";
-import { shrinkImage, ShrinkError } from "@/lib/shrink-image";
+import { imageTypeFor, MAX_IMAGE_BYTES } from "@/lib/media";
+import { onResizesPictures, resizesPictures } from "@/lib/resize-pictures";
+import { canShrink, fittingBytes, shrinkImage, ShrinkError } from "@/lib/shrink-image";
 import {
   DEFAULT_TREE_ORDER,
   orderTree,
@@ -321,6 +323,27 @@ export interface NotebookRequest {
 
 /** Long enough for the note somebody came for to load first. */
 const KEEP_AFTER_MS = 2500;
+
+/**
+ * A picture at a size GitHub will take, or the file as it came.
+ *
+ * Whatever cannot be resized is handed back untouched, so it meets the same
+ * refusal, or the same place in the queue, as it would with this switched off.
+ */
+async function fitForSending(path: string, file: File, isLocal: boolean): Promise<File> {
+  // Nothing is sent from a notebook on this device, so only the limit on
+  // storing a picture applies there.
+  const limit = isLocal ? MAX_IMAGE_BYTES : fittingBytes(path);
+  if (file.size <= limit || !resizesPictures() || !canShrink(path)) return file;
+
+  try {
+    const type = imageTypeFor(path) ?? file.type;
+    const { blob, mediaType } = await shrinkImage(file.slice(0, file.size, type), limit);
+    return new File([blob], file.name, { type: mediaType });
+  } catch {
+    return file;
+  }
+}
 
 export function useNotebook(request: NotebookRequest = {}) {
   // Frozen at mount: this is where the session starts from, and re-reading it
@@ -2582,7 +2605,8 @@ export function useNotebook(request: NotebookRequest = {}) {
       const workspace = state.activeWorkspace;
       if (!db || !workspace) return;
 
-      const asset = await assetFrom({ workspace, repoPath, file, pushed });
+      const fitted = pushed ? file : await fitForSending(repoPath, file, workspace.isLocal);
+      const asset = await assetFrom({ workspace, repoPath, file: fitted, pushed });
       await db.putAsset(asset);
 
       /**
@@ -2708,14 +2732,14 @@ export function useNotebook(request: NotebookRequest = {}) {
     async (id: string, targetBytes: number) => {
       const engine = syncRef.current;
       const db = dbRef.current;
-      const workspace = state.activeWorkspace;
-      const stuck = state.sync.unpushed.find((change) => change.id === id);
+      const waiting = () => engine?.pendingFor().find((change) => change.id === id);
+      const stuck = waiting();
 
-      if (!engine || !db || !workspace || !stuck) {
+      if (!engine || !db || !stuck) {
         throw new ShrinkError("That change is no longer waiting to be sent.");
       }
 
-      const asset = await db.getAsset(`${workspace.id}::${stuck.path}`);
+      const asset = await db.getAsset(`${stuck.workspaceId}::${stuck.path}`);
       if (!asset) {
         throw new ShrinkError(
           "The picture itself is not on this device any more, so there is nothing left to resize.",
@@ -2725,6 +2749,12 @@ export function useNotebook(request: NotebookRequest = {}) {
       const before = assetBlob(asset);
       const shrunk = await shrinkImage(before, targetBytes);
       const data = await blobAsBase64(shrunk.blob);
+
+      // Encoding takes long enough for the picture to have been removed, or
+      // replaced by another one. Storing this then would bring the old one back.
+      if (waiting()?.content !== stuck.content) {
+        throw new ShrinkError("That picture changed while it was being resized.");
+      }
 
       await db.putAsset({ ...asset, data });
       await engine.replaceContent(id, data, "base64");
@@ -2737,13 +2767,45 @@ export function useNotebook(request: NotebookRequest = {}) {
         URL.revokeObjectURL(stale);
         assetUrlCache.current.delete(asset.id);
       }
-      const url = urlForAsset({ ...asset, data });
-      setAssetUrls((current) => ({ ...current, [asset.path]: url }));
+      if (stuck.workspaceId === activeWorkspaceId) {
+        const url = urlForAsset({ ...asset, data });
+        setAssetUrls((current) => ({ ...current, [asset.path]: url }));
+      }
 
       return { before: before.size, after: shrunk.blob.size, ...shrunk };
     },
-    [state.activeWorkspace, state.sync.unpushed, urlForAsset],
+    [activeWorkspaceId, urlForAsset],
   );
+
+  /**
+   * Resizes whatever is already stuck, unless Settings says to ask first.
+   *
+   * New pictures are made to fit as they are added. This is for the ones that
+   * were waiting before that, or while it was switched off. Each is tried once:
+   * one that cannot be made to fit stays listed, with its buttons.
+   */
+  const resizing = useSyncExternalStore(onResizesPictures, resizesPictures, () => false);
+  const unpushed = state.sync.unpushed;
+  const triedResizing = useRef(new Set<string>());
+  const resizeQueue = useRef<Promise<unknown>>(Promise.resolve());
+  useEffect(() => {
+    if (!resizing) return;
+    for (const change of unpushed) {
+      const attempt = `${change.id} ${change.bytes}`;
+      if (!change.tooLarge || !canShrink(change.path) || triedResizing.current.has(attempt)) {
+        continue;
+      }
+      triedResizing.current.add(attempt);
+      // One at a time: a decoded screenshot is tens of megabytes of memory.
+      resizeQueue.current = resizeQueue.current.then(async () => {
+        if (!resizesPictures()) {
+          triedResizing.current.delete(attempt);
+          return;
+        }
+        await shrinkChange(change.id, fittingBytes(change.path)).catch(() => undefined);
+      });
+    }
+  }, [resizing, unpushed, shrinkChange]);
 
   // ── The words documents are made of ─────────────────────────────────────
 
