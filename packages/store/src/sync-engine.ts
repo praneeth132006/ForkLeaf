@@ -401,7 +401,13 @@ export class SyncEngine {
     change.attempts = 0;
     delete change.blocked;
     delete change.lastError;
-    await this.db.putQueueItem(change);
+    this.writing += 1;
+    try {
+      await this.db.putQueueItem(change);
+    } finally {
+      this.writing -= 1;
+    }
+    this.announceQueue();
 
     // The reported failure was about the size of what has just been replaced.
     // Keeping it would leave "a file is too big to send" on screen beside a
@@ -750,6 +756,9 @@ export class SyncEngine {
     let failure: unknown = null;
 
     for (const change of oversized) {
+      // Made smaller while the one before it was being written down. It goes
+      // with the next push; stopping it now would strand a file that fits.
+      if (weigh(change) <= MAX_REQUEST_BYTES) continue;
       await this.stop(change, tooLarge(change));
       failure ??= tooLarge(change);
     }
@@ -1517,8 +1526,8 @@ export function remedyFor(code: SyncErrorCode | null, detail?: string | null): S
         reason:
           "The request was refused for its size before it reached GitHub. Almost always this is one pasted image: a picture is carried as text, which makes it about a third bigger again, and a few megabytes of screenshot is past what a single request may carry.",
         steps: [
-          "Find the file named below in the note it was pasted into, and delete it from the note.",
-          "If you need the picture, save a smaller copy — an export at a lower resolution, or a JPEG instead of a PNG — and paste that instead.",
+          "Press Resize beside a picture named below. It stays in your note, at a size that fits. Settings can do this for you every time.",
+          "For anything without a Resize button, remove it from the note and add a smaller copy instead.",
           "Everything else you have written pushes on its own once the large file is out of the queue.",
         ],
         retryable: false,

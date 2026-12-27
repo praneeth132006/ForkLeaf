@@ -3,6 +3,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { dailyNotePath, isTemplatePath } from "@/lib/templates";
+import { resizesPictures } from "@/lib/resize-pictures";
 import { SettingsDialog } from "./SettingsDialog";
 
 beforeEach(() => window.localStorage.clear());
@@ -38,6 +39,12 @@ describe("SettingsDialog", () => {
 
     fireEvent.click(screen.getByLabelText("Underline misspelt English words"));
     expect(toggle).toHaveBeenCalled();
+
+    const resize = screen.getByLabelText<HTMLInputElement>(/Resize pictures that are too big/);
+    expect(resize.checked).toBe(true);
+    fireEvent.click(resize);
+    expect(resize.checked).toBe(false);
+    expect(resizesPictures()).toBe(false);
 
     fireEvent.change(screen.getByLabelText("Folder for templates"), {
       target: { value: "Skeletons" },

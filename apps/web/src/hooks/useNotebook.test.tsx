@@ -36,6 +36,14 @@ vi.mock("@forkleaf/store", async (original) => ({
   openLocalDatabase: async () => ({ db, status: "ready" }),
 }));
 
+/** jsdom has no canvas, so what comes back is simply something that fits. */
+const shrinkImage = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/shrink-image", async (original) => ({
+  ...(await original<typeof import("@/lib/shrink-image")>()),
+  shrinkImage,
+}));
+
+import { setResizesPictures } from "@/lib/resize-pictures";
 import { useNotebook } from "./useNotebook";
 
 const WS = "octo/notes@main:";
@@ -365,5 +373,96 @@ describe("coming back to a notebook", () => {
     await answer("a.md", "first a");
     await waitFor(() => expect(notebook.current.note?.path).toBe("a.md"));
     expect(notebook.current.opening).toBeNull();
+  });
+});
+
+describe("a picture too big for GitHub", () => {
+  const PATH = "assets/shot.png";
+  const big = "A".repeat(3_300_000);
+
+  beforeEach(async () => {
+    setResizesPictures(true);
+    URL.createObjectURL = () => "blob:picture";
+    URL.revokeObjectURL = () => {};
+    shrinkImage.mockReset().mockResolvedValue({
+      blob: new Blob(["small"], { type: "image/png" }),
+      mediaType: "image/png",
+      width: 10,
+      height: 10,
+      scale: 0.5,
+    });
+  });
+  afterEach(() => setResizesPictures(true));
+
+  /** One left over from before, already given up on. */
+  async function stuck() {
+    await db.putAsset({
+      id: `${WS}::${PATH}`,
+      workspaceId: WS,
+      path: PATH,
+      mimeType: "image/png",
+      data: big,
+      createdAt: "2025-01-01T00:00:00.000Z",
+      pushed: false,
+    });
+    await db.putQueueItem({
+      id: `${WS}::${PATH}`,
+      workspaceId: WS,
+      path: PATH,
+      op: "upsert",
+      content: big,
+      encoding: "base64",
+      baseSha: null,
+      queuedAt: "2025-01-01T00:00:00.000Z",
+      attempts: 1,
+      blocked: true,
+    });
+  }
+
+  it("is resized and let go when it was already stuck", async () => {
+    await stuck();
+    const notebook = await start();
+
+    await waitFor(() =>
+      expect(notebook.current.sync.unpushed.some((change) => change.tooLarge)).toBe(false),
+    );
+    expect(notebook.current.sync.blockedCount).toBe(0);
+    expect((await db.getAsset(`${WS}::${PATH}`))?.data).toBe(btoa("small"));
+    expect(shrinkImage).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits to be asked when that is switched off, then goes once it is on", async () => {
+    setResizesPictures(false);
+    await stuck();
+    const notebook = await start();
+    await waitFor(() => expect(notebook.current.sync.unpushed).toHaveLength(1));
+    expect(shrinkImage).not.toHaveBeenCalled();
+
+    act(() => setResizesPictures(true));
+    await waitFor(() =>
+      expect(notebook.current.sync.unpushed.some((change) => change.tooLarge)).toBe(false),
+    );
+  });
+
+  it("is tried once when it cannot be made to fit, and stays listed", async () => {
+    shrinkImage.mockRejectedValue(new Error("no"));
+    await stuck();
+    const notebook = await start();
+    await waitFor(() => expect(shrinkImage).toHaveBeenCalled());
+    await act(() => notebook.current.saveNote("typed"));
+
+    expect(shrinkImage).toHaveBeenCalledTimes(1);
+    expect(notebook.current.sync.unpushed.some((change) => change.tooLarge)).toBe(true);
+  });
+
+  it("is made to fit as it is pasted, even over the size that used to be refused", async () => {
+    const notebook = await start();
+    const file = new File([new Uint8Array(4 * 1024 * 1024)], "shot.png", { type: "image/png" });
+
+    await act(() => notebook.current.putAsset(PATH, file, false));
+    expect((await db.getAsset(`${WS}::${PATH}`))?.data).toBe(btoa("small"));
+
+    setResizesPictures(false);
+    await expect(notebook.current.putAsset("assets/b.png", file, false)).rejects.toThrow(/3 MB/);
   });
 });

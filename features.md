@@ -765,7 +765,9 @@ folder, check what will come across, then **Import**.
   and opens a pull request.
 - **Review a pull request.** ⌘K → **Review this note as a pull request**:
   comments beside the paragraphs they are about, replies and merge.
-- **A file too big to send.** Click the sync status → **Resize** or **Remove**.
+- **A file too big to send.** Pictures are resized and sent for you. Turn that off
+  in **Settings → Pictures** to choose each time: click the sync status →
+  **Resize** or **Remove**.
 - **Several repositories.** Connect as many as you like from the sidebar and
   switch between them.
 

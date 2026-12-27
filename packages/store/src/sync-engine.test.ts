@@ -427,6 +427,29 @@ describe("a failure reported to the reader", () => {
     expect(ctx.engine.pendingFor().map((change) => change.path)).toEqual(["big.md"]);
   });
 
+  it("does not stop a file made smaller while the one before it was being stopped", async () => {
+    const ctx = setup();
+    const huge = "x".repeat(4 * 1024 * 1024);
+    await ctx.engine.recordAssetUpsert("w", "one.png", huge);
+    await ctx.engine.recordAssetUpsert("w", "two.png", huge);
+    const second = ctx.engine.pendingFor().find((change) => change.path === "two.png")!;
+
+    const put = ctx.db.putQueueItem.bind(ctx.db);
+    let replaced = false;
+    ctx.db.putQueueItem = async (change) => {
+      if (change.path === "one.png" && change.blocked && !replaced) {
+        replaced = true;
+        await ctx.engine.replaceContent(second.id, "small", "base64");
+      }
+      await put(change);
+    };
+    await ctx.timers.tick();
+
+    expect(replaced).toBe(true);
+    const after = ctx.engine.state.unpushed.find((change) => change.path === "two.png");
+    expect(after?.blocked ?? false).toBe(false);
+  });
+
   it("packs the queue into requests that fit rather than one that does not", () => {
     const change = (path: string, bytes: number): PendingChange => ({
       id: path,

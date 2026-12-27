@@ -657,8 +657,9 @@ export function HelpDialog({
             what="GitHub will not take more than about 3 MB in one request. The picture is fine; there is just more of it than the wire will carry."
             doThis={
               <>
-                Click the sync status in the bar at the bottom, then <strong>Resize</strong> beside
-                the file — as large as will still send, 1 MB, or 500 KB.
+                Nothing, usually: it is resized and sent for you. To choose the size yourself, turn
+                that off in <strong>Settings</strong>, under Pictures, then click the sync status in
+                the bar at the bottom and <strong>Resize</strong> beside the file.
               </>
             }
             then={

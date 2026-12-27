@@ -104,8 +104,10 @@ export function Editor() {
       <P>
         Paste a screenshot straight into a note, drag a file onto it, or use the{" "}
         <strong>Image</strong> button — all three work in Rich, Split and Source. PNG, JPEG, GIF,
-        WebP, AVIF, BMP and ICO are accepted, up to 3 MB each. SVG is not: it is a document format
-        that can carry script, and serving one back would be a hole in every note that embeds it.
+        WebP, AVIF, BMP and ICO are accepted, up to 3 MB each. A PNG, JPEG or WebP too big for
+        GitHub is resized to fit, unless you turn that off in <strong>Settings</strong>; animated
+        ones are left alone. SVG is not accepted: it is a document format that can carry script, and
+        serving one back would be a hole in every note that embeds it.
       </P>
       <P>
         On a connected repository the file is committed to an <Code>assets/</Code> folder as its own
