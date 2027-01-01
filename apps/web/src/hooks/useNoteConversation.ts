@@ -9,6 +9,7 @@ import {
   sendNoteMessage,
   setThreadAnswer,
 } from "@/lib/gateway";
+import { onReturn, paced } from "@/lib/attention";
 import {
   countUnread,
   isThreadUnread,
@@ -26,8 +27,8 @@ import { latestVersion, type LiveActivity } from "@/hooks/useLiveActivity";
  *
  * GitHub has no way to push a new comment to a browser, so this asks: every
  * fifteen seconds while the conversation is on screen, every minute while it
- * is only a badge, and not at all while the tab is in the background. Coming
- * back to the tab asks at once. That is a handful of GraphQL points an hour
+ * is only a badge, slower while nobody is using the page, and not at all
+ * while the tab is in the background. Coming back asks at once. That is a handful of GraphQL points an hour
  * against a budget of five thousand.
  *
  * It lives with the editor rather than inside the panel, so the unread badge
@@ -38,10 +39,15 @@ import { latestVersion, type LiveActivity } from "@/hooks/useLiveActivity";
 export const POLL_ACTIVE_MS = 15_000;
 export const POLL_IDLE_MS = 60_000;
 /**
- * While the live stream is connected: news arrives as it happens, so the
- * timer is only a safety net for anything the stream missed.
+ * While live updates are working: news arrives by itself, so the timer is
+ * only a safety net for anything they missed.
  */
 export const POLL_LIVE_MS = 120_000;
+/**
+ * While the repository has Discussions turned off. Turning them on happens on
+ * github.com, and coming back from there asks at once.
+ */
+export const POLL_UNAVAILABLE_MS = 10 * 60_000;
 /** After GitHub says "slow down". */
 export const POLL_LIMITED_MS = 120_000;
 
@@ -83,7 +89,7 @@ export function useNoteConversation(options: {
   target: ConversationTarget | null;
   /** Whether the conversation is on screen. */
   active: boolean;
-  /** The repository's live stream, when there is one. */
+  /** The repository's live updates, when it has them. */
   live?: LiveActivity;
 }): {
   state: ConversationState;
@@ -140,7 +146,7 @@ export function useNoteConversation(options: {
 
     const schedule = (ms: number) => {
       clearTimeout(timer);
-      timer = setTimeout(() => void load(), ms);
+      timer = setTimeout(() => void load(), paced(ms));
     };
 
     const load = async () => {
@@ -158,6 +164,7 @@ export function useNoteConversation(options: {
           passages: true,
         });
         if (cancelled) return;
+        if (!conversation.repo.enabled) next = POLL_UNAVAILABLE_MS;
         if (conversation.discussion) {
           rememberNumber(owner, repo, path, conversation.discussion.number);
         }
@@ -197,9 +204,11 @@ export function useNoteConversation(options: {
 
     void load();
     document.addEventListener("visibilitychange", onVisibility);
+    const stopWatching = onReturn(() => void load());
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      stopWatching();
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [key, owner, repo, path, active, tick, liveVersion, isLive]);

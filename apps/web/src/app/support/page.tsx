@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { SiteShell } from "@/components/SiteShell";
 import { Commits, PageHeader, SectionTitle } from "@/components/page-parts";
 import { A, Code, LI, P, UL } from "@/components/prose";

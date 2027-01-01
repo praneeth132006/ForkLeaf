@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { IndexEntry } from "@/lib/library";
 import { formatWhen } from "./NoteList";
 

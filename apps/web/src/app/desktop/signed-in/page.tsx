@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ForkLeafMark } from "@/components/Brand";
 import { OpenDesktopApp } from "@/components/OpenDesktopApp";
 import { SiteShell } from "@/components/SiteShell";

@@ -1,61 +1,71 @@
+import { createHash } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { ApiError, assertName, handle, requireClient } from "@/lib/api-helpers";
+import { getLiveSession } from "@/lib/session";
 import { sharedStore } from "@/lib/shared-store";
-import { LOG_MAX, activityKey, activityStream } from "@/lib/live-activity";
+import { activityKey, readActivity } from "@/lib/live-activity";
 
 /**
- * A repository's conversations, as they happen: server-sent events.
+ * What has happened in a repository's conversations since a version.
  *
- * Open to anybody who can read the repository — checked once, against
- * GitHub, when the stream opens — and to nobody else, since the entries name
- * discussions and quote the start of messages. After that it reads only the
- * shared activity log, never GitHub, so a stream costs no API quota however
- * long it stays open.
+ * A short question, asked every few seconds, rather than a stream held open.
+ * A serverless host charges for the server's memory for as long as any request
+ * is in flight, including the time it spends waiting, so a stream cost the
+ * same as a server running all day for each tab. This is over in milliseconds.
  *
- * 204 when this server has no webhook secret: the one answer that tells a
- * browser's EventSource to stop reconnecting, so it falls back to polling.
+ * Open to anybody who can read the repository and to nobody else, since the
+ * entries name discussions and quote the start of messages. GitHub is asked
+ * about that once every few minutes, as it was once per stream; otherwise only
+ * the shared activity log is read, so asking costs no API quota.
+ *
+ * 204 when this server has no webhook secret, which tells the browser to stop
+ * asking and go back to its slower timers. A page from before this change
+ * opens an EventSource here; JSON is not an event stream, so it gives up and
+ * does the same.
  */
 
-/** A stream lasts four minutes; the browser reconnects where it left off. */
-export const maxDuration = 300;
+export const maxDuration = 15;
+
+/** How long GitHub's "yes, they can read it" is believed. */
+const ACCESS_MS = 5 * 60_000;
+const MAX_ACCESS = 5_000;
+const access = new Map<string, number>();
+
+/** Bounded: expired answers go first, then all of them. */
+function rememberAccess(key: string): void {
+  const now = Date.now();
+  if (access.size >= MAX_ACCESS) {
+    for (const [known, until] of access) if (until <= now) access.delete(known);
+    if (access.size >= MAX_ACCESS) access.clear();
+  }
+  access.set(key, now + ACCESS_MS);
+}
 
 export async function GET(request: NextRequest) {
-  let owner: string;
-  let repo: string;
-  try {
+  // Before the session: a server without webhooks has nothing to look up.
+  if (!process.env.GITHUB_WEBHOOK_SECRET) return new Response(null, { status: 204 });
+
+  return handle(async () => {
     const params = new URL(request.url).searchParams;
-    owner = assertName(params.get("owner") ?? "", "owner");
-    repo = assertName(params.get("repo") ?? "", "repository");
+    const owner = assertName(params.get("owner") ?? "", "owner");
+    const repo = assertName(params.get("repo") ?? "", "repository");
+    const asked = params.get("since");
+    const since = asked !== null && /^\d{1,12}$/.test(asked) ? Number(asked) : null;
 
-    if (!process.env.GITHUB_WEBHOOK_SECRET) return new Response(null, { status: 204 });
+    const session = await getLiveSession();
+    if (!session) throw new ApiError(401, "unauthorized", "Sign in with GitHub to continue.");
 
-    const { client } = await requireClient();
-    const found = await client.getRepo(owner, repo);
-    if (!found) throw new ApiError(404, "not-found", "That repository is not one you can read.");
-  } catch (error) {
-    return handle(() => Promise.reject(error));
-  }
+    const log = activityKey(owner, repo);
+    // By token, not by login: one person's two sign-ins can differ in what
+    // they may read. Hashed, so no token is kept in memory.
+    const reader = `${createHash("sha256").update(session.token).digest("hex")}:${log}`;
+    if ((access.get(reader) ?? 0) <= Date.now()) {
+      const { client } = await requireClient();
+      const found = await client.getRepo(owner, repo);
+      if (!found) throw new ApiError(404, "not-found", "That repository is not one you can read.");
+      rememberAccess(reader);
+    }
 
-  const params = new URL(request.url).searchParams;
-  const resumeFrom = request.headers.get("last-event-id") ?? params.get("since");
-  const since = resumeFrom !== null && /^\d{1,12}$/.test(resumeFrom) ? Number(resumeFrom) : null;
-
-  const store = sharedStore();
-  const key = activityKey(owner, repo);
-  const stream = activityStream({
-    readLog: () => store.log(key, LOG_MAX),
-    readVersion: () => store.logVersion(key),
-    since,
-    signal: request.signal,
-  });
-
-  return new Response(stream, {
-    headers: {
-      "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-store, no-transform",
-      Connection: "keep-alive",
-      // Proxies that buffer would hold every event until the stream ends.
-      "X-Accel-Buffering": "no",
-    },
+    return readActivity(sharedStore(), log, since);
   });
 }

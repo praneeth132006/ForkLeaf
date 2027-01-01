@@ -5,10 +5,9 @@ import { notePathOf } from "@forkleaf/github-client";
  *
  * GitHub tells ForkLeaf's GitHub App about every discussion and comment
  * through a webhook. The webhook writes one short entry per event into a log
- * per repository; every browser with that repository open is holding a
- * stream that reads the log and passes on what is new. The browser then reads
- * the conversation itself through the usual routes — the entry is a nudge,
- * not the message.
+ * per repository; every browser with that repository open asks, every few
+ * seconds, what is new in it. The browser then reads the conversation itself
+ * through the usual routes — the entry is a nudge, not the message.
  *
  * Without a webhook secret configured none of this runs, and the app keeps
  * asking every fifteen seconds as before.
@@ -157,92 +156,42 @@ export async function verifySignature(
   return difference === 0;
 }
 
-// ─── The stream ─────────────────────────────────────────────────────────────
+// ─── Reading it ─────────────────────────────────────────────────────────────
 
-export interface StreamOptions {
-  /** Reads the repository's log. */
-  readLog: () => Promise<{ version: number; entries: Record<string, unknown>[] }>;
-  /**
-   * Reads only the log's version — one store command — so the frequent "is
-   * there anything new?" is cheap, and the entries are read only when there
-   * is. Defaults to reading the whole log.
-   */
-  readVersion?: () => Promise<number>;
-  /** The last version the browser saw, or null to start from now. */
-  since: number | null;
-  signal: AbortSignal;
-  /** How often the log is read. Cheap: one read of a shared store, never GitHub. */
-  pollMs?: number;
-  /** A comment line, so proxies do not close a quiet connection. */
-  heartbeatMs?: number;
-  /** How long one stream lasts; the browser reconnects where it left off. */
-  durationMs?: number;
+/** What the browser is told: where the log stands, and what is new in it. */
+export interface ActivityNews {
+  version: number;
+  /** Oldest first. */
+  entries: ActivityEntry[];
 }
 
-const encoder = new TextEncoder();
-
 /**
- * Server-sent events: `ready` once, then one `activity` event per new entry,
- * each with its version as the event id — which the browser sends back as
- * Last-Event-ID when it reconnects, so nothing is missed between streams.
+ * What a log holds that a browser has not seen.
+ *
+ * Only the version is read unless it has moved — one store command for the
+ * usual answer, which is "nothing". A browser that has seen nothing starts
+ * from now. So does one that saw version 40 of a log that has since expired
+ * and begun again from 1: it must not wait for 41.
  */
-export function activityStream(options: StreamOptions): ReadableStream<Uint8Array> {
-  const pollMs = options.pollMs ?? 3000;
-  const readVersion = options.readVersion ?? (async () => (await options.readLog()).version);
-  const heartbeatMs = options.heartbeatMs ?? 15_000;
-  const durationMs = options.durationMs ?? 240_000;
+export async function readActivity(
+  store: {
+    logVersion(key: string): Promise<number>;
+    log(
+      key: string,
+      count: number,
+    ): Promise<{ version: number; entries: Record<string, unknown>[] }>;
+  },
+  key: string,
+  since: number | null,
+): Promise<ActivityNews> {
+  const version = await store.logVersion(key);
+  if (since === null || since >= version) return { version, entries: [] };
 
-  // Shared with `cancel`: a browser that goes away cancels the stream, and
-  // the loop must stop writing to it rather than throw on a closed one.
-  let closed = false;
-
-  return new ReadableStream({
-    cancel() {
-      closed = true;
-    },
-    async start(controller) {
-      const send = (text: string) => {
-        if (!closed) controller.enqueue(encoder.encode(text));
-      };
-      const close = () => {
-        if (closed) return;
-        closed = true;
-        controller.close();
-      };
-      options.signal.addEventListener("abort", close);
-
-      const started = Date.now();
-      let lastBeat = started;
-      let since = options.since;
-
-      try {
-        while (!closed && !options.signal.aborted && Date.now() - started < durationMs) {
-          const version = await readVersion();
-          // A log that expired or was reset starts again from 1; a browser
-          // that saw version 40 of the old one must not wait for 41.
-          if (since === null || since > version) {
-            since = version;
-            send(`retry: 3000\nevent: ready\ndata: ${JSON.stringify({ version: since })}\n\n`);
-          }
-          const log = version > since ? await options.readLog() : { version, entries: [] };
-          const fresh = log.entries
-            .filter((entry) => typeof entry.v === "number" && (entry.v as number) > since!)
-            .sort((a, b) => (a.v as number) - (b.v as number));
-          for (const entry of fresh) {
-            send(`id: ${entry.v as number}\nevent: activity\ndata: ${JSON.stringify(entry)}\n\n`);
-            since = entry.v as number;
-          }
-          if (Date.now() - lastBeat >= heartbeatMs) {
-            send(": still here\n\n");
-            lastBeat = Date.now();
-          }
-          await new Promise((resolve) => setTimeout(resolve, pollMs));
-        }
-      } catch {
-        // A store that fails mid-stream ends the stream; the browser
-        // reconnects, and asks every fifteen seconds in the meantime.
-      }
-      close();
-    },
-  });
+  const { entries } = await store.log(key, LOG_MAX);
+  const fresh = (entries as unknown as ActivityEntry[])
+    .filter((entry) => typeof entry.v === "number" && entry.v > since)
+    .sort((a, b) => a.v - b.v);
+  // An entry's version is counted before the entry is written. Answering with
+  // the newest one actually read means one still on its way is not skipped.
+  return { version: fresh.at(-1)?.v ?? since, entries: fresh };
 }

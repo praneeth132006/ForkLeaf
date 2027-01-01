@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { IndexEntry } from "@/lib/library";
 import type { SearchSnippet } from "@forkleaf/store";
 

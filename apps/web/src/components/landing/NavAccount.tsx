@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import { GITHUB_SIGN_IN_URL } from "@/lib/constants";
 import { useSignedIn } from "@/hooks/useSignedIn";
 import { GitHubGlyph } from "./GitHubGlyph";

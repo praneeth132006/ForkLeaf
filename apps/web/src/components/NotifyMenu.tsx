@@ -9,8 +9,8 @@ import type { NotifyMode } from "@/lib/notify";
  * The bell: whether conversations are arriving live, and whether to be told
  * about them when not looking.
  *
- * The dot on it is the live connection — filled when messages arrive as they
- * are posted, hollow when ForkLeaf is checking on a timer instead — so "why
+ * The dot on it is the live connection — filled when messages arrive within
+ * seconds, hollow when ForkLeaf is checking on a timer instead — so "why
  * did that take fifteen seconds?" has an answer one glance away.
  */
 
@@ -21,7 +21,7 @@ const CHOICES: { mode: NotifyMode; label: string; hint: string }[] = [
 ];
 
 const LIVE_TEXT: Record<LiveStatus, string> = {
-  live: "Live — new messages arrive as they are posted.",
+  live: "Live — new messages arrive within seconds.",
   connecting: "Connecting to live updates…",
   off: "Checking for new messages every 15 seconds.",
 };

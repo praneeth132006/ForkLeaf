@@ -1,5 +1,5 @@
 import React from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 
 /**
  * Typographic building blocks for the documentation, privacy policy and terms.

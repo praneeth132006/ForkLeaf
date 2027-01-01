@@ -47,6 +47,21 @@ export function collectFilePaths(nodes: readonly TreeNode[]): string[] {
   return paths;
 }
 
+/** Each file's SHA on GitHub, by path. Files not pushed yet have none. */
+export function shasIn(nodes: readonly TreeNode[]): Map<string, string> {
+  const shas = new Map<string, string>();
+
+  const walk = (list: readonly TreeNode[]) => {
+    for (const node of list) {
+      if (node.kind === "file" && node.sha) shas.set(node.path, node.sha);
+      walk(node.children ?? []);
+    }
+  };
+
+  walk(nodes);
+  return shas;
+}
+
 /**
  * Where a note named in a dialog goes: the folder chosen in the picker, plus
  * any folders typed into the name with slashes.

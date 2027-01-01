@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { usePathname } from "next/navigation";
 import { GITHUB_SIGN_IN_URL, REPO_URL } from "@/lib/constants";
 import { SectionLink } from "./SectionLink";

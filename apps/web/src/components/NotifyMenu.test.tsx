@@ -22,7 +22,7 @@ describe("NotifyMenu", () => {
       screen.getByRole("button", { name: "Notifications and live updates — live" }),
     ).toBeTruthy();
     openMenu();
-    expect(screen.getByRole("status").textContent).toContain("arrive as they are posted");
+    expect(screen.getByRole("status").textContent).toContain("arrive within seconds");
   });
 
   it("says when it is checking on a timer instead", () => {

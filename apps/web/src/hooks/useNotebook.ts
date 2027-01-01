@@ -1,5 +1,7 @@
 "use client";
 
+import { onReturn, paced } from "@/lib/attention";
+import { shasIn } from "@/lib/tree";
 import { forgetVisits } from "@/lib/note-memory";
 import { isEncrypted } from "@/lib/encryption";
 import { keepsNotebook, onKeepsNotebook, savingData } from "@/lib/keep-notebook";
@@ -297,6 +299,9 @@ const MAX_OPEN_NOTES = 12;
  * 5,000. Tabs in the background ask for nothing at all.
  */
 const REMOTE_POLL_MS = 60_000;
+
+/** The least time between two automatic looks. */
+const PULL_GAP_MS = 5_000;
 
 /** How often to try again to store text the browser refused. */
 const UNSAVED_RETRY_MS = 5_000;
@@ -1053,17 +1058,28 @@ export function useNotebook(request: NotebookRequest = {}) {
     if (!workspace || workspace.isLocal) return;
     if (state.syncPreference.mode === "manual") return;
 
+    let lastPull = 0;
     const pull = () => {
       if (document.visibilityState !== "visible") return;
+      // Coming back to a tab is a focus, a visibility change and a first touch
+      // all at once, and one look is enough for the three of them.
+      if (Date.now() - lastPull < PULL_GAP_MS) return;
+      lastPull = Date.now();
       void pullRef.current?.();
     };
+    const onTimer = () => {
+      // Slower while nobody is using the page; `onReturn` makes up for it.
+      if (Date.now() - lastPull >= paced(REMOTE_POLL_MS) - PULL_GAP_MS) pull();
+    };
 
-    const timer = window.setInterval(pull, REMOTE_POLL_MS);
+    const timer = window.setInterval(onTimer, REMOTE_POLL_MS);
+    const stopWatching = onReturn(pull);
     window.addEventListener("visibilitychange", pull);
     window.addEventListener("focus", pull);
 
     return () => {
       window.clearInterval(timer);
+      stopWatching();
       window.removeEventListener("visibilitychange", pull);
       window.removeEventListener("focus", pull);
     };
@@ -2102,10 +2118,15 @@ export function useNotebook(request: NotebookRequest = {}) {
     if (!workspace || !notes || workspace.isLocal) return;
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
 
-    // The tree first: it is one request, and it is what the sidebar shows.
-    // `getTree` answers from the cache and refreshes behind it, so the
-    // callback is where a real change arrives.
-    await notes.getTree(workspace.id, (tree) => patch({ tree }));
+    // The tree first: it is one request, it is what the sidebar shows, and it
+    // says which files changed. Usually none did, and then it is the only one:
+    // asking again for every open note made each tab a request a minute.
+    const tree = await notes.freshTree(workspace.id);
+    if (!tree) return; // Offline, or GitHub is refusing. The next one asks again.
+    // Somebody may have switched notebooks while it was answering.
+    if (stateRef.current.activeWorkspace?.id !== workspace.id) return;
+    patch({ tree });
+    const shas = shasIn(tree);
 
     const answers = await Promise.all(
       state.openNotes
@@ -2114,7 +2135,10 @@ export function useNotebook(request: NotebookRequest = {}) {
           // Deleted on the remote, or unreachable. Neither is this function's
           // business: closing the tab is the reader's call, and the sidebar
           // has already been told the file is gone.
-          const latest = await notes.openNote(workspace.id, shown.path).catch(() => null);
+          const sha = shas.get(shown.path);
+          const latest = await notes
+            .openNote(workspace.id, shown.path, sha ? { sha } : {})
+            .catch(() => null);
           return latest && latest.content !== shown.content ? { shown, latest } : null;
         }),
     );

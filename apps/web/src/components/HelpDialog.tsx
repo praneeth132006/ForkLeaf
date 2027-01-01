@@ -2,7 +2,7 @@
 
 import { tabKeys, tabStop } from "@/lib/tab-keys";
 import React, { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { SessionUser, Workspace } from "@forkleaf/types";
 import { Dialog } from "./Dialog";
 import { SUPPORT_EMAIL, SUPPORT_MAILTO } from "@/lib/constants";

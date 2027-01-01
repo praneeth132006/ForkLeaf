@@ -1,5 +1,5 @@
 import React from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 
 import { Commits, SectionTitle } from "@/components/page-parts";
 import { COMPARISON_APPS as APPS, COMPARISON_ROWS as ROWS, COMPETITORS } from "@/lib/comparisons";

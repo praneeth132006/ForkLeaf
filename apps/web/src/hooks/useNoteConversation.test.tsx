@@ -130,6 +130,24 @@ describe("useNoteConversation", () => {
     expect(readNoteConversation).toHaveBeenLastCalledWith(expect.objectContaining({ number: 4 }));
   });
 
+  it("hardly asks at all while Discussions is off, until the reader comes back", async () => {
+    readNoteConversation.mockResolvedValue({
+      ...conversation([]),
+      repo: { ...repo, enabled: false },
+      discussion: null,
+    });
+    renderHook(() => useNoteConversation({ target, active: true }));
+    await settle();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(POLL_ACTIVE_MS * 10);
+    });
+    expect(readNoteConversation).toHaveBeenCalledTimes(1);
+
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+    expect(readNoteConversation).toHaveBeenCalledTimes(2);
+  });
+
   it("asks every fifteen seconds on screen, and every minute off it", async () => {
     readNoteConversation.mockResolvedValue(conversation([]));
 

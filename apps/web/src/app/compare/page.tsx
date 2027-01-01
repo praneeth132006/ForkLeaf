@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { SiteShell } from "@/components/SiteShell";
 import { JsonLd, breadcrumbLd } from "@/components/JsonLd";
 import { ComparisonBlock } from "@/components/landing/Comparison";

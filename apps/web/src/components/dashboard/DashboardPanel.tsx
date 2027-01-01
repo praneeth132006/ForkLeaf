@@ -3,7 +3,7 @@
 import { tabKeys, tabStop } from "@/lib/tab-keys";
 import { gently } from "@/lib/scroll-motion";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useRouter } from "next/navigation";
 import type { SessionUser, Workspace } from "@forkleaf/types";
 import { useLibrary, type LibraryWorkspace } from "@/hooks/useLibrary";

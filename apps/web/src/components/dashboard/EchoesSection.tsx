@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { SectionTitle } from "./SectionTitle";
 import {
   ECHO_ANSWERS_KEY,

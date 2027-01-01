@@ -340,6 +340,24 @@ export class NoteRepository {
   }
 
   /**
+   * The tree as GitHub has it now, or null if it could not be asked.
+   *
+   * Unlike `getTree`, which answers from the cache first: for finding out
+   * which open notes changed, where yesterday's list is no use.
+   */
+  async freshTree(workspaceId: string): Promise<TreeNode[] | null> {
+    const held = this.trees.get(workspaceId) ?? (await this.db.getTreeRecord(workspaceId));
+    try {
+      const { record, saved } = await refreshTree(this.db, this.gateway, workspaceId, held);
+      this.trees.set(workspaceId, record);
+      saved.catch(() => {});
+      return this.withPending(workspaceId, record.tree);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * The repository's tree, corrected by what has not been pushed yet.
    *
    * Both trees this method is handed describe GitHub: the cache is the last
@@ -459,12 +477,21 @@ export class NoteRepository {
   }
 
   /** Opens a note, preferring unpushed local edits over the remote copy. */
-  async openNote(workspaceId: string, path: string): Promise<Note> {
+  async openNote(
+    workspaceId: string,
+    path: string,
+    options: {
+      /** GitHub's SHA for the file, when a fresh tree has just said. */
+      sha?: string;
+    } = {},
+  ): Promise<Note> {
     const id = noteId(workspaceId, path);
     const local = await this.db.getNote(id);
 
     // Local edits always win; pulling over them would discard the user's work.
     if (local?.dirty) return local;
+    // The same file as the one held here, so there is nothing to fetch.
+    if (local && options.sha && local.baseSha === options.sha) return local;
 
     try {
       const remote = await this.gateway.readFile(workspaceId, path);

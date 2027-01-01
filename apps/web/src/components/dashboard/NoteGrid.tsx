@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { IndexEntry } from "@/lib/library";
 import { Snippet, formatWhen } from "./NoteList";
 import type { SearchSnippet } from "@forkleaf/store";

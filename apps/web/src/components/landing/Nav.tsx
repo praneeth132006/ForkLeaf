@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ForkLeafLogo } from "@/components/Brand";
 import { REPO_URL } from "@/lib/constants";
 import { ThemeToggle } from "./ThemeToggle";

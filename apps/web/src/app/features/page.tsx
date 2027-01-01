@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { SiteShell } from "@/components/SiteShell";
 import { FeatureCatalog } from "@/components/FeatureCatalog";
 import { allFeatures } from "@/lib/feature-catalog";

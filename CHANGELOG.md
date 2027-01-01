@@ -9,6 +9,10 @@ description, and the heading becomes the day's date when they ship.
 
 ## Unreleased
 
+### Far less work for the server
+
+Live conversations no longer hold a connection open for every tab. ForkLeaf asks for news every 10 seconds instead, so a new message can take a few seconds longer to show. Checking for changes on GitHub is now one small request rather than one more for every open note, and a page nobody has touched for five minutes checks less often until you come back. Links load their page when you point at them instead of all at once, which took the home page from dozens of background requests to almost none. If you host ForkLeaf yourself on a plan that limits server time, this uses a small fraction of what it did.
+
 ### Tables full of code paste as tables
 
 Copying an answer or a page whose table holds code samples turned the whole paste into one code block. It now arrives as it looked: headings, writing and table. A table pasted as plain text is rebuilt too, and backticks inside pasted code are kept.
