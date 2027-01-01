@@ -14,6 +14,7 @@ import {
   setThreadAnswer,
   startThread,
 } from "@/lib/gateway";
+import { onReturn, paced } from "@/lib/attention";
 import {
   isThreadUnread,
   latestMessageAt,
@@ -36,7 +37,7 @@ import { latestVersion, type LiveActivity } from "@/hooks/useLiveActivity";
 
 export const LIST_POLL_MS = 30_000;
 export const THREAD_POLL_MS = 15_000;
-/** While the live stream is connected, the timers are only a safety net. */
+/** While live updates are working, the timers are only a safety net. */
 export const LIVE_POLL_MS = 120_000;
 
 /** Failures that asking again on a timer will not fix. */
@@ -84,7 +85,7 @@ export function useLounge(options: {
   target: { owner: string; repo: string } | null;
   /** Whether the Lounge is on screen. Nothing is read while it is not. */
   open: boolean;
-  /** The repository's live stream, when there is one. */
+  /** The repository's live updates, when it has them. */
   live?: LiveActivity;
 }) {
   const { target, open, live } = options;
@@ -159,7 +160,9 @@ export function useLounge(options: {
         }));
         if (STOPPING.has(failure.code)) return;
       }
-      if (!cancelled) timer = setTimeout(() => void load(), isLive ? LIVE_POLL_MS : LIST_POLL_MS);
+      if (!cancelled) {
+        timer = setTimeout(() => void load(), paced(isLive ? LIVE_POLL_MS : LIST_POLL_MS));
+      }
     };
 
     const onVisibility = () => {
@@ -170,9 +173,11 @@ export function useLounge(options: {
 
     void load();
     document.addEventListener("visibilitychange", onVisibility);
+    const stopWatching = onReturn(onVisibility);
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      stopWatching();
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [listKey, owner, repo, channel, listTick, listLive, isLive]);
@@ -211,7 +216,9 @@ export function useLounge(options: {
         }));
         if (STOPPING.has(failure.code)) return;
       }
-      if (!cancelled) timer = setTimeout(() => void load(), isLive ? LIVE_POLL_MS : THREAD_POLL_MS);
+      if (!cancelled) {
+        timer = setTimeout(() => void load(), paced(isLive ? LIVE_POLL_MS : THREAD_POLL_MS));
+      }
     };
 
     const onVisibility = () => {
@@ -222,9 +229,11 @@ export function useLounge(options: {
 
     void load();
     document.addEventListener("visibilitychange", onVisibility);
+    const stopWatching = onReturn(onVisibility);
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      stopWatching();
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [threadKey, owner, repo, selected, threadTick, threadLive, isLive]);

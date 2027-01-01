@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { SiteShell } from "@/components/SiteShell";
 import { JsonLd, breadcrumbLd, faqLd, softwareApplicationLd } from "@/components/JsonLd";
 import { Commits, PageHeader, Questions, SectionTitle } from "@/components/page-parts";

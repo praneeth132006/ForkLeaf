@@ -660,8 +660,8 @@ export function Conversations() {
           works even if your browser blocks notifications, and clears when you look at the tab.
         </LI>
         <LI>
-          With notifications on, ForkLeaf stays connected while the tab is in the background,
-          because that is when they matter. With them off, it disconnects until you come back.
+          With notifications on, ForkLeaf keeps checking once a minute while the tab is in the
+          background, because that is when they matter. With them off, it stops until you come back.
         </LI>
       </UL>
 
@@ -687,17 +687,18 @@ export function Conversations() {
         <LI>
           Set <Code>GITHUB_WEBHOOK_SECRET</Code> to the same secret, and set{" "}
           <Code>UPSTASH_REDIS_REST_URL</Code> and <Code>UPSTASH_REDIS_REST_TOKEN</Code>. A webhook
-          and a reader&rsquo;s live stream can run on different server instances, and the shared
-          store is what connects them.
+          and a reader&rsquo;s request can reach different server instances, and the shared store is
+          what connects them.
         </LI>
       </OL>
       <P>
         Each delivery&rsquo;s signature is checked before anything is read, and a delivery GitHub
         sends twice is recorded once. ForkLeaf keeps a short log per repository for a day: the
         discussion number, what happened, who did it, and the first 140 characters of a new message.
-        Only people who can read the repository can open that repository&rsquo;s live stream. The
-        stream checks for news every 3 seconds with a single store read, which comes to about 29,000
-        Upstash commands per day for a tab left open all day.
+        Only people who can read the repository can read its log. An open tab asks for news every 10
+        seconds, every 30 once a conversation goes quiet, and less often while nobody is using it.
+        Each answer takes milliseconds and usually one Upstash command, so a tab left open all day
+        uses a few thousand commands and keeps no server running.
       </P>
     </>
   );

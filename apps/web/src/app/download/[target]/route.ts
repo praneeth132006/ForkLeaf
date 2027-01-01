@@ -44,5 +44,10 @@ export async function GET(
     }
   }
 
-  return Response.redirect(destination, 302);
+  // Kept by the CDN for as long as the release list is kept here, so most
+  // downloads never reach this server.
+  return new Response(null, {
+    status: 302,
+    headers: { Location: destination, "Cache-Control": "public, max-age=0, s-maxage=600" },
+  });
 }

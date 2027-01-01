@@ -61,3 +61,38 @@ describe("a tree kept with its version", () => {
     expect(listTreeSince).toHaveBeenCalledWith(WS, null);
   });
 });
+
+describe("looking for changes without fetching every open note", () => {
+  function withFile() {
+    const made = setup();
+    const notes = made.open();
+    const gateway = (notes as unknown as { gateway: RemoteGateway }).gateway;
+    const remote = { content: "one", sha: "sha-a.md" };
+    const readFile = vi.fn(async () => ({ ...remote }));
+    gateway.readFile = readFile;
+    return { ...made, notes, gateway, remote, readFile };
+  }
+
+  it("fetches a note only when its file is not the one held", async () => {
+    const { notes, remote, readFile } = withFile();
+    await notes.openNote(WS, "a.md");
+    expect(readFile).toHaveBeenCalledTimes(1);
+
+    expect((await notes.openNote(WS, "a.md", { sha: "sha-a.md" })).content).toBe("one");
+    expect(readFile).toHaveBeenCalledTimes(1);
+
+    Object.assign(remote, { content: "two", sha: "sha-2" });
+    expect((await notes.openNote(WS, "a.md", { sha: "sha-2" })).content).toBe("two");
+    expect(readFile).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives GitHub's tree as it is now, or null when it cannot be asked", async () => {
+    const { notes, push, listTreeSince } = withFile();
+    await notes.getTree(WS);
+    push("v2", [file("a.md"), file("b.md")]);
+    expect(await notes.freshTree(WS)).toEqual([file("a.md"), file("b.md")]);
+
+    listTreeSince.mockRejectedValueOnce(new Error("offline"));
+    expect(await notes.freshTree(WS)).toBeNull();
+  });
+});

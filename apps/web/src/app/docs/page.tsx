@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { CSSProperties } from "react";
 import { branchLine } from "@/lib/branch-lines";
 import { DOC_SECTIONS } from "./nav";

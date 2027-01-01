@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useEffect, useMemo, useState } from "react";
 import { trackSignInStarted } from "@/lib/funnel";
 import { redirectWith } from "@/lib/mcp-oauth";

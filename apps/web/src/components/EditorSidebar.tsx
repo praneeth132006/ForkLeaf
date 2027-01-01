@@ -2,7 +2,7 @@
 
 import { TreeLoading } from "@/components/NotebookLoading";
 import React, { useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import type { TreeNode, Workspace, SessionUser } from "@forkleaf/types";
 import { FileTree } from "./FileTree";
 import { ForkLeafMark } from "./Brand";

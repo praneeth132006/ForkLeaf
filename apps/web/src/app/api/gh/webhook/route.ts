@@ -13,7 +13,7 @@ import {
  *
  * Signed with the App's webhook secret, checked before anything else is read.
  * Each delivery is recorded once — GitHub redelivers on a timeout — as a short
- * entry in the repository's activity log, which the live streams read.
+ * entry in the repository's activity log, which open tabs ask about.
  *
  * Without GITHUB_WEBHOOK_SECRET this answers 503 and records nothing: an
  * endpoint that would write whatever anybody posted to it is worse than none.

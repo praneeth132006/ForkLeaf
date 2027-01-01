@@ -322,8 +322,11 @@ export const config = {
       // checker load into workers. A worker takes the policy of its own script's
       // response, and this one — `strict-dynamic`, no `wasm-unsafe-eval` — would
       // stop Tesseract's worker loading its WebAssembly engine at all.
+      //
+      // `pdfjs/` is fonts and character maps, which are data: nothing there can
+      // run, and a PDF asks for many of them.
       source:
-        "/((?!_next/static|_next/image|favicon.ico|ocr/|dictionaries/|.*\\.(?:png|svg|jpg|jpeg|gif|webp|ico)$).*)",
+        "/((?!_next/static|_next/image|favicon.ico|ocr/|dictionaries/|pdfjs/|.*\\.(?:png|svg|jpg|jpeg|gif|webp|ico)$).*)",
     },
   ],
 };

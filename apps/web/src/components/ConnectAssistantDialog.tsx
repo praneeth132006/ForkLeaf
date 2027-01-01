@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/Link";
 import { useState } from "react";
 import { Dialog } from "@/components/Dialog";
 import { mcpServerUrl } from "@/lib/mcp-url";

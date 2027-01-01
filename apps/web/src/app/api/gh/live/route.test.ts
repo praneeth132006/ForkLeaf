@@ -42,63 +42,67 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const open = (query: string, headers: Record<string, string> = {}) => {
-  const controller = new AbortController();
-  const request = new Request(`http://localhost/api/gh/live${query}`, {
-    headers,
-    signal: controller.signal,
-  });
-  return { response: GET(request as never), controller };
-};
-
-async function firstChunk(response: Response): Promise<string> {
-  const reader = response.body!.getReader();
-  const { value } = await reader.read();
-  await reader.cancel();
-  return new TextDecoder().decode(value);
-}
+const ask = (query: string) => GET(new Request(`http://localhost/api/gh/live${query}`) as never);
 
 describe("GET /api/gh/live", () => {
-  it("streams server-sent events, starting from the current version", async () => {
+  it("answers at once with where the log stands, rather than holding on", async () => {
     await sharedStore().append(activityKey("me", "notes"), { n: 1 }, 50, 60_000);
-    const { response, controller } = open("?owner=me&repo=notes");
-    const res = await response;
-
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toBe("text/event-stream; charset=utf-8");
-    expect(res.headers.get("cache-control")).toContain("no-transform");
-    expect(await firstChunk(res)).toBe('retry: 3000\nevent: ready\ndata: {"version":1}\n\n');
-    expect(getRepo).toHaveBeenCalledWith("me", "notes");
-    controller.abort();
+    const response = await ask("?owner=me&repo=notes");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ version: 1, entries: [] });
   });
 
-  it("resumes from the Last-Event-ID the browser sends back", async () => {
+  it("gives what happened since the version the browser names", async () => {
     const store = sharedStore();
     await store.append(activityKey("me", "notes"), { n: 1 }, 50, 60_000);
     await store.append(activityKey("me", "notes"), { n: 2 }, 50, 60_000);
-    const { response, controller } = open("?owner=me&repo=notes", { "last-event-id": "1" });
-
-    expect(await firstChunk(await response)).toBe(
-      'id: 2\nevent: activity\ndata: {"v":2,"n":2}\n\n',
-    );
-    controller.abort();
+    expect(await (await ask("?owner=me&repo=notes&since=1")).json()).toEqual({
+      version: 2,
+      entries: [{ v: 2, n: 2 }],
+    });
   });
 
-  it("tells the browser to stop trying when this server has no webhooks", async () => {
+  it("tells the browser to stop asking when this server has no webhooks", async () => {
     vi.stubEnv("GITHUB_WEBHOOK_SECRET", "");
-    expect((await open("?owner=me&repo=notes").response).status).toBe(204);
+    expect((await ask("?owner=me&repo=notes")).status).toBe(204);
+  });
+
+  it("asks GitHub who may read it once, not every time", async () => {
+    session = { token: "once", user: { login: "me" } };
+    await ask("?owner=me&repo=notes");
+    await ask("?owner=me&repo=notes");
+    expect(getRepo).toHaveBeenCalledTimes(1);
+
+    // Another repository, and another sign-in, are other questions.
+    await ask("?owner=me&repo=other");
+    session = { token: "another", user: { login: "me" } };
+    await ask("?owner=me&repo=notes");
+    expect(getRepo).toHaveBeenCalledTimes(3);
+  });
+
+  it("asks GitHub again after a few minutes, so lost access is noticed", async () => {
+    session = { token: "revoked", user: { login: "me" } };
+    expect((await ask("?owner=me&repo=notes")).status).toBe(200);
+    getRepo.mockResolvedValue(null);
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 5 * 60_000 + 1);
+    expect((await ask("?owner=me&repo=notes")).status).toBe(404);
+    vi.restoreAllMocks();
   });
 
   it("is only for somebody who can read the repository", async () => {
+    session = { token: "stranger", user: { login: "them" } };
     getRepo.mockResolvedValue(null);
-    expect((await open("?owner=me&repo=notes").response).status).toBe(404);
+    expect((await ask("?owner=me&repo=notes")).status).toBe(404);
+    // A refusal is never remembered as permission.
+    expect((await ask("?owner=me&repo=notes")).status).toBe(404);
 
     session = null;
-    expect((await open("?owner=me&repo=notes").response).status).toBe(401);
+    expect((await ask("?owner=me&repo=notes")).status).toBe(401);
   });
 
   it("refuses a name that would change the upstream address", async () => {
-    expect((await open("?owner=me&repo=..").response).status).toBe(400);
+    expect((await ask("?owner=me&repo=..")).status).toBe(400);
     expect(getRepo).not.toHaveBeenCalled();
   });
 });

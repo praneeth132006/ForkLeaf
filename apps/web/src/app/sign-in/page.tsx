@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/Link";
 import { ForkLeafMark } from "@/components/Brand";
 import { GitHubGlyph } from "@/components/landing/Nav";
 import { SiteShell } from "@/components/SiteShell";

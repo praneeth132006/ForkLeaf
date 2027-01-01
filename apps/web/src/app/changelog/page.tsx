@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { markdownToHtml } from "@forkleaf/markdown-engine";
 import { SiteShell } from "@/components/SiteShell";
 import { PageHeader } from "@/components/page-parts";

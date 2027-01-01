@@ -1,5 +1,5 @@
 import React from "react";
-import Link from "next/link";
+import Link from "@/components/Link";
 import { OnThisPage } from "@/components/OnThisPage";
 import { PageHeader } from "@/components/page-parts";
 import { SUPPORT_EMAIL } from "@/lib/constants";
